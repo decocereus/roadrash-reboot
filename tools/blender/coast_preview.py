@@ -112,17 +112,12 @@ def seawall(shot, night=False):
     edge = ground(shot, 3, 0.7, right=False)
     blocks(shot, edge, -1)
     sea(shot, edge + 0.6)
-    rng = random.Random(7)
     for k in range(74):
         shot.put("seawall_10m", edge, 0, 40 - 10 * k)
-    for k in range(int(740 * 0.75)):
-        z = rng.uniform(-700, 40)
-        x = edge + rng.uniform(1.6, 7.0)
-        y = coast.SEA_LEVEL + rng.uniform(0.2, 1.8) * (1 - (x - edge - 1.6) / 6)
-        shot.put("breakwater_block", x, y, z, rng.uniform(0, math.tau), (rng.uniform(-0.6, 0.6), rng.uniform(-0.6, 0.6)))
     for k in range(25):
         shot.put("promenade_lamp", edge - 0.6, 0, 30 - 30 * k)
-    return "Seawall, 2,800 m: sea (1), wall and blocks (2), lamps (3)" + (", at night" if night else "")
+    title = "Seawall, 2,800 m: sea (1), wall (2), lamps (3); no blocks, as the parapet hides them on a straight"
+    return title + (", at night" if night else "")
 
 
 def lighthouse(shot):
@@ -169,12 +164,18 @@ def arcades(shot):
     return "Arcades, 4,050 m: the colonnade (7) in front of the facades, one lane each way"
 
 
-def marina(shot):
+def marina(shot, rail=False):
+    """With `rail`, the parapet gives way to the pier's railing along the jetty, so the water and hulls show."""
     edge = ground(shot, 2, 0.3, right=False)
     blocks(shot, edge + 30, -1, gap=(-130, -230))
     sea(shot, edge + 0.6)
     for k in range(74):
-        shot.put("seawall_10m", edge, 0, 40 - 10 * k)
+        z = 40 - 10 * k
+        if rail and -310 < z <= 10:
+            shot.put("seawall_10m", edge, -0.86, z)
+            shot.put("pier_rail_10m", edge + 0.3, 0, z)
+        else:
+            shot.put("seawall_10m", edge, 0, z)
     jetty_x = edge + 9
     for k in range(32):
         shot.put("jetty_10m", jetty_x, 0, 10 - 10 * k)
@@ -186,6 +187,8 @@ def marina(shot):
                 shot.put("moored_boat", x, coast.SEA_LEVEL, z + rng.uniform(-1, 1), rng.choice((0.0, math.pi)) + rng.uniform(-0.06, 0.06))
     shot.put("ferris_stand", -(edge + 26), 0.14, -180)
     shot.put("ferris_wheel", -(edge + 26), coast.WHEEL_HUB + 0.14, -180, 0.0, (0.35, 0.0))
+    if rail:
+        return "Marina, 4,400 m, railing option: the pier's rail (6) over the jetty instead of the parapet, boats (8), Ferris wheel (9)"
     return "Marina, 4,400 m: boats on the jetty (8), the Ferris wheel (9) 180 m ahead, the seawall again (2)"
 
 
@@ -245,6 +248,7 @@ SHOTS = (
     ("pier", pier, False),
     ("arcades", arcades, False),
     ("marina", marina, False),
+    ("marina-rail", lambda s: marina(s, rail=True), False),
     ("old-hill", old_hill, False),
     ("fort", fort, False),
     ("docks", docks, False),
