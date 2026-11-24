@@ -1,0 +1,162 @@
+{
+  "1": {
+    "piece": "Sea surface and shore band",
+    "parts": {
+      "sea_chunk": {
+        "triangles": 4,
+        "limit": 4,
+        "glowTriangles": 0
+      }
+    }
+  },
+  "2": {
+    "piece": "Seawall parapet and breakwater blocks",
+    "parts": {
+      "seawall_10m": {
+        "triangles": 26,
+        "limit": 40,
+        "glowTriangles": 0
+      },
+      "breakwater_block": {
+        "triangles": 52,
+        "limit": 60,
+        "glowTriangles": 0
+      }
+    }
+  },
+  "3": {
+    "piece": "Promenade lamps",
+    "parts": {
+      "promenade_lamp": {
+        "triangles": 112,
+        "limit": 120,
+        "glowTriangles": 64
+      }
+    }
+  },
+  "4": {
+    "piece": "Lighthouse",
+    "parts": {
+      "lighthouse": {
+        "triangles": 265,
+        "limit": 600,
+        "glowTriangles": 36
+      }
+    }
+  },
+  "5": {
+    "piece": "Plaza ad tower",
+    "parts": {
+      "plaza_ad_tower": {
+        "triangles": 408,
+        "limit": 1500,
+        "glowTriangles": 84
+      }
+    }
+  },
+  "6": {
+    "piece": "Pier rail and pavilion",
+    "parts": {
+      "pier_rail_10m": {
+        "triangles": 36,
+        "limit": 38,
+        "glowTriangles": 0
+      },
+      "pier_pavilion": {
+        "triangles": 328,
+        "limit": 1200,
+        "glowTriangles": 16
+      }
+    }
+  },
+  "7": {
+    "piece": "Arcade colonnade",
+    "parts": {
+      "arcade_bay": {
+        "triangles": 90,
+        "limit": 300,
+        "glowTriangles": 22
+      },
+      "arcade_corner": {
+        "triangles": 66,
+        "limit": 200,
+        "glowTriangles": 32
+      }
+    }
+  },
+  "8": {
+    "piece": "Moored boats and jetty",
+    "parts": {
+      "moored_boat": {
+        "triangles": 78,
+        "limit": 150,
+        "glowTriangles": 0
+      },
+      "jetty_10m": {
+        "triangles": 64,
+        "limit": 70,
+        "glowTriangles": 0
+      }
+    }
+  },
+  "9": {
+    "piece": "Ferris wheel",
+    "parts": {
+      "ferris_stand": {
+        "triangles": 78,
+        "limit": 300,
+        "glowTriangles": 2
+      },
+      "ferris_wheel": {
+        "triangles": 1056,
+        "limit": 1700,
+        "glowTriangles": 0
+      }
+    }
+  },
+  "10": {
+    "piece": "Wind-bent cypress",
+    "parts": {
+      "cypress": {
+        "triangles": 76,
+        "limit": 90,
+        "glowTriangles": 0
+      }
+    }
+  },
+  "11": {
+    "piece": "Fort wall, gate and battery guns",
+    "parts": {
+      "fort_wall_10m": {
+        "triangles": 54,
+        "limit": 60,
+        "glowTriangles": 0
+      },
+      "fort_gate": {
+        "triangles": 420,
+        "limit": 800,
+        "glowTriangles": 64
+      },
+      "battery_gun": {
+        "triangles": 114,
+        "limit": 200,
+        "glowTriangles": 0
+      }
+    }
+  },
+  "12": {
+    "piece": "Harbour cranes and containers",
+    "parts": {
+      "gantry_crane": {
+        "triangles": 232,
+        "limit": 600,
+        "glowTriangles": 16
+      },
+      "container": {
+        "triangles": 12,
+        "limit": 12,
+        "glowTriangles": 0
+      }
+    }
+  }
+}

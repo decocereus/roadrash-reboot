@@ -8,7 +8,7 @@ from common import ARGS
 import coast
 import stalls as kit
 from review import FOV, RIDER_TOP, camera, caption, cel_material, chase_rig, clear_cameras, glow_material, montage, place, render, set_world, setup_render
-from stall_part import Part
+from stall_part import Part, to_blender
 
 # The grey-box sheet for the coast pieces: each piece where it stands beside Breakwater
 # Run, seen from the race's chase camera, with the triangles it puts in view.
@@ -278,7 +278,7 @@ def tally(shot, sc, cam):
     return rows
 
 
-def part_tiles(parts, masters):
+def part_tiles(parts, masters, floor):
     paths = []
     for part in parts:
         lows = [min(q[i] for q in part.points) for i in range(3)]
@@ -288,6 +288,7 @@ def part_tiles(parts, masters):
             continue
         ob = masters[part.name]
         ob.hide_render = False
+        floor.location = to_blender((0, lows[2] - 0.01, 0))
         focus = ((lows[0] + highs[0]) / 2, (lows[2] + highs[2]) / 2, -(lows[1] + highs[1]) / 2)
         away = reach * 2.2
         cam = camera(part.name, (focus[0] + away * 0.72, max(1.0, focus[1] + away * 0.2), focus[2] + away * 0.68), target=focus, fov=34)
@@ -324,7 +325,7 @@ def main():
         floor_ob = kit.to_object(floor, dusk)
         bpy.data.collections["no_ink"].objects.link(floor_ob)
         bpy.context.scene.collection.objects.unlink(floor_ob)
-        tiles = part_tiles(parts, masters)
+        tiles = part_tiles(parts, masters, floor_ob)
         montage(tiles, 4, os.path.join(OUT, "greybox-parts.png"))
         for path in tiles:
             os.remove(path)
@@ -356,9 +357,10 @@ def main():
         print("SHOT", name, json.dumps(report[name]))
         clear_cameras()
         shot.clear()
-    with open(os.path.join(OUT, "greybox-shots.json"), "w") as out:
-        json.dump(report, out, indent=2)
-        out.write("\n")
+    if report:
+        with open(os.path.join(OUT, "greybox-shots.json"), "w") as out:
+            json.dump(report, out, indent=2)
+            out.write("\n")
     print("DONE", OUT)
 
 
