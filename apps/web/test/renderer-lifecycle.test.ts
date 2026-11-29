@@ -19,30 +19,14 @@ import { lookOf } from "../src/game/looks.ts";
 import { isInstancedMesh, isMesh, isSkinnedMesh } from "../src/game/meshes.ts";
 import { glows } from "../src/game/model-slots.ts";
 import { createRiderFigure } from "../src/game/rider-figure.ts";
-import type { ShadowReach } from "../src/game/shadow-reach.ts";
 import { stageEverything, warmStaged } from "../src/game/staging.ts";
 import type { Staged } from "../src/game/staging.ts";
 import { uploadSpan } from "../src/game/uploads.ts";
+import { everyCaster } from "./every-caster.ts";
 import { pinnedAssets, pinnedCelebrities } from "./pinned-assets.ts";
-
-const everyCaster: ShadowReach = { reaches: () => true };
+import { counted, rampOf } from "./renderer-lifecycle-owners.ts";
 
 const HELMET_REACH = 0.4;
-
-const counted = (target: THREE.EventDispatcher<{ dispose: object }>) => {
-  const seen = { count: 0 };
-  target.addEventListener("dispose", () => {
-    seen.count += 1;
-  });
-  return seen;
-};
-
-const rampOf = (material: THREE.Material): THREE.Texture => {
-  if (!(material instanceof THREE.MeshToonMaterial && material.gradientMap)) {
-    throw new Error("The material has no ramp.");
-  }
-  return material.gradientMap;
-};
 
 const track = trackFor("slag-row");
 
@@ -258,7 +242,7 @@ describe("bike models", () => {
     for (const [index] of field.entries()) {
       bikes.show(index);
     }
-    bikes.commit(new THREE.Vector3());
+    bikes.commit(new THREE.Vector3(), everyCaster);
     const modelOfBody = new Map(
       bikeModelIds.map((model) => [
         bodyVertices(assets.bikes[model].parts),
@@ -421,6 +405,21 @@ describe("buffer attribute uploads", () => {
       version: 2,
     });
   });
+
+  it("rewrites one range record in place across uploads and the renderer's clears", () => {
+    const colours = new THREE.BufferAttribute(new Float32Array(10 * 3), 3);
+    uploadSpan(colours, 0, 2);
+    const [record] = colours.updateRanges;
+    colours.clearUpdateRanges();
+    uploadSpan(colours, 4, 6);
+    uploadSpan(colours, 1, 2);
+    colours.clearUpdateRanges();
+    uploadSpan(colours, 7, 9);
+    expect({
+      ranges: colours.updateRanges,
+      same: colours.updateRanges.every((range) => range === record),
+    }).toStrictEqual({ ranges: [{ count: 6, start: 21 }], same: true });
+  });
 });
 
 interface Staging {
@@ -446,7 +445,13 @@ const stagingOf = ({ prepareThrows = false } = {}): Staging => {
   const sampleGeometry = new THREE.BoxGeometry();
   const samples = new THREE.Group();
   samples.add(new THREE.Mesh(sampleGeometry, new THREE.MeshBasicMaterial()));
-  const state = { armed: 0, followed: 0, primed: 0, samplesReleased: 0 };
+  const state = {
+    armed: 0,
+    followed: 0,
+    overlaid: 0,
+    primed: 0,
+    samplesReleased: 0,
+  };
   sampleGeometry.addEventListener("dispose", () => {
     state.samplesReleased += 1;
   });
@@ -463,6 +468,12 @@ const stagingOf = ({ prepareThrows = false } = {}): Staging => {
       at: 0,
       camera: new THREE.PerspectiveCamera(),
       figures: [{ holdEveryWeapon: arm }, { holdEveryWeapon: arm }],
+      overlay: () => {
+        state.overlaid += 1;
+        return () => {
+          state.overlaid -= 1;
+        };
+      },
       prepare: () => {
         if (prepareThrows) {
           throw new Error("The depth materials could not be set.");
@@ -499,6 +510,7 @@ const restored = {
   armed: 0,
   culled: true,
   followed: 1,
+  overlaid: 0,
   primed: 0,
   sampled: false,
   samplesReleased: 1,
@@ -506,13 +518,14 @@ const restored = {
 };
 
 describe("staging for shader warm-up", () => {
-  it("reveals and arms everything while staged and restores it all afterwards", () => {
+  it("reveals and arms everything, the timing tower too, while staged and restores it all afterwards", () => {
     const staging = stagingOf();
     const unstage = stageEverything(staging.staged);
     expect(restoredOf(staging)).toStrictEqual({
       armed: 2,
       culled: false,
       followed: 1,
+      overlaid: 1,
       primed: 1,
       sampled: true,
       samplesReleased: 0,
