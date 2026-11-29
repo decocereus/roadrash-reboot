@@ -487,6 +487,7 @@ export const playerFeatures: readonly FeatureEntry[] = [
       "apps/web/test/bike-*.ts",
       "apps/web/test/shadow-casters*.ts",
       "apps/web/test/every-caster.ts",
+      "apps/web/test/*shadow-pass*.ts",
       "apps/web/test/figure-*.ts",
       "apps/web/test/planted-hands.test.ts",
       "apps/web/test/rider-*.ts",
