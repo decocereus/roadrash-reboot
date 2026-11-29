@@ -6,13 +6,18 @@ const viteTests = [
   "apps/web/test/actor-tables.test.ts",
   "apps/web/test/asset-load.test.ts",
   "apps/web/test/bazaar-kit.test.ts",
+  "apps/web/test/bike-posture.test.ts",
+  "apps/web/test/bike-shadow-pass.test.ts",
   "apps/web/test/celebrity-load.test.ts",
   "apps/web/test/model-slots.test.ts",
   "apps/web/test/planted-hands.test.ts",
   "apps/web/test/renderer-lifecycle-build.test.ts",
+  "apps/web/test/renderer-lifecycle-glow.test.ts",
   "apps/web/test/renderer-lifecycle.test.ts",
+  "apps/web/test/rider-clearance.test.ts",
   "apps/web/test/rider-gait.test.ts",
   "apps/web/test/seated-callers.test.ts",
+  "apps/web/test/shadow-casters.test.ts",
   "apps/web/test/walker-model.test.ts",
 ];
 const policeTest = "packages/career/src/police.test.ts";
@@ -32,6 +37,7 @@ export default defineConfig({
             "tools/{art,perf,verify,road-test,rooms}/test/**/*.test.ts",
           ],
           name: "node",
+          setupFiles: ["tools/perf/test/bench-queue-env.ts"],
         },
       },
       {

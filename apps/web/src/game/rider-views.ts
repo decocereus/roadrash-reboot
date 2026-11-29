@@ -279,6 +279,7 @@ export const bindCast = ({ assets, cast, stage }: CastParts) => {
         if (!fit) {
           throw new Error(`The race drew no bike for rider ${rider.id}.`);
         }
+        figure.seatOn(fit);
         const view: RiderActor = {
           after: emptyPose(),
           before: emptyPose(),
@@ -607,7 +608,7 @@ export const bindCast = ({ assets, cast, stage }: CastParts) => {
         stage.fleet.hideCrossCar(index);
       }
     }
-    stage.fleet.commit(subject.s);
+    stage.fleet.commit(subject.s, stage.world.shadows);
   };
 
   return {
