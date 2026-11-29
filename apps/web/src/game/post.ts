@@ -4,7 +4,6 @@ import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js"
 
 import type { Part } from "../profile-parts.ts";
 import { onFxLayer, seesFx } from "./cel.ts";
-import type { Look } from "./looks.ts";
 import { isMesh } from "./meshes.ts";
 import { contextOf } from "./profile.ts";
 import { skinWalkers } from "./walker-skin.ts";
@@ -128,6 +127,12 @@ const byVariantThenMaterial = (
   a.material.id - b.material.id ||
   a.z - b.z;
 
+export interface Grade {
+  readonly ink: THREE.ColorRepresentation;
+  readonly grade: readonly [number, number, number];
+  readonly bloom: number;
+}
+
 export interface Compiling {
   readonly ready: Promise<null>;
   readonly stop?: () => void;
@@ -167,12 +172,25 @@ const watchPrograms = (renderer: THREE.WebGLRenderer): Compiling => {
   };
 };
 
+export interface Overlay {
+  readonly compile: () => void;
+  readonly render: () => void;
+  readonly resize: (width: number, height: number, pixelRatio: number) => void;
+  readonly sliding: () => boolean;
+  readonly stage: () => () => void;
+}
+
+const unstage = (): void => undefined;
+const unstaged = (): (() => void) => unstage;
+
 export interface Pipeline {
   prepare: (scene: THREE.Scene) => void;
+  stageOverlay: () => () => void;
   compile: (scene: THREE.Scene, camera: THREE.PerspectiveCamera) => Compiling;
-  setLook: (look: Look) => void;
+  setLook: (grade: Grade) => void;
   resize: (width: number, height: number, pixelRatio: number) => void;
   render: (scene: THREE.Scene, camera: THREE.PerspectiveCamera) => void;
+  sliding: () => boolean;
   dispose: () => void;
 }
 
@@ -229,7 +247,8 @@ const copyDepth = (
 export const createPipeline = (
   renderer: THREE.WebGLRenderer,
   lap?: (part: Part) => void,
-  { bloomScale, samples }: Picture = fullPicture
+  { bloomScale, samples }: Picture = fullPicture,
+  overlay: Overlay | null = null
 ): Pipeline => {
   renderer.setOpaqueSort(byVariantThenMaterial);
   const normalTarget = new THREE.WebGLRenderTarget(4, 4);
@@ -312,6 +331,7 @@ export const createPipeline = (
       renderer.setRenderTarget(sceneTarget);
       try {
         renderer.compile(scene, camera);
+        overlay?.compile();
         return watchPrograms(renderer);
       } finally {
         renderer.setRenderTarget(null);
@@ -379,6 +399,10 @@ export const createPipeline = (
       lap?.("bloom");
       grade.render(renderer, inkTarget, inkTarget, 0, false);
       lap?.("grade");
+      if (overlay) {
+        overlay.render();
+        lap?.("tower");
+      }
     },
     resize(width, height, pixelRatio) {
       const wide = Math.max(1, Math.floor(width * pixelRatio));
@@ -390,11 +414,18 @@ export const createPipeline = (
       uniformValue(line, "resolution", THREE.Vector2).set(wide, tall);
       uniform(line, "width").value =
         LINE_WIDTH * Math.max(1, tall / LINE_REFERENCE_HEIGHT);
+      overlay?.resize(width, height, pixelRatio);
     },
     setLook(look) {
       uniformValue(line, "ink", THREE.Color).set(look.ink);
-      uniformValue(grade, "grade", THREE.Vector3).set(...look.grade);
+      uniformValue(grade, "grade", THREE.Vector3).set(
+        look.grade[0],
+        look.grade[1],
+        look.grade[2]
+      );
       bloom.strength = look.bloom;
     },
+    sliding: () => overlay?.sliding() ?? false,
+    stageOverlay: overlay?.stage ?? unstaged,
   };
 };
