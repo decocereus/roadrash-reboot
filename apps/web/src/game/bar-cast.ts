@@ -4,6 +4,7 @@ import { riderBlocks } from "@racer/sim/palette";
 import type { RiderBlocks } from "@racer/sim/palette";
 import * as THREE from "three";
 
+import { poseOf } from "./assets.ts";
 import type { Assets } from "./assets.ts";
 import type { BarCompany } from "./bar-player.ts";
 import { poseTurns, breathTurns } from "./bar-poses.ts";
@@ -150,17 +151,17 @@ export const createCast = (
     }
     const body = bodyFor(assets, index);
     const figure = createRiderFigure(body, shading, blockPaletteOf(blocks));
+    const gait = gaitOf(body, assets.moves);
     const base =
-      spot.act === "stool" || mounts.has(spot.act) ? "seated" : "stand";
+      spot.act === "stool"
+        ? gait.stool
+        : poseOf(body, mounts.has(spot.act) ? "seated" : "stand");
     const still = figure.bakePose(base, actTurns[spot.act]);
     const breath = figure.bakePose(base, [
       ...actTurns[spot.act],
       ...breathTurns,
     ]);
-    const strider = createStrider(
-      gaitOf(body, assets.moves),
-      body.bones.length
-    );
+    const strider = createStrider(gait, body.bones.length);
     motions.push({ breath, still, strider });
     group.add(figure.root);
     const tag = tags.name(blocks.name);

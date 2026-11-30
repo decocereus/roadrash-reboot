@@ -5,6 +5,7 @@ import { riderBlocks } from "@racer/sim/palette";
 import type { RiderBlocks } from "@racer/sim/palette";
 import * as THREE from "three";
 
+import { poseOf } from "./assets.ts";
 import type { Assets } from "./assets.ts";
 import { breathTurns, poseTurns } from "./bar-poses.ts";
 import type { Tag, TagLayer } from "./bar-tags.ts";
@@ -83,19 +84,21 @@ const createWalker = (
 ): BarWalker => {
   const body = bodyFor(assets, slot);
   const figure = createRiderFigure(body, shading, blockPaletteOf(blocks));
-  const strider = createStrider(gaitOf(body, assets.moves), body.bones.length);
+  const gait = gaitOf(body, assets.moves);
+  const strider = createStrider(gait, body.bones.length);
   parent.add(figure.root);
   const heldFor = (
-    base: "stand" | "seated",
+    base: readonly number[],
     turns: Parameters<RiderFigure["bakePose"]>[1]
   ): Held => ({
     breath: figure.bakePose(base, [...turns, ...breathTurns]),
     still: figure.bakePose(base, turns),
   });
-  const seated = heldFor("seated", []);
-  const shoving = figure.bakePose("stand", poseTurns.shove);
+  const stand = poseOf(body, "stand");
+  const onStool = heldFor(gait.stool, []);
+  const shoving = figure.bakePose(stand, poseTurns.shove);
   const poses = new Map<LobbyPose, Held>(
-    lobbyPoses.map((pose) => [pose, heldFor("stand", poseTurns[pose])])
+    lobbyPoses.map((pose) => [pose, heldFor(stand, poseTurns[pose])])
   );
   const tag: Tag = tags.name(blocks.name);
   const head = new THREE.Vector3();
@@ -178,7 +181,7 @@ const createWalker = (
         case "stool": {
           figure.root.rotation.set(0, view.heading, 0);
           figure.root.position.set(view.x, STOOL_SEAT, view.z);
-          hold(seated, time, seconds);
+          hold(onStool, time, seconds);
           head.copy(figure.root.position);
           head.y += SEATED_TAG_LIFT;
           break;

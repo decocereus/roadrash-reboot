@@ -5,8 +5,9 @@ Blender -b -P tools/blender/rider_moves.py -- trim <AnimationLibrary_Godot_Stand
     out/ so `compress.ts` never stages it. The library file comes from the zip that ual/PROVENANCE.md pins by URL and
     hash; models are not committed.
 Blender -b -P tools/blender/rider_moves.py -- <rider_a.glb>
-    Writes tools/blender/out/rider_moves.glb: the rider skeleton, one animation per loop named as in MOVES, and `stand`,
-    one frame of the rider's own standing pose. The game fits every other rider to these loops through `stand`.
+    Writes tools/blender/out/rider_moves.glb: the rider skeleton, one animation per loop named as in MOVES, `stand`,
+    one frame of the rider's own standing pose, and `stool`, one frame of `rider_rig.stool`, sitting on a bar stool. The
+    game fits every other rider to these through `stand`.
 
 Every loop starts on the frame the left heel lands. Rotations are copied in world space through a per-bone offset taken
 with both skeletons in the same posture, so the two rest poses do not need to match. The pelvis carries the library's
@@ -19,6 +20,7 @@ from mathutils import Matrix, Quaternion, Vector
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from rider_poses import POSE_FRAMES
+from rider_rig import Poser, stool
 
 SOURCE = os.path.join(HERE, "work", "ual_moves.glb")
 OUT = os.path.join(HERE, "out", "rider_moves.glb")
@@ -193,11 +195,18 @@ def retarget(rider):
             frames = retimed(frames, *RETIME[name], fps, order)
         made_actions.append(keyed(ours, name, frames, order))
         report(name, frames, fps)
+    ours.animation_data.action = None
+    for pb in ours.pose.bones:
+        pb.matrix_basis = Matrix.Identity(4)
+    stool(Poser(ours))
+    sat = {bone: (ours.pose.bones[bone].rotation_quaternion.copy(), Vector()) for bone in order}
+    made_actions.append(keyed(ours, "stool", [sat], order))
     for o in made:
         bpy.data.objects.remove(o)
     for action in actions.values():
         bpy.data.actions.remove(action)
     ours.animation_data.action = None
+    unkeyed(ours)
     os.makedirs(os.path.dirname(OUT), exist_ok=True)
     bpy.ops.object.select_all(action="DESELECT")
     ours.select_set(True)
@@ -207,6 +216,24 @@ def retarget(rider):
         export_animation_mode="ACTIONS", export_force_sampling=False, export_optimize_animation_size=False,
     )
     print("MOVES", OUT, os.path.getsize(OUT), "bytes", ",".join(a.name for a in made_actions))
+
+
+def unkeyed(arm):
+    """Delete the bones no move keys, the fingers, so the file carries only the skeleton the game reads."""
+    keep = set()
+    for name in BONES:
+        bone = arm.data.bones[name]
+        while bone:
+            keep.add(bone.name)
+            bone = bone.parent
+    bpy.ops.object.select_all(action="DESELECT")
+    arm.select_set(True)
+    bpy.context.view_layer.objects.active = arm
+    bpy.ops.object.mode_set(mode="EDIT")
+    for bone in list(arm.data.edit_bones):
+        if bone.name not in keep:
+            arm.data.edit_bones.remove(bone)
+    bpy.ops.object.mode_set(mode="OBJECT")
 
 
 def posed(arm, frame, order):

@@ -5,6 +5,7 @@ const viteTests = [
   "packages/**/*.test.tsx",
   "apps/web/test/actor-tables.test.ts",
   "apps/web/test/asset-load.test.ts",
+  "apps/web/test/bar-stool.test.ts",
   "apps/web/test/bazaar-kit.test.ts",
   "apps/web/test/bike-posture.test.ts",
   "apps/web/test/bike-shadow-pass.test.ts",

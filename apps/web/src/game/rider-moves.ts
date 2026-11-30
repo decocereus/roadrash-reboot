@@ -18,6 +18,7 @@ export interface RiderMoves {
   readonly scene: THREE.Object3D;
   readonly bones: readonly string[];
   readonly stand: Move;
+  readonly stool: Move;
   readonly moves: Readonly<Record<MoveName, Move>>;
 }
 
@@ -78,6 +79,12 @@ export const movesOf = (gltf: GLTF, url: string): Decoded<RiderMoves> => {
     release: () => {
       scene.clear();
     },
-    value: { bones, moves, scene, stand: moveOf(standing, bones, refused) },
+    value: {
+      bones,
+      moves,
+      scene,
+      stand: moveOf(standing, bones, refused),
+      stool: moveOf(clipOf("stool"), bones, refused),
+    },
   };
 };

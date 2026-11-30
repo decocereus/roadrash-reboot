@@ -738,7 +738,7 @@ The walkable bar is the game's home: one scene that stays up through home, the q
 - Docs: [docs/architecture/browser-client.md#the-bar-lobby](architecture/browser-client.md#the-bar-lobby)
 - Verify: [walkable-bar.md](../.claude/skills/verify-rushline/features/walkable-bar.md)
 - Perf: `bar.frame.interval.p50`, `bar.frame.interval.p95`, `bar.frame.interval.p99`, `bar.frame.missedFraction`, `bar.render.calls.max`, `bar.render.triangles.max`, `lobby.tick.p95`
-- Owns: `apps/web/src/bar-view.ts`, `apps/web/src/components/bar-*.tsx`, `apps/web/src/game/bar*.ts`, `apps/web/src/routes/bar.tsx`, `packages/sim/src/lobby*.ts`, `tools/perf/lobby.ts`, `tools/perf/src/lobby-bench.ts`, `tools/perf/src/node-lobby.ts`
+- Owns: `apps/web/src/bar-view.ts`, `apps/web/src/components/bar-*.tsx`, `apps/web/src/game/bar*.ts`, `apps/web/src/routes/bar.tsx`, `apps/web/test/bar-stool.test.ts`, `packages/sim/src/lobby*.ts`, `tools/perf/lobby.ts`, `tools/perf/src/lobby-bench.ts`, `tools/perf/src/node-lobby.ts`
 
 Source files:
 
@@ -778,6 +778,7 @@ Test files:
 - `apps/web/src/game/bar-input.test.ts`
 - `apps/web/src/game/bar-members.test.ts`
 - `apps/web/src/game/bar-player.test.ts`
+- `apps/web/test/bar-stool.test.ts`
 - `packages/sim/src/lobby.test.ts`
 
 ## Platform

@@ -10,6 +10,7 @@ export const roomFeatures: readonly FeatureEntry[] = [
       "apps/web/src/components/bar-*.tsx",
       "apps/web/src/game/bar*.ts",
       "apps/web/src/routes/bar.tsx",
+      "apps/web/test/bar-stool.test.ts",
       "packages/sim/src/lobby*.ts",
       "tools/perf/lobby.ts",
       "tools/perf/src/lobby-bench.ts",

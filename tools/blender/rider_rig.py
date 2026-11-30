@@ -185,6 +185,34 @@ def stand(p):
     arms_down(p)
 
 
+def stool(p):
+    """Sitting on a bar stool: back upright, thighs level, shins hanging with the left heel hooked back toward the post,
+    hands resting on the thighs. The pelvis stays where it is; the game sets the seat height."""
+    p.reset()
+    p.rot("pelvis", X, -3)
+    for n, d in zip(("spine_01", "spine_02", "spine_03"), (1, 2, 0)):
+        p.rot(n, X, d)
+    p.rot("neck_01", X, -6)
+    for s, sx in SIDES:
+        back = 0.42 if sx > 0 else 0.08
+        p.aim("thigh" + s, (sx * 0.16, -1, -0.1))
+        p.aim("calf" + s, (sx * 0.04, back, -1))
+        p.aim("foot" + s, (sx * 0.06, -0.75, -0.65))
+        p.aim("ball" + s, (sx * 0.06, -0.95, -0.3))
+    jobs = []
+    for s, sx in SIDES:
+        hip = p.W @ p.pbs["thigh" + s].head
+        knee = p.W @ p.pbs["calf" + s].head
+        p.rot("clavicle" + s, Y, sx * 4)
+        p.aim("upperarm" + s, (sx * 0.12, -0.3, -1))
+        p.aim("lowerarm" + s, (-sx * 0.05, -1, -0.3))
+        jobs.append(("lowerarm" + s, hip.lerp(knee, 0.55) + Vector((-sx * 0.02, 0, 0.1))))
+    p.ik(jobs)
+    for s, sx in SIDES:
+        p.aim("hand" + s, (-sx * 0.12, -1, -0.45))
+        p.grip(s, sx, (20, 25, 20))
+
+
 def surrender(p):
     p.reset()
     for s, sx in SIDES:

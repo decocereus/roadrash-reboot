@@ -1,5 +1,6 @@
 import * as THREE from "three";
 
+import { poseOf } from "./assets.ts";
 import type { RiderAsset } from "./assets.ts";
 import { MOVE_RATE } from "./rider-moves.ts";
 import type { Move, MoveName, RiderMoves } from "./rider-moves.ts";
@@ -23,6 +24,7 @@ export interface Stride {
 }
 
 export interface Gait {
+  readonly stool: number[];
   readonly idle: Stride;
   readonly walk: Stride;
   readonly jog: Stride;
@@ -163,10 +165,7 @@ const standLocal =
     into.fromArray(stand, bone * 4);
 
 const fittingOf = (asset: RiderAsset, moves: RiderMoves): Fitting => {
-  const stand = asset.poses.get("stand");
-  if (!stand) {
-    throw new Error("The rider model has no stand pose.");
-  }
+  const stand = poseOf(asset, "stand");
   const mover = skeletonOf(moves.scene, asset.bones, (name) =>
     moves.bones.includes(name)
   );
@@ -266,13 +265,59 @@ const boneOf = ({ names }: Fitting, name: string): number => {
   return bone;
 };
 
-const strideOf = (fitting: Fitting, move: Move, name: MoveName): Stride => {
+interface Fitted {
+  readonly mover: THREE.Quaternion[];
+  readonly rider: THREE.Quaternion[];
+  readonly turn: THREE.Quaternion;
+}
+
+const fittedOf = (count: number): Fitted => ({
+  mover: turnsOf(count),
+  rider: turnsOf(count),
+  turn: new THREE.Quaternion(),
+});
+
+const fitFrame = (
+  fitting: Fitting,
+  move: Move,
+  frame: number,
+  { mover: moverWorld, rider: riderWorld, turn }: Fitted,
+  poses: number[]
+): void => {
   const { mover, rider } = fitting;
+  const count = rider.parents.length;
+  worldOf(mover, moverLocal(fitting, move, frame), moverWorld);
+  for (const bone of rider.order) {
+    const above = parentTurn(rider, riderWorld, bone);
+    const world = at(riderWorld, bone);
+    if (at(fitting.animated, bone) < 0) {
+      world.copy(above).multiply(turn.fromArray(fitting.stand, bone * 4));
+    } else {
+      world.copy(at(moverWorld, bone)).multiply(at(fitting.fit, bone));
+    }
+    turn
+      .copy(above)
+      .invert()
+      .multiply(world)
+      .toArray(poses, (frame * count + bone) * 4);
+  }
+};
+
+const heldOf = (fitting: Fitting, move: Move): number[] => {
+  const poses = Array.from(
+    { length: fitting.rider.parents.length * 4 },
+    () => 0
+  );
+  fitFrame(fitting, move, 0, fittedOf(fitting.rider.parents.length), poses);
+  return poses;
+};
+
+const strideOf = (fitting: Fitting, move: Move, name: MoveName): Stride => {
+  const { rider } = fitting;
   const count = rider.parents.length;
   const poses = Array.from({ length: move.frames * count * 4 }, () => 0);
   const lifts = Array.from({ length: move.frames * 3 }, () => 0);
-  const moverWorld = turnsOf(count);
-  const riderWorld = turnsOf(count);
+  const fitted = fittedOf(count);
   const places = Array.from({ length: count }, () => new THREE.Vector3());
   const lift = new THREE.Vector3();
   const standing = new THREE.Vector3().fromArray(fitting.moves.stand.travel);
@@ -282,23 +327,8 @@ const strideOf = (fitting: Fitting, move: Move, name: MoveName): Stride => {
     boneOf(fitting, ball),
   ]);
   const pelvis = boneOf(fitting, "pelvis");
-  const turn = new THREE.Quaternion();
   for (let frame = 0; frame < move.frames; frame += 1) {
-    worldOf(mover, moverLocal(fitting, move, frame), moverWorld);
-    for (const bone of rider.order) {
-      const above = parentTurn(rider, riderWorld, bone);
-      const world = at(riderWorld, bone);
-      if (at(fitting.animated, bone) < 0) {
-        world.copy(above).multiply(turn.fromArray(fitting.stand, bone * 4));
-      } else {
-        world.copy(at(moverWorld, bone)).multiply(at(fitting.fit, bone));
-      }
-      turn
-        .copy(above)
-        .invert()
-        .multiply(world)
-        .toArray(poses, (frame * count + bone) * 4);
-    }
+    fitFrame(fitting, move, frame, fitted, poses);
     lift
       .fromArray(move.travel, frame * 3)
       .sub(standing)
@@ -307,7 +337,7 @@ const strideOf = (fitting: Fitting, move: Move, name: MoveName): Stride => {
     lifts[frame * 3] = -lift.x;
     lifts[frame * 3 + 1] = lift.y;
     lifts[frame * 3 + 2] = -lift.z;
-    placesOf(rider, riderWorld, pelvis, lift, places);
+    placesOf(rider, fitted.rider, pelvis, lift, places);
     for (let side = 0; side < FEET.length; side += 1) {
       const [ankle = -1, ball = -1] = at(feet, side);
       const sole = at(soles, side);
@@ -354,8 +384,9 @@ export const gaitOf = (asset: RiderAsset, moves: RiderMoves): Gait => {
     idle: strideOf(fitting, moves.moves.idle, "idle"),
     jog: strideOf(fitting, moves.moves.jog, "jog"),
     sprint: strideOf(fitting, moves.moves.sprint, "sprint"),
+    stool: heldOf(fitting, moves.stool),
     walk: strideOf(fitting, moves.moves.walk, "walk"),
-  } satisfies Record<MoveName, Stride>;
+  };
   byRider.set(asset, gait);
   return gait;
 };
