@@ -4,7 +4,7 @@ import { MeshoptSimplifier } from "meshoptimizer/simplifier";
 import * as THREE from "three";
 import { clone as cloneRig } from "three/addons/utils/SkeletonUtils.js";
 
-import type { PoseName, RiderAsset } from "./assets.ts";
+import type { RiderAsset } from "./assets.ts";
 import type { BikeDeck } from "./bike-deck.ts";
 import type { BikeFit } from "./bike-fit.ts";
 import { bikeModelIds } from "./bike-models.ts";
@@ -72,7 +72,7 @@ export interface RiderFigure {
   rest: () => void;
   readonly judgeFar: (pixelsTall: number) => void;
   holdEveryWeapon: () => () => void;
-  bakePose: (base: PoseName, turns: readonly Turn[]) => number[];
+  bakePose: (base: readonly number[], turns: readonly Turn[]) => number[];
   holdPose: (
     from: number[],
     to: number[],
@@ -539,11 +539,7 @@ export const createRiderFigure = (
       onFootLast = false;
     },
     bakePose(from, turns) {
-      const pose = asset.poses.get(from);
-      if (!pose) {
-        throw new Error(`The rider model has no ${from} pose.`);
-      }
-      return composed(() => bake(pose, turns));
+      return composed(() => bake(from, turns));
     },
     dispose() {
       holding?.removeFromParent();

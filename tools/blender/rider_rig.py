@@ -185,6 +185,97 @@ def stand(p):
     arms_down(p)
 
 
+# The game's bar stools (packages/sim/src/lobby-floor.ts) put the counter top 0.21 m above a seated rider's pelvis and
+# its near edge 0.675 m in front of it.
+COUNTER_TOP, COUNTER_EDGE = 0.21, 0.675
+
+
+def perched(p, pelvis, spine, neck, head=0.0, turn=0.0):
+    """Start a stool pose: the pelvis tipped by `pelvis` degrees, the spine bent forward by `spine` and turned by `turn`.
+    The pelvis stays where it is; the game sets the seat height."""
+    p.reset()
+    p.rot("pelvis", X, pelvis)
+    for n, d in zip(("spine_01", "spine_02", "spine_03"), spine):
+        p.rot(n, X, d)
+    if turn:
+        p.rot("spine_02", Z, turn * 0.5)
+        p.rot("spine_03", Z, turn * 0.5)
+    p.rot("neck_01", X, neck)
+    if head:
+        p.rot("head", X, head)
+
+
+def dangle(p, legs):
+    """Each leg's thigh forward off the seat and its shin hanging toward (x, back, down), the foot pointing down."""
+    for s, sx in SIDES:
+        thigh, (x, back, down) = legs[s]
+        p.aim("thigh" + s, (sx * thigh[0], -1, thigh[1]))
+        p.aim("calf" + s, (sx * x, back, down))
+        p.aim("foot" + s, (sx * 0.06, -0.75, -0.65))
+        p.aim("ball" + s, (sx * 0.06, -0.95, -0.3))
+
+
+def rest_hands(p, along, lift=0.1):
+    """Rest each hand on its thigh, `along` of the way from hip to knee."""
+    jobs = []
+    for s, sx in SIDES:
+        hip = p.W @ p.pbs["thigh" + s].head
+        knee = p.W @ p.pbs["calf" + s].head
+        p.rot("clavicle" + s, Y, sx * 4)
+        p.aim("upperarm" + s, (sx * 0.12, -0.3, -1))
+        p.aim("lowerarm" + s, (-sx * 0.05, -1, -0.3))
+        jobs.append(("lowerarm" + s, hip.lerp(knee, along[s]) + Vector((-sx * 0.02, 0, lift))))
+    p.ik(jobs)
+    for s, sx in SIDES:
+        p.aim("hand" + s, (-sx * 0.12, -1, -0.45))
+        p.grip(s, sx, (20, 25, 20))
+
+
+LEVEL = (0.16, -0.1)
+
+
+def stool(p):
+    """Upright on a bar stool: back straight, thighs level, the left heel tucked back toward the post, hands on the
+    thighs. The player's rider sits like this."""
+    perched(p, -3, (1, 2, 0), -6)
+    dangle(p, {"_l": (LEVEL, (0.04, 0.42, -1)), "_r": (LEVEL, (0.04, 0.08, -1))})
+    rest_hands(p, {"_l": 0.55, "_r": 0.55})
+
+
+def stool_hooked(p):
+    """The left heel hooked high on the post, the right leg stretched out, the left hand on its knee."""
+    perched(p, -4, (2, 3, 1), -4, turn=-6)
+    dangle(p, {"_l": ((0.14, 0.06), (0.0, 0.95, -0.45)), "_r": ((0.2, -0.2), (0.1, -0.45, -1))})
+    rest_hands(p, {"_l": 0.95, "_r": 0.5})
+
+
+def stool_slouch(p):
+    """Slumped forward with the knees apart and the forearms across the thighs, the head up."""
+    perched(p, -10, (10, 12, 9), 8, head=-14)
+    dangle(p, {"_l": ((0.32, -0.12), (0.06, 0.15, -1)), "_r": ((0.32, -0.12), (0.06, 0.15, -1))})
+    rest_hands(p, {"_l": 0.85, "_r": 0.85}, lift=0.08)
+
+
+def stool_counter(p):
+    """Leaning on the bar, forearms flat on the counter and the hands together, looking across it."""
+    perched(p, 17, (12, 12, 10), -20, head=-20)
+    dangle(p, {"_l": (LEVEL, (0.04, 0.2, -1)), "_r": (LEVEL, (0.04, 0.2, -1))})
+    pelvis = p.W @ p.pbs["pelvis"].head
+    jobs = []
+    for s, sx in SIDES:
+        p.rot("clavicle" + s, Y, -sx * 6)
+        p.aim("upperarm" + s, (sx * 0.3, -0.9, -0.2))
+        p.aim("lowerarm" + s, (-sx * 0.6, -0.8, 0))
+        jobs.append(("lowerarm" + s, pelvis + Vector((sx * 0.08, -(COUNTER_EDGE + 0.14), COUNTER_TOP + 0.04))))
+    p.ik(jobs)
+    for s, sx in SIDES:
+        p.aim("hand" + s, (-sx * 0.7, -0.7, -0.05))
+        p.grip(s, sx, (25, 30, 25))
+
+
+STOOL = {"upright": stool, "hooked": stool_hooked, "slouch": stool_slouch, "counter": stool_counter}
+
+
 def surrender(p):
     p.reset()
     for s, sx in SIDES:

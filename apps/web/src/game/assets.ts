@@ -44,6 +44,14 @@ export const POSE_FRAMES = [
 
 export type PoseName = Exclude<(typeof POSE_FRAMES)[number], null>;
 
+export const poseOf = (asset: RiderAsset, name: PoseName): number[] => {
+  const pose = asset.poses.get(name);
+  if (!pose) {
+    throw new Error(`The rider model has no ${name} pose.`);
+  }
+  return pose;
+};
+
 export interface RiderAsset {
   readonly scene: THREE.Object3D;
   readonly primitives: readonly Primitive[];

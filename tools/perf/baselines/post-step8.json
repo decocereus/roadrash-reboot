@@ -5152,6 +5152,14 @@
       "side": "A+B",
       "source": "gpu-2026-11-25T12-17-50-168Z-356a8fb-356a8fb",
       "value": 0.02495201535508637
+    },
+    {
+      "environment": "build",
+      "metric": "assets.glb.rider_moves",
+      "scenario": null,
+      "side": "B",
+      "source": "baseline-2026-11-30T12-47-41-841Z-c0fcc6c-c0fcc6c",
+      "value": 46588
     }
   ],
   "revisions": {
@@ -7911,6 +7919,29 @@
       "sides": {
         "A": "356a8fb1a7d85fc0b4a2daae317d1a9ad1ff94b1",
         "B": "356a8fb1a7d85fc0b4a2daae317d1a9ad1ff94b1"
+      }
+    },
+    {
+      "environment": "build",
+      "facts": {
+        "buildCommand": "NODE_ENV=production node apps/web/node_modules/vite/bin/vite.js build --manifest --outDir <tmp>",
+        "builtA": "{\"bytes.route.root.raw\": 889400, \"bytes.route.root.gzip\": 373259, \"bytes.route.kit.raw\": 563720, \"bytes.route.kit.gzip\": 255854, \"bytes.game.raw\": 1779099, \"bytes.game.gzip\": 630496, \"bytes.game.incremental.raw\": 889699, \"bytes.game.incremental.gzip\": 257237, \"bytes.worker.raw\": 666291, \"bytes.worker.gzip\": 167653, \"bytes.client.raw\": 2074523, \"bytes.client.gzip\": 841307}",
+        "builtB": "{\"bytes.route.root.raw\": 889400, \"bytes.route.root.gzip\": 373259, \"bytes.route.kit.raw\": 563720, \"bytes.route.kit.gzip\": 255854, \"bytes.game.raw\": 1779099, \"bytes.game.gzip\": 630496, \"bytes.game.incremental.raw\": 889699, \"bytes.game.incremental.gzip\": 257237, \"bytes.worker.raw\": 666306, \"bytes.worker.gzip\": 167653, \"bytes.client.raw\": 2074523, \"bytes.client.gzip\": 841307}",
+        "harnessDigest": "001ddc3850174f7af821489a564bc6effc3ca623ec6b4a7e3008530807a5d252",
+        "lockfileSha256": "77c8e6e3d12c228040bf14967c83c703ecf744fbf90d7ef9b77c41f64e29a992",
+        "machine": "Mac16,8",
+        "node": "v26.13.1",
+        "os": "macOS 26.7.3 (25G342)",
+        "pnpm": "11.21.0",
+        "sideASourceDigest": "8292fb3b5d441e8705bb587bd5e756d74ed4b70a7cb1d46e200fad55fd67d6b6",
+        "sideBSourceDigest": "8292fb3b5d441e8705bb587bd5e756d74ed4b70a7cb1d46e200fad55fd67d6b6",
+        "why": "Riders on a bar stool sit in four poses, one frame each in a new stool clip of models/rider_moves.glb, so assets.glb.rider_moves comes from this run. The moves bake also drops the finger bones no move keys, which keeps the file at its old 24 nodes. A GLB's limit is its exact size. assets.glb.total reads 3,613,452 B, inside its limit, and no code byte row moved past its limit, so those rows stay."
+      },
+      "id": "baseline-2026-11-30T12-47-41-841Z-c0fcc6c-c0fcc6c",
+      "lanes": ["build"],
+      "sides": {
+        "A": "c0fcc6cd0dce6eb2d87f417fa784b4a4c251f4b0",
+        "B": "c0fcc6cd0dce6eb2d87f417fa784b4a4c251f4b0"
       }
     }
   ],

@@ -4,6 +4,7 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 
 import { POSE_FRAMES } from "../src/game/assets.ts";
+import { STOOL_FRAMES } from "../src/game/rider-moves.ts";
 
 const table = readFileSync(
   path.join(import.meta.dirname, "../../../tools/blender/rider_poses.py"),
@@ -28,5 +29,9 @@ describe("a rider's pose clip", () => {
     expect(
       namesIn("POSE_FRAMES").map((name) => (unused.has(name) ? null : name))
     ).toStrictEqual(POSE_FRAMES);
+  });
+
+  it("reads the stool clip's frames under the names the Blender rig writes them with", () => {
+    expect(namesIn("STOOL_FRAMES")).toStrictEqual(STOOL_FRAMES);
   });
 });

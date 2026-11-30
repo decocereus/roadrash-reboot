@@ -29,4 +29,7 @@ POSE_FRAMES = (
     "stand",
 )
 UNUSED = ("unused_a", "unused_b")
+# The frames of the moves file's `stool` clip, the ways a rider sits on a bar stool. `STOOL_FRAMES` in
+# apps/web/src/game/rider-moves.ts lists the same names, and apps/web/test/rider-poses.test.ts fails when they differ.
+STOOL_FRAMES = ("upright", "hooked", "slouch", "counter")
 ON_BIKE = ("seated", "punch_l", "punch_r", "kick_l", "kick_r", "windup_l", "windup_r", "swing_l", "swing_r")

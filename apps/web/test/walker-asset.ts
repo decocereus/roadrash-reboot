@@ -43,6 +43,7 @@ export const fakeRiderMoves = (): RiderMoves => ({
   moves: { idle: still(), jog: still(), sprint: still(), walk: still() },
   scene: new THREE.Object3D(),
   stand: still(),
+  stool: still(),
 });
 
 const fakePrimitive = (slot: Slot): Primitive => {
