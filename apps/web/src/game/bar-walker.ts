@@ -95,7 +95,7 @@ const createWalker = (
     still: figure.bakePose(base, turns),
   });
   const stand = poseOf(body, "stand");
-  const onStool = heldFor(gait.stool, []);
+  const onStool = heldFor(gait.stool.upright, []);
   const shoving = figure.bakePose(stand, poseTurns.shove);
   const poses = new Map<LobbyPose, Held>(
     lobbyPoses.map((pose) => [pose, heldFor(stand, poseTurns[pose])])

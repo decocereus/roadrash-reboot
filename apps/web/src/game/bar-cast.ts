@@ -9,6 +9,8 @@ import type { Assets } from "./assets.ts";
 import type { BarCompany } from "./bar-player.ts";
 import { poseTurns, breathTurns } from "./bar-poses.ts";
 import type { BarSpeech } from "./bar-speech.ts";
+import { createStoolSitter } from "./bar-stool.ts";
+import type { StoolSitter } from "./bar-stool.ts";
 import type { Tag, TagLayer } from "./bar-tags.ts";
 import type { BikeFit } from "./bike-fit.ts";
 import type { Shading } from "./cel.ts";
@@ -49,6 +51,8 @@ const actTurns = {
 
 const FLOOR_RADIUS = 0.34;
 const FACE_SECONDS = 3.5;
+const FACING_BAR = 0.35;
+const TURN_BACK_RATE = 1.5;
 const ON_MOUNT_REACH = 3.6;
 const AMBIENT_EVERY = 9;
 const NOBODY: readonly never[] = [];
@@ -101,6 +105,7 @@ interface Motion {
   readonly still: number[];
   readonly breath: number[];
   readonly strider: Strider;
+  readonly sitter: StoolSitter | null;
 }
 
 const turnOff = (figure: RiderFigure, wanted: number): number =>
@@ -152,17 +157,24 @@ export const createCast = (
     const body = bodyFor(assets, index);
     const figure = createRiderFigure(body, shading, blockPaletteOf(blocks));
     const gait = gaitOf(body, assets.moves);
-    const base =
-      spot.act === "stool"
-        ? gait.stool
-        : poseOf(body, mounts.has(spot.act) ? "seated" : "stand");
-    const still = figure.bakePose(base, actTurns[spot.act]);
-    const breath = figure.bakePose(base, [
-      ...actTurns[spot.act],
-      ...breathTurns,
-    ]);
     const strider = createStrider(gait, body.bones.length);
-    motions.push({ breath, still, strider });
+    if (spot.act === "stool") {
+      const sitter = createStoolSitter(figure, gait.stool);
+      motions.push({
+        breath: sitter.breath,
+        sitter,
+        still: sitter.still,
+        strider,
+      });
+    } else {
+      const base = poseOf(body, mounts.has(spot.act) ? "seated" : "stand");
+      motions.push({
+        breath: figure.bakePose(base, [...actTurns[spot.act], ...breathTurns]),
+        sitter: null,
+        still: figure.bakePose(base, actTurns[spot.act]),
+        strider,
+      });
+    }
     group.add(figure.root);
     const tag = tags.name(blocks.name);
     members.push({
@@ -347,16 +359,26 @@ export const createCast = (
   };
 
   const turnToLook = (
-    figure: RiderFigure,
+    { figure, spot }: CastMember,
+    { sitter }: Motion,
     index: number,
     time: number,
     seconds: number
   ): void => {
     const look = faces[index];
+    const bar = spot.face + FORWARD_YAW;
     if (look && look.until > time) {
       figure.root.rotation.y +=
         turnOff(figure, look.yaw) * Math.min(1, seconds * 7);
+    } else if (sitter) {
+      figure.root.rotation.y +=
+        turnOff(figure, bar) * Math.min(1, seconds * TURN_BACK_RATE);
     }
+    sitter?.settle(
+      time,
+      !(look && look.until > time) &&
+        Math.abs(turnOff(figure, bar)) < FACING_BAR
+    );
   };
 
   const lookAt = (index: number, x: number, z: number, time: number): void => {
@@ -431,7 +453,7 @@ export const createCast = (
           } else {
             moveOnFoot(member, motion, index, door, time, seconds);
             carryShove(member.figure, index, ticks);
-            turnToLook(member.figure, index, time, seconds);
+            turnToLook(member, motion, index, time, seconds);
             member.head.copy(member.figure.root.position);
             member.head.y += member.spot.act === "stool" ? 1.02 : TAG_LIFT;
           }

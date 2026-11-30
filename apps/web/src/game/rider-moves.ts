@@ -6,6 +6,9 @@ import type { Decoded } from "./assets.ts";
 const moveNames = ["idle", "walk", "jog", "sprint"] as const;
 export type MoveName = (typeof moveNames)[number];
 
+export const STOOL_FRAMES = ["upright", "hooked", "slouch", "counter"] as const;
+export type StoolPose = (typeof STOOL_FRAMES)[number];
+
 export const MOVE_RATE = 30;
 
 export interface Move {
@@ -55,6 +58,15 @@ const moveOf = (
   return { frames, travel: Float32Array.from(travelled.values), turns };
 };
 
+const stoolOf = (stool: Move, refused: (why: string) => Error): Move => {
+  if (stool.frames !== STOOL_FRAMES.length) {
+    throw refused(
+      `sit on a stool ${String(stool.frames)} ways, not ${String(STOOL_FRAMES.length)}.`
+    );
+  }
+  return stool;
+};
+
 export const movesOf = (gltf: GLTF, url: string): Decoded<RiderMoves> => {
   const refused = (why: string) => new Error(`The rider moves ${url} ${why}`);
   const clipOf = (name: string) => {
@@ -84,7 +96,7 @@ export const movesOf = (gltf: GLTF, url: string): Decoded<RiderMoves> => {
       moves,
       scene,
       stand: moveOf(standing, bones, refused),
-      stool: moveOf(clipOf("stool"), bones, refused),
+      stool: stoolOf(moveOf(clipOf("stool"), bones, refused), refused),
     },
   };
 };

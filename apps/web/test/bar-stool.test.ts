@@ -1,3 +1,4 @@
+import { FURNITURE } from "@racer/sim/lobby-floor";
 import * as THREE from "three";
 import { describe, expect, it, vi } from "vitest";
 
@@ -16,6 +17,11 @@ const SIZE = { height: 600, width: 800 };
 const UPRIGHT_DEGREES = 15;
 const HAND_ON_THIGH = 0.15;
 const STOOL_SPOT = { x: -6.15, z: -2.65 };
+const COUNTER_TOP = 1.21;
+const COUNTER_EDGE_Z = FURNITURE.counterZ + 0.575;
+const FOREARM_ON_TOP = 0.12;
+const ON_COUNTER_AT = 13;
+const GREET_SETTLED = 2;
 
 const shading = createShading(lookOf("salt-coast"));
 const camera = new THREE.PerspectiveCamera();
@@ -54,6 +60,9 @@ const toSegment = (
   new THREE.Line3(from, to)
     .closestPointToPoint(point, true, new THREE.Vector3())
     .distanceTo(point);
+
+const onCounter = ({ y, z }: THREE.Vector3): boolean =>
+  z < COUNTER_EDGE_Z && y > COUNTER_TOP && y < COUNTER_TOP + FOREARM_ON_TOP;
 
 const sittingFaults = (root: THREE.Object3D, who: string): string[] => {
   root.updateMatrixWorld(true);
@@ -139,5 +148,51 @@ describe("a rider on a bar stool sits upright with their hands on their thighs",
     cast.dispose();
     expect(sitter).toBeDefined();
     expect(faults).toStrictEqual([]);
+  });
+
+  it("the stool regular leans with both hands on the counter, and sits up off it to greet someone", async () => {
+    const assets = await pinnedAssets();
+    const parked = new THREE.Object3D();
+    const cast = createBarCast(
+      assets,
+      shading,
+      silentTags,
+      silentSpeech,
+      { bike: parked, fit: () => assets.bikes.ghost.fit },
+      { bike: parked, fit: () => assets.bikes.classic.fit },
+      Number.MAX_SAFE_INTEGER,
+      true
+    );
+    const regular = cast.group.children.findIndex(
+      ({ position }) =>
+        Math.hypot(position.x - STOOL_SPOT.x, position.z - STOOL_SPOT.z) < 0.01
+    );
+    const root = cast.group.children[regular];
+    if (!root) {
+      throw new Error("The bar has no stool regular.");
+    }
+    const hands = () => {
+      root.updateMatrixWorld(true);
+      return (["l", "r"] as const).map((side) => placeOf(root, `hand_${side}`));
+    };
+    for (let time = 0; time <= ON_COUNTER_AT; time += 0.5) {
+      cast.update(SETTLED, time, camera, 0, SIZE, 1);
+    }
+    const leaning = hands();
+    cast.greet(regular, STOOL_SPOT.x - 0.8, STOOL_SPOT.z + 1, ON_COUNTER_AT);
+    for (let step = 1; step <= 8; step += 1) {
+      cast.update(
+        SETTLED,
+        ON_COUNTER_AT + (step * GREET_SETTLED) / 8,
+        camera,
+        0,
+        SIZE,
+        1
+      );
+    }
+    const greeting = hands();
+    cast.dispose();
+    expect(leaning.filter(onCounter)).toHaveLength(2);
+    expect(greeting.filter(onCounter)).toHaveLength(0);
   });
 });

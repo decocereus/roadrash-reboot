@@ -2,8 +2,8 @@ import * as THREE from "three";
 
 import { poseOf } from "./assets.ts";
 import type { RiderAsset } from "./assets.ts";
-import { MOVE_RATE } from "./rider-moves.ts";
-import type { Move, MoveName, RiderMoves } from "./rider-moves.ts";
+import { MOVE_RATE, STOOL_FRAMES } from "./rider-moves.ts";
+import type { Move, MoveName, RiderMoves, StoolPose } from "./rider-moves.ts";
 
 const CONTACT_REACH = 0.01;
 const PLANTED_REACH = 0.02;
@@ -24,7 +24,7 @@ export interface Stride {
 }
 
 export interface Gait {
-  readonly stool: number[];
+  readonly stool: Readonly<Record<StoolPose, number[]>>;
   readonly idle: Stride;
   readonly walk: Stride;
   readonly jog: Stride;
@@ -282,10 +282,10 @@ const fitFrame = (
   move: Move,
   frame: number,
   { mover: moverWorld, rider: riderWorld, turn }: Fitted,
-  poses: number[]
+  poses: number[],
+  into: number
 ): void => {
   const { mover, rider } = fitting;
-  const count = rider.parents.length;
   worldOf(mover, moverLocal(fitting, move, frame), moverWorld);
   for (const bone of rider.order) {
     const above = parentTurn(rider, riderWorld, bone);
@@ -299,16 +299,15 @@ const fitFrame = (
       .copy(above)
       .invert()
       .multiply(world)
-      .toArray(poses, (frame * count + bone) * 4);
+      .toArray(poses, into + bone * 4);
   }
 };
 
-const heldOf = (fitting: Fitting, move: Move): number[] => {
-  const poses = Array.from(
-    { length: fitting.rider.parents.length * 4 },
-    () => 0
-  );
-  fitFrame(fitting, move, 0, fittedOf(fitting.rider.parents.length), poses);
+const stoolOf = (fitting: Fitting, move: Move, pose: StoolPose): number[] => {
+  const count = fitting.rider.parents.length;
+  const poses = Array.from({ length: count * 4 }, () => 0);
+  const frame = STOOL_FRAMES.indexOf(pose);
+  fitFrame(fitting, move, frame, fittedOf(count), poses, 0);
   return poses;
 };
 
@@ -328,7 +327,7 @@ const strideOf = (fitting: Fitting, move: Move, name: MoveName): Stride => {
   ]);
   const pelvis = boneOf(fitting, "pelvis");
   for (let frame = 0; frame < move.frames; frame += 1) {
-    fitFrame(fitting, move, frame, fitted, poses);
+    fitFrame(fitting, move, frame, fitted, poses, frame * count * 4);
     lift
       .fromArray(move.travel, frame * 3)
       .sub(standing)
@@ -384,7 +383,12 @@ export const gaitOf = (asset: RiderAsset, moves: RiderMoves): Gait => {
     idle: strideOf(fitting, moves.moves.idle, "idle"),
     jog: strideOf(fitting, moves.moves.jog, "jog"),
     sprint: strideOf(fitting, moves.moves.sprint, "sprint"),
-    stool: heldOf(fitting, moves.stool),
+    stool: {
+      counter: stoolOf(fitting, moves.stool, "counter"),
+      hooked: stoolOf(fitting, moves.stool, "hooked"),
+      slouch: stoolOf(fitting, moves.stool, "slouch"),
+      upright: stoolOf(fitting, moves.stool, "upright"),
+    },
     walk: strideOf(fitting, moves.moves.walk, "walk"),
   };
   byRider.set(asset, gait);

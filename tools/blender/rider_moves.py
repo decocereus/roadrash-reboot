@@ -6,8 +6,8 @@ Blender -b -P tools/blender/rider_moves.py -- trim <AnimationLibrary_Godot_Stand
     hash; models are not committed.
 Blender -b -P tools/blender/rider_moves.py -- <rider_a.glb>
     Writes tools/blender/out/rider_moves.glb: the rider skeleton, one animation per loop named as in MOVES, `stand`,
-    one frame of the rider's own standing pose, and `stool`, one frame of `rider_rig.stool`, sitting on a bar stool. The
-    game fits every other rider to these through `stand`.
+    one frame of the rider's own standing pose, and `stool`, one frame for each way of sitting on a bar stool in
+    `rider_poses.STOOL_FRAMES`, posed by `rider_rig.STOOL`. The game fits every other rider to these through `stand`.
 
 Every loop starts on the frame the left heel lands. Rotations are copied in world space through a per-bone offset taken
 with both skeletons in the same posture, so the two rest poses do not need to match. The pelvis carries the library's
@@ -19,8 +19,8 @@ from mathutils import Matrix, Quaternion, Vector
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-from rider_poses import POSE_FRAMES
-from rider_rig import Poser, stool
+from rider_poses import POSE_FRAMES, STOOL_FRAMES
+from rider_rig import STOOL, Poser
 
 SOURCE = os.path.join(HERE, "work", "ual_moves.glb")
 OUT = os.path.join(HERE, "out", "rider_moves.glb")
@@ -196,11 +196,13 @@ def retarget(rider):
         made_actions.append(keyed(ours, name, frames, order))
         report(name, frames, fps)
     ours.animation_data.action = None
-    for pb in ours.pose.bones:
-        pb.matrix_basis = Matrix.Identity(4)
-    stool(Poser(ours))
-    sat = {bone: (ours.pose.bones[bone].rotation_quaternion.copy(), Vector()) for bone in order}
-    made_actions.append(keyed(ours, "stool", [sat], order))
+    sat = []
+    for name in STOOL_FRAMES:
+        for pb in ours.pose.bones:
+            pb.matrix_basis = Matrix.Identity(4)
+        STOOL[name](Poser(ours))
+        sat.append({bone: (ours.pose.bones[bone].rotation_quaternion.copy(), Vector()) for bone in order})
+    made_actions.append(keyed(ours, "stool", sat, order))
     for o in made:
         bpy.data.objects.remove(o)
     for action in actions.values():
