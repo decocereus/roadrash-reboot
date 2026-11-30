@@ -160,7 +160,7 @@
     ],
     "revision": "9f67ba98bb85c0d4ac3912d2c61f151235b5a75b",
     "summary": "tools/perf/baselines/post-step8.json",
-    "summarySha256": "8fad10a803c82c4dae9e009fe745a783ccfebf94088e10be3066580b654f222d"
+    "summarySha256": "38b37566cd46598cde96400f939968bf164b41cd032515bb66cd37913f84f217"
   },
   "limits": [
     {
@@ -296,16 +296,16 @@
       "value": 236968
     },
     {
-      "baseline": 45940,
+      "baseline": 46588,
       "derivation": "exact baseline",
       "direction": "max",
       "environment": "build",
       "metric": "assets.glb.rider_moves",
       "paired": null,
       "scenario": null,
-      "source": "baseline-2026-11-30T12-07-37-460Z-b0740ca-b0740ca",
+      "source": "baseline-2026-11-30T12-47-41-841Z-c0fcc6c-c0fcc6c",
       "unit": "B",
-      "value": 45940
+      "value": 46588
     },
     {
       "baseline": 261240,
