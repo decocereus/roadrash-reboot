@@ -254,9 +254,15 @@ const flightSeconds = (speed: number): number => {
   return (climb + Math.sqrt(climb * climb + 2 * GRAVITY * RAMP_RISE)) / GRAVITY;
 };
 
-const fastest = Math.max(
-  ...Object.values(bikes).map((bike) => topSpeedOf(bike, true))
-);
+const fastestBike = (): number => {
+  let top = 0;
+  for (const bike of Object.values(bikes)) {
+    top = Math.max(top, topSpeedOf(bike, true));
+  }
+  return top;
+};
+
+const fastest = fastestBike();
 
 const JUMP_ROOM = fastest * flightSeconds(fastest);
 

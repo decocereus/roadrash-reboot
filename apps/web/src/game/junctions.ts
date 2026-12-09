@@ -212,12 +212,13 @@ const markArms = (
       colours.road
     );
     for (let x = half + 2; x + DASH < half + ARM_LENGTH; x += DASH_PITCH) {
-      const ends = [side * x, side * (x + DASH)] as const;
+      const near = side * x;
+      const far = side * (x + DASH);
       flat(
         track,
         marks,
         around(crossing.s, LINE / 2),
-        [Math.min(...ends), Math.max(...ends)],
+        [Math.min(near, far), Math.max(near, far)],
         MARK_LIFT * 2,
         colours.line
       );
@@ -571,7 +572,6 @@ export const buildJunctions = (
       const led = append(glow, signal.glow);
       const { red } = lampColours;
       const lamp = append(glow, {
-        alphas: false,
         colours: LAMP_CORNERS.flatMap(() => [red.r, red.g, red.b]),
         positions: [...lampsOf(signal).red],
       });

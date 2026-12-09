@@ -103,11 +103,15 @@ export const createChaseCamera = (): ChaseCamera => {
       shake = Math.min(1.2, shake + strength);
     },
     resize(width, height_) {
-      camera.aspect = width / Math.max(1, height_);
+      camera.aspect = Math.max(1, width) / Math.max(1, height_);
       camera.updateProjectionMatrix();
     },
     snap() {
       settled = false;
+      tuck = 0;
+      shake = 0;
+      dip = 0;
+      dipSpeed = 0;
     },
     update(track, subject, seconds) {
       const follow = settled ? Math.min(1, seconds * 12) : 1;
@@ -123,9 +127,12 @@ export const createChaseCamera = (): ChaseCamera => {
         TUCK_DROP * tuck;
       height += (wantedHeight - height) * follow;
       rush += (smoothstep(0, FULL_SPEED, subject.speed) - rush) * follow;
-      camera.fov =
+      const nextFov =
         FIELD_OF_VIEW + (FIELD_OF_VIEW_AT_SPEED - FIELD_OF_VIEW) * rush;
-      camera.updateProjectionMatrix();
+      if (nextFov !== camera.fov) {
+        camera.fov = nextFov;
+        camera.updateProjectionMatrix();
+      }
 
       placeOnGround(track, subject.s, sideways, point);
       const backX = point.x - Math.sin(point.heading) * rig.distance;

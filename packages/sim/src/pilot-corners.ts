@@ -4,7 +4,6 @@ import { curvatureAt, slopeAt, slopeRateAt } from "@racer/track/track";
 import type { Track } from "@racer/track/track";
 
 import { dragOf, strongestPull } from "./engine.ts";
-import { CORNER_SCAN_POINTS } from "./pilot-history.ts";
 import { landed, landsOverCrest } from "./pilot-landing.ts";
 import { TAKEOFF_SPEED } from "./rider-drive.ts";
 import {
@@ -17,7 +16,7 @@ import {
   lateralSpeedLimit,
   sidewaysRate,
 } from "./state.ts";
-import type { BikeSpec, PilotHistory, RiderState } from "./state.ts";
+import type { BikeSpec, RiderState } from "./state.ts";
 import { weapons } from "./weapons.ts";
 
 export const CORNER_MARGIN = 0.99;
@@ -187,10 +186,12 @@ const noSlick: Slick = {
   speed: Number.POSITIVE_INFINITY,
 };
 
+const CORNER_SCAN_POINTS = 121;
+const braked = new Float64Array(CORNER_SCAN_POINTS);
 const ceilings = new Float64Array(CORNER_SCAN_POINTS);
 const coasted = new Float64Array(CORNER_SCAN_POINTS);
 const bends = new Float64Array(CORNER_SCAN_POINTS);
-const slopes = new Float64Array(CORNER_SCAN_POINTS);
+const grades = new Float64Array(CORNER_SCAN_POINTS);
 const drops = new Float64Array(CORNER_SCAN_POINTS);
 export const paced = new Float64Array(CORNER_SCAN_POINTS);
 export const plan = {
@@ -220,6 +221,11 @@ export const sampleOf = (
   return from + (to - from) * (position - index);
 };
 
+const TUCK_DRAG_CUT = 0.14;
+const CREST_DROP_THRESHOLD =
+  -(GRAVITY / (FASTEST_LAUNCH * FASTEST_LAUNCH)) * (1 - 1e-6);
+const dragScratch = new Float64Array(2);
+
 const slowedFrom = (
   rider: RiderState,
   index: number,
@@ -232,9 +238,17 @@ const slowedFrom = (
   const { bike } = rider;
   const limit = Math.max(1, lateralSpeedLimit(bike, next));
   const lateral = clamp(curvePushOf(bike, bends[index] ?? 0, next), 0, limit);
+  const lock = lateral / limit;
+  const resist =
+    (dragScratch[0] ?? 0) * next * next +
+    bike.rollingDeceleration +
+    (dragScratch[1] ?? 0) +
+    bike.leanScrub * lock * lock * next +
+    (grades[index] ?? 0);
   const slowing =
-    share * brakingOn(rider, drops[index] ?? 0, next, lateral) +
-    resistanceOn(rider, slopes[index] ?? 0, next, lateral / limit);
+    share > 0
+      ? share * brakingOn(rider, drops[index] ?? 0, next, lateral) + resist
+      : resist;
   return Math.sqrt(Math.max(0, next * next + 2 * slowing * CORNER_SCAN_STEP));
 };
 
@@ -297,7 +311,6 @@ const takesOffAt = (
 };
 
 const landsCrestFlight = (
-  history: PilotHistory,
   track: Track,
   rider: RiderState,
   index: number,
@@ -312,7 +325,7 @@ const landsCrestFlight = (
   }
   const flying = Math.min(fastest, Math.sqrt(reachableSquared(rider, from)));
   const settled = (index + 1) * CORNER_SCAN_STEP;
-  if (flying > sampleOf(history.braked, plan.count, settled)) {
+  if (flying > sampleOf(braked, plan.count, settled)) {
     return false;
   }
   if (crestFlight.from !== from || crestFlight.speed !== flying) {
@@ -332,7 +345,7 @@ const landsCrestFlight = (
     crestFlight.lands &&
     flying <=
       lowestAlong(
-        history.braked,
+        braked,
         plan.count,
         settled,
         Math.max(settled, crestFlight.ahead)
@@ -341,7 +354,6 @@ const landsCrestFlight = (
 };
 
 const crestCeiling = (
-  history: PilotHistory,
   track: Track,
   rider: RiderState,
   index: number,
@@ -352,19 +364,19 @@ const crestCeiling = (
   const drop = drops[index] ?? 0;
   return drop < 0 &&
     takesOffAt(rider, index, Math.min(speed, FASTEST_LAUNCH)) &&
-    !landsCrestFlight(history, track, rider, index, line, speed, margin)
+    !landsCrestFlight(track, rider, index, line, speed, margin)
     ? crestTakeoffSpeed(drop)
     : speed;
 };
 
-const planCorners = (
-  history: PilotHistory,
+const sampleCorners = (
   track: Track,
   rider: RiderState,
+  count: number,
   margin: number,
   line: number,
   slick: Slick
-): void => {
+): number => {
   const { bike, speed } = rider;
   const asked = askedLateral(track, rider, line);
   const reserve = Math.min(
@@ -372,27 +384,29 @@ const planCorners = (
     Math.abs(asked) / Math.max(1, lateralSpeedLimit(bike, speed))
   );
   const manoeuvre = speed / LANE_CHANGE_RATE;
-  const stopping =
-    (speed * speed) / (2 * SCAN_BRAKING_SHARE * bike.brakeDeceleration) +
-    2 * CORNER_SCAN_STEP;
-  const count = Math.min(
-    CORNER_SCAN_POINTS,
-    Math.ceil(stopping / CORNER_SCAN_STEP) + 1
-  );
   const recovery = slick.metres + speed * OIL_RECOVERY_SECONDS;
-  plan.count = count;
-  plan.lowest = Number.POSITIVE_INFINITY;
+  const { curvature, sampleCount, slope, slopeRate, startS } = track;
+  const maxPos = sampleCount - 1;
+  const maxIdx = sampleCount - 2;
+  const riderS = rider.s;
   let steepestFall = 0;
-  crestFlight.from = -1;
+  let lowest = Number.POSITIVE_INFINITY;
   for (let index = 0; index < count; index += 1) {
     const ahead = index * CORNER_SCAN_STEP;
-    const curve = curvatureAt(track, rider.s + ahead);
-    bends[index] = Math.abs(curve);
-    slopes[index] = slopeAt(track, rider.s + ahead);
-    steepestFall = Math.max(steepestFall, -(slopes[index] ?? 0));
-    drops[index] = slopeRateAt(track, rider.s + ahead);
-    const grip = ahead <= manoeuvre && asked * curve > 0 ? 1 - reserve : 1;
+    const position = Math.min(maxPos, Math.max(0, riderS + ahead - startS));
+    const at = Math.min(maxIdx, Math.floor(position));
+    const blend = position - at;
+    const c0 = curvature[at] ?? 0;
+    const curve = c0 + ((curvature[at + 1] ?? c0) - c0) * blend;
     const bend = Math.abs(curve);
+    bends[index] = bend;
+    const s0 = slope[at] ?? 0;
+    const sl = s0 + ((slope[at + 1] ?? s0) - s0) * blend;
+    grades[index] = sl === 0 ? 0 : (GRAVITY * sl) / hypot2(1, sl);
+    steepestFall = Math.max(steepestFall, -sl);
+    const d0 = slopeRate[at] ?? 0;
+    drops[index] = d0 + ((slopeRate[at + 1] ?? d0) - d0) * blend;
+    const grip = ahead <= manoeuvre && asked * curve > 0 ? 1 - reserve : 1;
     const onSlick = ahead + CORNER_SCAN_STEP > slick.metres && ahead < recovery;
     const ceiling = Math.min(
       bend > MIN_BEND
@@ -401,68 +415,82 @@ const planCorners = (
       onSlick ? slick.speed : Number.POSITIVE_INFINITY
     );
     ceilings[index] = ceiling;
-    plan.lowest = Math.min(plan.lowest, ceiling);
+    if (ceiling < lowest) {
+      lowest = ceiling;
+    }
   }
+  plan.lowest = lowest;
+  return steepestFall;
+};
+
+const planCorners = (
+  track: Track,
+  rider: RiderState,
+  margin: number,
+  line: number,
+  slick: Slick,
+  needCoast: boolean
+): void => {
+  const { bike, speed } = rider;
+  const stopping =
+    (speed * speed) / (2 * SCAN_BRAKING_SHARE * bike.brakeDeceleration) +
+    2 * CORNER_SCAN_STEP;
+  const count = Math.min(
+    CORNER_SCAN_POINTS,
+    Math.ceil(stopping / CORNER_SCAN_STEP) + 1
+  );
+  plan.count = count;
+  crestFlight.from = -1;
+  const steepestFall = sampleCorners(track, rider, count, margin, line, slick);
   plan.pull = strongestPull(bike, speed) + GRAVITY * steepestFall;
-  const { braked } = history;
+  dragScratch[0] = bike.dragFactor * (1 - TUCK_DRAG_CUT * rider.tuck);
+  dragScratch[1] = bike.engineBraking * Math.min(1, rider.revs);
   const last = count - 1;
-  braked[last] = ceilings[last] ?? Number.POSITIVE_INFINITY;
-  coasted[last] = braked[last] ?? Number.POSITIVE_INFINITY;
+  const lastCeiling = ceilings[last] ?? Number.POSITIVE_INFINITY;
+  braked[last] = lastCeiling;
+  if (needCoast) {
+    coasted[last] = lastCeiling;
+  }
+  let prevBraked = lastCeiling;
+  let prevCoasted = lastCeiling;
   for (let index = last - 1; index >= 0; index -= 1) {
     const ceiling = ceilings[index] ?? Number.POSITIVE_INFINITY;
-    const grounded = Math.min(
-      ceiling,
-      slowedFrom(
-        rider,
-        index,
-        braked[index + 1] ?? Number.POSITIVE_INFINITY,
-        riding.brakeShare
-      )
-    );
-    const landable = crestCeiling(
-      history,
-      track,
-      rider,
-      index,
-      line,
-      grounded,
-      margin
-    );
+    const grounded = Number.isFinite(prevBraked)
+      ? Math.min(
+          ceiling,
+          slowedFrom(rider, index, prevBraked, riding.brakeShare)
+        )
+      : ceiling;
+    const drop = drops[index] ?? 0;
+    const landable =
+      drop < CREST_DROP_THRESHOLD && grounded > TAKEOFF_SPEED
+        ? crestCeiling(track, rider, index, line, grounded, margin)
+        : grounded;
     braked[index] = landable;
-    coasted[index] = Math.min(
-      landable,
-      slowedFrom(
-        rider,
-        index,
-        coasted[index + 1] ?? Number.POSITIVE_INFINITY,
-        0
-      )
-    );
+    prevBraked = landable;
+    if (needCoast) {
+      const nextCoast = Number.isFinite(prevCoasted)
+        ? Math.min(landable, slowedFrom(rider, index, prevCoasted, 0))
+        : landable;
+      coasted[index] = nextCoast;
+      prevCoasted = nextCoast;
+    }
   }
 };
 
-export const planForecast = (
-  history: PilotHistory,
-  track: Track,
-  rider: RiderState
-): void => {
+export const planForecast = (track: Track, rider: RiderState): void => {
   if (rider.airborne) {
     plan.paced = 0;
     return;
   }
-  planCorners(history, track, rider, riding.margin, rider.x, noSlick);
-  const { braked } = history;
+  planCorners(track, rider, riding.margin, rider.x, noSlick, false);
   for (let index = 0; index < plan.count; index += 1) {
     paced[index] = braked[index] ?? 0;
   }
   plan.paced = plan.count;
 };
 
-export const steeringPush = (
-  history: PilotHistory,
-  track: Track,
-  rider: RiderState
-): number => {
+export const steeringPush = (track: Track, rider: RiderState): number => {
   const { bike, speed } = rider;
   const rate = bike.steerRate * weapons[rider.weapon].steerFactor;
   const now = curvePushOf(bike, curvatureAt(track, rider.s), speed);
@@ -473,10 +501,7 @@ export const steeringPush = (
   for (let step = 1; step <= LEAD_STEPS; step += 1) {
     const seconds = (horizon * step) / LEAD_STEPS;
     const ahead = speed * seconds;
-    const planned = Math.min(
-      speed,
-      sampleOf(history.braked, plan.count, ahead)
-    );
+    const planned = Math.min(speed, sampleOf(braked, plan.count, ahead));
     const push = clamp(
       curvePushOf(bike, curvatureAt(track, rider.s + ahead), planned),
       -limit,
@@ -501,7 +526,6 @@ const cornerCall: CornerCall = {
 };
 
 export const callCorners = (
-  history: PilotHistory,
   track: Track,
   rider: RiderState,
   margin: number,
@@ -516,15 +540,11 @@ export const callCorners = (
     return cornerCall;
   }
   const { speed } = rider;
-  planCorners(history, track, rider, margin, line, slick);
+  planCorners(track, rider, margin, line, slick, true);
   const { braking, resisting } = measureDeceleration(track, rider);
   const ahead = speed * BRAKE_LAG_SECONDS * (1 - rider.brake);
-  const target = sampleOf(history.braked, plan.count, ahead);
-  const further = sampleOf(
-    history.braked,
-    plan.count,
-    ahead + CORNER_SCAN_STEP
-  );
+  const target = sampleOf(braked, plan.count, ahead);
+  const further = sampleOf(braked, plan.count, ahead + CORNER_SCAN_STEP);
   const excess = speed - target;
   const slope = Number.isFinite(further)
     ? Math.max(

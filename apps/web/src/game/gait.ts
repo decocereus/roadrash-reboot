@@ -198,13 +198,19 @@ const fittingOf = (asset: RiderAsset, moves: RiderMoves): Fitting => {
   const moverHips = hip.localToWorld(
     new THREE.Vector3().fromArray(moves.stand.travel, 0)
   ).y;
+  let sole = Number.POSITIVE_INFINITY;
+  for (const value of balls) {
+    if (value < sole) {
+      sole = value;
+    }
+  }
   return {
     ...partial,
     fit: moverStand.map((turn, bone) =>
       turn.clone().invert().multiply(at(riderStand, bone))
     ),
     hips: asset.standHeight / moverHips,
-    sole: Math.min(...balls),
+    sole,
   };
 };
 
@@ -219,8 +225,15 @@ const solesOf = (frames: number): Sole[] =>
     ball: Array.from({ length: frames }, () => new THREE.Vector3()),
   }));
 
-const lowest = (points: readonly THREE.Vector3[]): number =>
-  Math.min(...points.map(({ y }) => y));
+const lowest = (points: readonly THREE.Vector3[]): number => {
+  let least = Number.POSITIVE_INFINITY;
+  for (const { y } of points) {
+    if (y < least) {
+      least = y;
+    }
+  }
+  return least;
+};
 
 const strikeOf = (sole: Sole): number => {
   const heel = lowest(sole.ankle) + CONTACT_REACH;

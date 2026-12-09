@@ -1,3 +1,4 @@
+import { riderBlocks } from "@racer/content/palette";
 import type { RoomWalked } from "@racer/rooms/messages";
 import type { RoomSeat } from "@racer/rooms/seat-client";
 import {
@@ -16,7 +17,6 @@ import { doorSpot } from "@racer/sim/lobby-floor";
 import type { Spot } from "@racer/sim/lobby-floor";
 import { WALKS_PER_SECOND } from "@racer/sim/lobby-walk";
 import type { LobbyAct, LobbyWalk } from "@racer/sim/lobby-walk";
-import { riderBlocks } from "@racer/sim/palette";
 import { hypot2 } from "@racer/track/math";
 import type * as THREE from "three";
 

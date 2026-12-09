@@ -196,15 +196,17 @@ export const createTowerPass = (renderer: TowerRenderer) => {
   };
 
   const resize = (width: number, height: number, pixelRatio: number) => {
-    const view = { height, width };
+    const safeWidth = Math.max(1, width);
+    const safeHeight = Math.max(1, height);
+    const view = { height: safeHeight, width: safeWidth };
     const shown = towerRowsAt(view);
-    const wide = Math.max(1, Math.floor(width * pixelRatio));
-    const tall = Math.max(1, Math.floor(height * pixelRatio));
+    const wide = Math.max(1, Math.floor(safeWidth * pixelRatio));
+    const tall = Math.max(1, Math.floor(safeHeight * pixelRatio));
     placement = {
       deviceRatio: globalThis.devicePixelRatio,
       frame: towerFrame(view, shown),
-      scaleX: wide / width,
-      scaleY: tall / height,
+      scaleX: wide / safeWidth,
+      scaleY: tall / safeHeight,
       shown,
     };
     bufferSize.set(wide, tall);

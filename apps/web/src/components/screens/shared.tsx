@@ -1,4 +1,4 @@
-import { blockCssOf } from "@racer/sim/palette";
+import { blockCssOf } from "@racer/content/palette";
 import { useEffect, useRef } from "react";
 
 import { createEscapeLayers } from "./escape-layers.ts";

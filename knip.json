@@ -63,7 +63,6 @@
     },
     "tools/perf": {
       "entry": [
-        "gate.ts",
         "lobby.ts",
         "measure.ts",
         "node.ts",
@@ -84,7 +83,6 @@
       "typescript": true
     },
     "tools/replay": {
-      "entry": ["engines.ts"],
       "project": ["**/*.ts"],
       "typescript": true
     },

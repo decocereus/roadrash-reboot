@@ -88,20 +88,32 @@ export const createSound = (): Sound => {
       context.currentTime + seconds
     );
     const gain = context.createGain();
-    gain.gain.setValueAtTime(volume, context.currentTime);
+    gain.gain.setValueAtTime(Math.max(0.001, volume), context.currentTime);
     gain.gain.exponentialRampToValueAtTime(
       0.001,
-      context.currentTime + seconds
+      context.currentTime + Math.max(0.001, seconds)
     );
     source.connect(filter).connect(gain).connect(master);
     source.start();
-    source.stop(context.currentTime + seconds);
+    source.stop(context.currentTime + Math.max(0.001, seconds));
+  };
+
+  const settleQuietly = async (task: Promise<void>): Promise<void> => {
+    try {
+      await task;
+    } catch {
+      context = undefined;
+    }
   };
 
   const shutDown = () => {
-    void context?.close();
+    if (context) {
+      void settleQuietly(context.close());
+    }
     context = undefined;
     master = undefined;
+    noise = undefined;
+    shiftGain = undefined;
     glides = undefined;
   };
 
@@ -170,11 +182,12 @@ export const createSound = (): Sound => {
         return;
       }
       const now = context.currentTime;
-      const hertz = IDLE_HERTZ + (REDLINE_HERTZ - IDLE_HERTZ) * revs ** 1.1;
+      const safeRevs = Math.max(0, revs);
+      const hertz = IDLE_HERTZ + (REDLINE_HERTZ - IDLE_HERTZ) * safeRevs ** 1.1;
       glides.engine(hertz, now);
       glides.growl(hertz / 2, now);
-      glides.engineGain(0.06 + throttle * 0.1 + revs * 0.03, now);
-      glides.engineTone(450 + throttle * 1500 + revs * 1200, now);
+      glides.engineGain(0.06 + throttle * 0.1 + safeRevs * 0.03, now);
+      glides.engineTone(450 + throttle * 1500 + safeRevs * 1200, now);
       const rush = Math.min(1, speed / RUSH_SPEED);
       glides.windGain(rush * rush * 0.26 + (offRoad ? 0.12 : 0), now);
       glides.windTone(offRoad ? 240 : 500 + rush * 1100, now);
@@ -235,7 +248,7 @@ export const createSound = (): Sound => {
     },
     unlock() {
       if (context) {
-        void context.resume();
+        void settleQuietly(context.resume());
         return;
       }
       try {

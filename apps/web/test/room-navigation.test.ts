@@ -172,7 +172,7 @@ describe("a room's race", () => {
 describe("one page load", () => {
   const roomVisit: RoomVisit = {
     arrival: "moved",
-    rejoin: "no",
+    rejoin: { kind: "skip", raceId: "race-1" },
     roomId: ROOM_ID,
   };
   const views: readonly View[] = [

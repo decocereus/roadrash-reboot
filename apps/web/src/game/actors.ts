@@ -1,4 +1,4 @@
-import { riderPalette } from "@racer/sim/palette";
+import { riderPalette } from "@racer/content/palette";
 import type { Track, TrackPoint } from "@racer/track/track";
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
@@ -207,22 +207,22 @@ const showPrefix = (mesh: THREE.InstancedMesh, count: number): void => {
 
 const centreOf = new THREE.Vector3();
 
-const reachOfParts = (parts: readonly BikePart[]): number =>
-  Math.max(
-    0,
-    ...parts.map(({ mesh, wheel }) => {
-      mesh.geometry.computeBoundingSphere();
-      const sphere = mesh.geometry.boundingSphere;
-      if (!sphere) {
-        return 0;
-      }
-      centreOf.copy(sphere.center);
-      if (wheel) {
-        centreOf.add(wheel.hub);
-      }
-      return centreOf.length() + sphere.radius;
-    })
-  );
+const reachOfParts = (parts: readonly BikePart[]): number => {
+  let widest = 0;
+  for (const { mesh, wheel } of parts) {
+    mesh.geometry.computeBoundingSphere();
+    const sphere = mesh.geometry.boundingSphere;
+    if (!sphere) {
+      continue;
+    }
+    centreOf.copy(sphere.center);
+    if (wheel) {
+      centreOf.add(wheel.hub);
+    }
+    widest = Math.max(widest, centreOf.length() + sphere.radius);
+  }
+  return widest;
+};
 
 export const createBikes = (
   assets: Pick<Assets, "bikes">,

@@ -31,12 +31,16 @@ import { RiderChip } from "./shared.tsx";
 const SHOWN_PLACES = 5;
 
 const gapFrom = (rows: readonly ResultRow[]): number => {
-  if (rows.some((row) => row.fate === "finished")) {
-    return 0;
+  let closest = Number.POSITIVE_INFINITY;
+  for (const row of rows) {
+    if (row.fate === "finished") {
+      return 0;
+    }
+    if (row.fate === "racing" && row.metresLeft < closest) {
+      closest = row.metresLeft;
+    }
   }
-  return Math.min(
-    ...rows.filter((row) => row.fate === "racing").map((row) => row.metresLeft)
-  );
+  return closest;
 };
 
 const resultOf = (row: ResultRow, reference: number): string => {

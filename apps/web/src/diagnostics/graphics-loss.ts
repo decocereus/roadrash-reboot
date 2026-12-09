@@ -34,6 +34,9 @@ export const createGraphicsLoss = ({
       track({ event: "graphics_lost", recovered, where: open.where });
       open = null;
     }
+    if (recovered === "no") {
+      down.clear();
+    }
   };
 
   return {
@@ -44,6 +47,7 @@ export const createGraphicsLoss = ({
       if (drawing === "bar") {
         barsDrawn += 1;
       }
+      let unwatched = false;
       const lost = (): void => {
         down.add(canvas);
         open ??= {
@@ -62,6 +66,10 @@ export const createGraphicsLoss = ({
       canvas.addEventListener("webglcontextlost", lost);
       canvas.addEventListener("webglcontextrestored", restored);
       return () => {
+        if (unwatched) {
+          return;
+        }
+        unwatched = true;
         canvas.removeEventListener("webglcontextlost", lost);
         canvas.removeEventListener("webglcontextrestored", restored);
         if (drawing === "bar") {

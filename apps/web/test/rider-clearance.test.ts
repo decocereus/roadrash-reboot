@@ -3,7 +3,6 @@ import * as THREE from "three";
 import { describe, expect, it } from "vitest";
 
 import { modelUrls } from "../src/assets/model-urls.ts";
-import { assetParsers } from "../src/game/assets.ts";
 import type { BikeModel } from "../src/game/assets.ts";
 import { FOV, GARAGE_SHOT } from "../src/game/bar-camera.ts";
 import { BIKE_TURN } from "../src/game/bike-fit.ts";
@@ -17,7 +16,7 @@ import { SEAT_CHECK_SPEED, seatGrid } from "../src/game/figure-seating.ts";
 import { lookOf } from "../src/game/looks.ts";
 import { createRiderFigure } from "../src/game/rider-figure.ts";
 import type { Stance } from "../src/game/rider-figure.ts";
-import { artFile } from "./art-files.ts";
+import { pinnedBike, pinnedRider } from "./pinned-assets.ts";
 import { bodyOf, seatedStance } from "./seated-contacts.ts";
 
 const CELL = 0.02;
@@ -207,10 +206,35 @@ const wayOut = (crossings: readonly Crossing[], at: number): number => {
 
 const shading = createShading(lookOf("salt-coast"));
 
-const bikeOf = async (model: BikeModelId): Promise<BikeModel> => {
-  const url = modelUrls.bikes[model];
-  const { value } = await assetParsers.bike(model)(artFile(url), url);
-  return value;
+interface BikeCrossings {
+  readonly along: readonly [Crossings, Crossings, Crossings];
+  readonly fit: BikeFit;
+}
+
+const bikeGrids = new Map<BikeModelId, Promise<BikeCrossings>>();
+
+const loadBikeCrossings = async (
+  model: BikeModelId
+): Promise<BikeCrossings> => {
+  const bike = await pinnedBike(model);
+  const triangles = trianglesOf(bike);
+  return {
+    along: [
+      crossingsAlong(triangles, 0),
+      crossingsAlong(triangles, 1),
+      crossingsAlong(triangles, 2),
+    ] as const,
+    fit: bike.fit,
+  };
+};
+
+const bikeCrossingsOf = async (model: BikeModelId): Promise<BikeCrossings> => {
+  let loading = bikeGrids.get(model);
+  if (!loading) {
+    loading = loadBikeCrossings(model);
+    bikeGrids.set(model, loading);
+  }
+  return await loading;
 };
 
 const millimetres = (metres: number) => `${(metres * 1000).toFixed(1)} mm`;
@@ -222,16 +246,12 @@ const placeOf = (bone: string, vertex: THREE.Vector3) =>
     .join(" ")}`;
 
 const ridden = async (url: string, model: BikeModelId) => {
-  const bike = await bikeOf(model);
-  const { value } = await assetParsers.rider(artFile(url), url);
+  const [{ along, fit }, value] = await Promise.all([
+    bikeCrossingsOf(model),
+    pinnedRider(url),
+  ]);
   const figure = createRiderFigure(value, shading, paletteOf(0));
-  figure.mount(new THREE.Object3D(), bike.fit, 0);
-  const triangles = trianglesOf(bike);
-  const along = [
-    crossingsAlong(triangles, 0),
-    crossingsAlong(triangles, 1),
-    crossingsAlong(triangles, 2),
-  ] as const;
+  figure.mount(new THREE.Object3D(), fit, 0);
   const vertex = new THREE.Vector3();
   const eachPoint = (
     stance: Partial<Stance>,
@@ -301,7 +321,7 @@ const ridden = async (url: string, model: BikeModelId) => {
     cloth: clothOf(bodyOf(figure.root)),
     deepest,
     figure,
-    fit: bike.fit,
+    fit,
     lowest,
   };
 };
@@ -400,7 +420,7 @@ describe("rider clearance against the bike's own triangles", () => {
   it("takes each bare-body depth from the slimmest shipped rider", async () => {
     const ratios = await Promise.all(
       riderUrls.map(async (url) => {
-        const { value } = await assetParsers.rider(artFile(url), url);
+        const value = await pinnedRider(url);
         const figure = createRiderFigure(value, shading, paletteOf(0));
         const cloth = clothOf(bodyOf(figure.root));
         figure.dispose();

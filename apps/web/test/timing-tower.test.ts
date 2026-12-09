@@ -1,6 +1,6 @@
 import { createRaceLog } from "@racer/career/outcome";
+import { riderBlocks, riderPalette } from "@racer/content/palette";
 import { celebritySuits } from "@racer/sim/cast";
-import { riderBlocks, riderPalette } from "@racer/sim/palette";
 import { MOST_RACERS, standings } from "@racer/sim/race";
 import { TICK_RATE, riderIdAt, riderOf } from "@racer/sim/state";
 import type { RaceState, RiderId, RiderState } from "@racer/sim/state";

@@ -20,7 +20,7 @@ import { encodeRoomMessage, SEAT_LEFT, SEAT_QUIT } from "../src/messages.ts";
 import { ticksOf } from "../src/room-config.ts";
 import { CHECKPOINT_TICKS } from "../src/room-memory.ts";
 import { createRoomRun } from "../src/room-run.ts";
-import { openRoomSeat } from "../src/seat-client.ts";
+import { openRoomSeat, seatUrl } from "../src/seat-client.ts";
 import {
   BrowserTraceSchema,
   TRACE_ROW_FIELDS,
@@ -311,6 +311,25 @@ describe("a seat loading the race", () => {
   });
 
   it("tells the lobby once the room took the seat and its rejoin choice", () => {
+    expect(
+      seatUrl(
+        "http://rooms.test",
+        "friday-ride",
+        "Near",
+        "test-build",
+        "member-key",
+        "race-1"
+      )
+    ).toContain("&skip=race-1");
+    expect(
+      seatUrl(
+        "http://rooms.test",
+        "friday-ride",
+        "Near",
+        "test-build",
+        "member-key"
+      )
+    ).not.toContain("&skip=");
     const seat = openRoomSeat(
       "http://rooms.test",
       "friday-ride",
@@ -318,7 +337,7 @@ describe("a seat loading the race", () => {
       "test-build",
       "member-key",
       null,
-      false
+      "race-1"
     );
     const opened = vi.fn<() => void>();
     seat.listen({ onOpen: opened });

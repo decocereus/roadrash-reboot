@@ -150,6 +150,15 @@ describe("the way into the game", () => {
       ).toBe(view);
     }
   });
+
+  it("moves non-room screens to elsewhere if another tab claims the career after boot", () => {
+    expect(
+      stepNavigation(home, entered(rulesReady, ELSEWHERE)).state.screen
+    ).toBe("elsewhere");
+    expect(
+      stepNavigation(roomLobby, entered(rulesReady, ELSEWHERE)).state
+    ).toBe(roomLobby);
+  });
 });
 
 describe("the bar", () => {

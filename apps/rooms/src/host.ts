@@ -1,8 +1,6 @@
 import { MOST_SEATS } from "@racer/sim/room";
-import { hexOfWords } from "@racer/sim/room-tape";
 import {
   createInputBatch,
-  readInput,
   readReady,
   ROOM_PROTOCOL,
   tickCapacity,
@@ -38,9 +36,10 @@ import type { RacePorts, Run } from "./race-build.ts";
 import {
   answerRepair,
   HERE,
-  keepBrowserRows,
-  keepReport,
   heldSeatOf,
+  keepBrowserRows,
+  keepInput,
+  keepReport,
   keepStats,
   partingOf,
   raceSeatsOf,
@@ -55,7 +54,12 @@ import type { RoomKind } from "./room-id.ts";
 import { CHECKPOINT_TICKS } from "./room-memory.ts";
 import type { RoomMemory } from "./room-memory.ts";
 import { roomStatus } from "./room-status.ts";
-import { createSocketBudget, CUT_AFTER_DROPS, spend } from "./socket-budget.ts";
+import {
+  createSocketBudget,
+  CUT_AFTER_DROPS,
+  spendForRole,
+  spendSmallTrace,
+} from "./socket-budget.ts";
 import { IN_THE_LOBBY } from "./socket-role.ts";
 import { ROOM_TRACE_EVERY_TICKS } from "./tape.ts";
 
@@ -68,7 +72,7 @@ export interface SeatClaim {
   readonly build: string;
   readonly key: string;
   readonly protocol: number;
-  readonly rejoin: boolean;
+  readonly skipRace: string | null;
 }
 
 export interface HostPorts extends Omit<RacePorts, "saveTape">, MemoryPorts {
@@ -183,7 +187,7 @@ export const createHost = (
     ports.after(REPORT_GRACE_MS, () => {
       for (const person of present.values()) {
         const { role } = person;
-        if (role.kind === "reporting") {
+        if (role.kind === "reporting" && role.seat.raceId === run.raceId) {
           moveSocket(person, { kind: "graceOver" });
           settleReport(role.seat, ports);
           person.socket.close(SEAT_CLOSED, "The race is over.");
@@ -271,6 +275,23 @@ export const createHost = (
     }
   };
 
+  const sendStarted = (
+    socket: HostSocket,
+    run: Run,
+    seat: Seat,
+    awayMs: number | null
+  ): void => {
+    sendTo(
+      socket,
+      encodeRoomMessage({
+        awayMs,
+        kind: "started",
+        manifest: run.manifest,
+        you: seat.rider,
+      })
+    );
+  };
+
   const start = (): void => {
     const gathered = [...present.values()].filter(
       ({ role }) => role.kind === "lobby"
@@ -298,15 +319,7 @@ export const createHost = (
       moveSocket(person, { kind: "raceBuilt", run, seat });
     }
     for (const { person, seat } of seated) {
-      sendTo(
-        person.socket,
-        encodeRoomMessage({
-          awayMs: null,
-          kind: "started",
-          manifest: run.manifest,
-          you: seat.rider,
-        })
-      );
+      sendStarted(person.socket, run, seat, null);
     }
     ports.after(msOf(ports.config.loadDeadlineSeconds), () => {
       countDown(run);
@@ -418,15 +431,7 @@ export const createHost = (
       seat.readyMs = null;
     }
     moveSocket(person, { kind: "rejoined", run, seat });
-    sendTo(
-      person.socket,
-      encodeRoomMessage({
-        awayMs,
-        kind: "started",
-        manifest: run.manifest,
-        you: seat.rider,
-      })
-    );
+    sendStarted(person.socket, run, seat, awayMs);
     sendTo(person.socket, writeRaceSnapshot(run.room.snapshot()));
     const startAt = startMomentOf(state);
     if (startAt !== null) {
@@ -534,6 +539,14 @@ export const createHost = (
     }
   };
 
+  const dropFlooded = (person: Present): void => {
+    dropped += 1;
+    if (person.budget.dropped >= CUT_AFTER_DROPS) {
+      refuse(person.socket, "flooded", SEAT_FLOODED);
+      drop(person, SEAT_FLOODED, "leave");
+    }
+  };
+
   const hearRider = (
     person: Present,
     run: Run,
@@ -545,37 +558,34 @@ export const createHost = (
       const command = decodeLobbyCommand(data);
       if (Option.isSome(command)) {
         obey(person, command.value);
-      } else {
-        keepBrowserRows(seat, data);
+        return;
       }
+      if (!spendSmallTrace(person.budget, data, ports.now())) {
+        dropFlooded(person);
+        return;
+      }
+      keepBrowserRows(seat, data);
       return;
     }
     const view = new DataView(data);
-    if (readInput(view, batch)) {
-      const tally = run.room.accept(
-        seat.rider,
-        batch.firstTick,
-        batch.controls
-      );
-      seat.accepted += tally.accepted;
-      seat.ahead += tally.ahead;
-      seat.late += tally.late;
+    if (keepInput(seat, run.room, view, batch) || answerPing(person, view)) {
       return;
     }
-    if (answerPing(person, view)) {
-      return;
-    }
-    const send = (packet: Uint8Array): void => {
-      sendTo(person.socket, packet);
-    };
-    if (answerRepair(seat, run.room, view, { note: ports.note, send })) {
+    if (
+      answerRepair(seat, run.room, view, {
+        note: ports.note,
+        send: (packet) => {
+          sendTo(person.socket, packet);
+        },
+      })
+    ) {
       return;
     }
     if (!readReady(view, readyDigest)) {
       keepStats(seat, view);
       return;
     }
-    if (hexOfWords(readyDigest) !== hexOfWords(run.room.digest)) {
+    if (!readyDigest.every((word, i) => word === run.room.digest[i])) {
       refuse(person.socket, "content");
       drop(person, SEAT_CLOSED, "leave");
       return;
@@ -617,14 +627,13 @@ export const createHost = (
     switch (restored.kind) {
       case "lost": {
         lostRace = raceId;
-        const { detail, reason } = restored;
         ports.note({
           afterMs,
           build,
-          detail,
+          detail: restored.detail,
           kind: "lost",
           raceId,
-          reason,
+          reason: restored.reason,
           tick,
         });
         remember();
@@ -648,6 +657,9 @@ export const createHost = (
 
   if (memory) {
     restore(memory);
+    if (lobby.size() > 0) {
+      watchSeats();
+    }
   }
 
   return {
@@ -662,12 +674,8 @@ export const createHost = (
       if (!person) {
         return;
       }
-      if (!spend(person.budget, data, ports.now())) {
-        dropped += 1;
-        if (person.budget.dropped >= CUT_AFTER_DROPS) {
-          refuse(socket, "flooded", SEAT_FLOODED);
-          drop(person, SEAT_FLOODED, "leave");
-        }
+      if (!spendForRole(person.budget, person.role.kind, data, ports.now())) {
+        dropFlooded(person);
         return;
       }
       if (!person.arrived) {
@@ -676,22 +684,12 @@ export const createHost = (
         remember();
       }
       const { role } = person;
-      switch (role.kind) {
-        case "lobby": {
-          hearLobby(person, data);
-          return;
-        }
-        case "seated": {
-          hearRider(person, role.run, role.seat, data);
-          return;
-        }
-        case "reporting": {
-          keepReport(role.seat, data);
-          return;
-        }
-        default: {
-          role satisfies never;
-        }
+      if (role.kind === "lobby") {
+        hearLobby(person, data);
+      } else if (role.kind === "seated") {
+        hearRider(person, role.run, role.seat, data);
+      } else {
+        keepReport(role.seat, data);
       }
     },
     seat: (socket, name, link, claim) => {
@@ -711,10 +709,11 @@ export const createHost = (
         refuse(replaced.socket, "replaced");
         retire(replaced, SEAT_CLOSED, "hold");
       }
+      const now = ports.now();
       const person: Present = {
         arrived: false,
-        budget: createSocketBudget(ports.now()),
-        heardAt: ports.now(),
+        budget: createSocketBudget(now),
+        heardAt: now,
         link,
         memberId,
         name,
@@ -724,17 +723,19 @@ export const createHost = (
       };
       present.set(socket, person);
       const held = claimHold(memberId);
-      if (held && claim.rejoin) {
-        rejoin(person, held.run, held.seat, held.since);
-      } else if (held) {
+      if (held && held.run.raceId === claim.skipRace) {
         leaveRace(held.run, held.seat, SEAT_QUIT);
+      } else if (held) {
+        rejoin(person, held.run, held.seat, held.since);
       }
       watchSeats();
       remember();
       tellLobby();
-      for (const other of present.values()) {
-        if (other.socket !== socket && other.walk !== null) {
-          sendTo(socket, other.walk);
+      if (person.role.kind === "lobby") {
+        for (const other of present.values()) {
+          if (other.socket !== socket && other.walk !== null) {
+            sendTo(socket, other.walk);
+          }
         }
       }
     },

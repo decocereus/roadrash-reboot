@@ -268,18 +268,8 @@ export const truckRoad = compileTrack({
   trafficPerKilometre: 1,
 });
 
-export const hazardFreeRoad = compileTrack({
-  ...ridgeRoad,
-  carriers: [],
-  chevrons: [],
-  crowds: [],
-  hazardsPerKilometre: 0,
-  pieces: eased([[6000, 0, 0]]),
-  trafficPerKilometre: 0,
-});
-
 export const roadWith = (...hazards: readonly HazardPlacement[]): Track => ({
-  ...hazardFreeRoad,
+  ...straight,
   hazards,
 });
 

@@ -2,9 +2,9 @@ import path from "node:path";
 
 import { clockMark, traceEvent } from "@racer/devtools/analysis";
 import type { TraceEvent } from "@racer/devtools/analysis";
-import { BrowserError } from "@racer/devtools/browser-error";
 import { evaluate } from "@racer/devtools/cdp";
 import type { Session } from "@racer/devtools/cdp";
+import { BrowserError } from "@racer/devtools/chrome";
 import { byDeadline } from "@racer/devtools/deadline";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";

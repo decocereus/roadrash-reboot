@@ -57,8 +57,67 @@ const reply = (
     status,
   });
 
-const declaredLength = (request: Request): number =>
-  Number(request.headers.get("content-length") ?? 0);
+const utf8Decoder = new TextDecoder();
+
+const declaredLength = (request: Request): number => {
+  const raw = request.headers.get("content-length");
+  if (raw === null) {
+    return 0;
+  }
+  const parsed = Number(raw);
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : 0;
+};
+
+const readCappedStream = (
+  request: Request,
+  mostBytes: number
+): Effect.Effect<string, NotJson | TooLarge> =>
+  Effect.acquireUseRelease(
+    Effect.try({
+      catch: (cause) => new NotJson({ cause }),
+      try: () => request.body?.getReader() ?? null,
+    }),
+    (reader) =>
+      Effect.gen(function* readChunks() {
+        if (reader === null) {
+          return "";
+        }
+        const chunks: Uint8Array[] = [];
+        let total = 0;
+        let done = false;
+        while (!done) {
+          const next = yield* Effect.tryPromise({
+            catch: (cause) => new NotJson({ cause }),
+            try: async () => await reader.read(),
+          });
+          ({ done } = next);
+          if (!done && next.value instanceof Uint8Array) {
+            const chunk = next.value;
+            total += chunk.byteLength;
+            if (total > mostBytes) {
+              yield* Effect.exit(
+                Effect.tryPromise(async () => {
+                  await reader.cancel();
+                })
+              );
+              return yield* new TooLarge({ bytes: total });
+            }
+            chunks.push(chunk);
+          }
+        }
+        const merged = new Uint8Array(total);
+        let offset = 0;
+        for (const chunk of chunks) {
+          merged.set(chunk, offset);
+          offset += chunk.byteLength;
+        }
+        return utf8Decoder.decode(merged);
+      }),
+    (reader) =>
+      Effect.sync(() => {
+        reader?.releaseLock();
+      })
+  );
 
 export const readBody = Effect.fn("telemetry.readBody")(function* readBody(
   request: Request,
@@ -68,15 +127,7 @@ export const readBody = Effect.fn("telemetry.readBody")(function* readBody(
   if (declared > mostBytes) {
     return yield* new TooLarge({ bytes: declared });
   }
-  const text = yield* Effect.tryPromise({
-    catch: (cause) => new NotJson({ cause }),
-    try: async () => await request.text(),
-  });
-  const bytes = new TextEncoder().encode(text).length;
-  if (bytes > mostBytes) {
-    return yield* new TooLarge({ bytes });
-  }
-  return text;
+  return yield* readCappedStream(request, mostBytes);
 });
 
 export const ingest = Effect.fn("telemetry.ingest")(function* ingest(

@@ -81,17 +81,20 @@ describe("the action on the Garage stand", () => {
   });
 
   it("shows the cash, the price and the price with trade-in that buying charges", () => {
-    const pick = shelfPick(rich, "forSale");
-    const { price } = bikes[pick.bikeId];
-    const withTradeIn = price - tradeInOf(rich.bikeId);
-    expect(actionOn(rich, pick)).toStrictEqual({
-      cash: rich.cash,
-      kind: "buy",
-      leftAfter: rich.cash - withTradeIn,
-      price,
-      withTradeIn,
-    });
-    expect(buyBike(rich, pick.bikeId).cash).toBe(rich.cash - withTradeIn);
+    const forSale = bikesOn(rich, shelfPick(rich, "forSale"));
+    for (const bikeId of forSale) {
+      const price = bikeId === REPOSSESSION_BIKE ? 0 : bikes[bikeId].price;
+      const withTradeIn = price - tradeInOf(rich.bikeId);
+      expect(actionOn(rich, { bikeId, shelf: "forSale" })).toStrictEqual({
+        cash: rich.cash,
+        kind: "buy",
+        leftAfter: rich.cash - withTradeIn,
+        price,
+        withTradeIn,
+      });
+      expect(buyBike(rich, bikeId).cash).toBe(rich.cash - withTradeIn);
+    }
+    expect(buyBike(rich, REPOSSESSION_BIKE).cash).toBe(sellBike(rich).cash);
   });
 
   it("names the tier a locked bike arrives at", () => {

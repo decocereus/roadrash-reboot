@@ -20,7 +20,7 @@ import { presetIds } from "@racer/telemetry/limits";
 import { roadIds } from "@racer/track/road";
 import { trackFor } from "@racer/track/roads";
 import type { Track } from "@racer/track/track";
-import * as THREE from "three";
+import type * as THREE from "three";
 
 import { benchOf } from "../career/bench.ts";
 import { diagnostics } from "../diagnostics/hub.ts";
@@ -28,6 +28,7 @@ import type { PrepareOutcome } from "../prepare-outcome.ts";
 import type { AcquiredAssets } from "./assets.ts";
 import { createSound } from "./audio.ts";
 import { createBenchProfile } from "./bench-profile.ts";
+import { createWebGLRenderer, mountCanvasHost } from "./canvas-host.ts";
 import { createChaseCamera } from "./chase-camera.ts";
 import { devRideFrom } from "./dev-ride.ts";
 import { releaseAll } from "./dispose.ts";
@@ -120,22 +121,7 @@ const notPrepared: PrepareOutcome = { kind: "cancelled" };
 const errorOf = (cause: unknown): Error =>
   cause instanceof Error ? cause : new Error(String(cause));
 
-export const createRenderer = (
-  canvas: HTMLCanvasElement
-): THREE.WebGLRenderer => {
-  const renderer = new THREE.WebGLRenderer({
-    antialias: false,
-    canvas,
-    powerPreference: "high-performance",
-  });
-  renderer.outputColorSpace = THREE.SRGBColorSpace;
-  renderer.toneMapping = THREE.NoToneMapping;
-  renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = THREE.PCFShadowMap;
-  renderer.shadowMap.autoUpdate = false;
-  renderer.info.autoReset = false;
-  return renderer;
-};
+export const createRenderer = createWebGLRenderer;
 
 const startGame = (
   canvas: HTMLCanvasElement,
@@ -556,17 +542,14 @@ const startGame = (
       };
     },
   });
-  owners.push(detachProbe);
-  const observer = new ResizeObserver(resize);
-  observer.observe(canvas);
-  canvas.addEventListener("webglcontextlost", loseContext);
-  canvas.addEventListener("webglcontextrestored", restoreContext);
-  owners.push(() => {
-    observer.disconnect();
-    canvas.removeEventListener("webglcontextlost", loseContext);
-    canvas.removeEventListener("webglcontextrestored", restoreContext);
-  });
-  resize();
+  owners.push(
+    detachProbe,
+    mountCanvasHost(canvas, {
+      onContextLost: loseContext,
+      onContextRestored: restoreContext,
+      onResize: resize,
+    })
+  );
   showCast(castFor(stage, undressed));
   warmUp();
 

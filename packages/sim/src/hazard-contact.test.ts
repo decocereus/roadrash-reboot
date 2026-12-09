@@ -14,7 +14,7 @@ import {
   field,
   flatOut,
   frameOf,
-  hazardFreeRoad,
+  straight,
   hold,
   placedAt,
   player,
@@ -218,7 +218,7 @@ const truckOver = (road: Track) => {
 describe("road hazards", () => {
   it("a rider who holds a steady line straight over an oil slick at 220 km/h stays up and keeps nearly all their speed", () => {
     const run = rideAt(slick, atSpeed(220), 0, 0, 2);
-    const smooth = rideAt(hazardFreeRoad, atSpeed(220), 0, 0, 2);
+    const smooth = rideAt(straight, atSpeed(220), 0, 0, 2);
     expect(run.crashes).toStrictEqual([]);
     expect(effectsOf(run.events)).toStrictEqual(["slip"]);
     expect(run.rider.speed / smooth.rider.speed).toBeGreaterThan(0.95);
@@ -271,12 +271,12 @@ describe("road hazards", () => {
     );
     const strewnRun = truckOver(strewn);
     expect(strewnRun.at(-3)).toBeGreaterThan(1250);
-    expect(strewnRun).toStrictEqual(truckOver(hazardFreeRoad));
+    expect(strewnRun).toStrictEqual(truckOver(straight));
   });
 
   it("on oil the bars barely bite: half lock moves the bike less than half as far across the road in the next half second", () => {
     expect(acrossInHalfASecond(slick)).toBeLessThan(
-      acrossInHalfASecond(hazardFreeRoad) * 0.5
+      acrossInHalfASecond(straight) * 0.5
     );
   });
 
@@ -284,7 +284,7 @@ describe("road hazards", () => {
     "a rock hit square at %i km/h bumps the bike into the air, and it lands wobbling, slower, and rides on",
     (kmh) => {
       const run = rideAt(boulder, atSpeed(kmh), 0, 0, 3);
-      const smooth = rideAt(hazardFreeRoad, atSpeed(kmh), 0, 0, 3);
+      const smooth = rideAt(straight, atSpeed(kmh), 0, 0, 3);
       expect({
         crashes: run.crashes,
         effects: effectsOf(run.events),
@@ -366,7 +366,7 @@ describe("road hazards", () => {
     const lost =
       1 -
       rideAt(hole, atSpeed(180), 0, 0, 0.7).rider.speed /
-        rideAt(hazardFreeRoad, atSpeed(180), 0, 0, 0.7).rider.speed;
+        rideAt(straight, atSpeed(180), 0, 0, 0.7).rider.speed;
     expect(lost).toBeGreaterThan(0.03);
     expect(lost).toBeLessThan(0.08);
   });
@@ -416,7 +416,7 @@ describe("road hazards", () => {
   });
 
   it("a rock on a climb throws the bike as high as one on the flat: it rides on at 130 km/h and goes down at 220 km/h", () => {
-    const flat = rockOn(hazardFreeRoad, 130).highest;
+    const flat = rockOn(straight, 130).highest;
     expect(flat).toBeGreaterThan(0.2);
     expect(
       Math.abs(rockOn(climbThenFlat, 130).highest - flat) / flat

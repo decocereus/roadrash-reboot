@@ -1,4 +1,4 @@
-import { trafficPaints } from "@racer/sim/palette";
+import { trafficPaints } from "@racer/content/palette";
 import { defaultSetup } from "@racer/sim/race";
 import { createRaceRun } from "@racer/sim/race-run";
 import type { TrafficView } from "@racer/sim/race-view";
@@ -186,28 +186,42 @@ const sweptAbout = (
 const MOVED_HUB = new THREE.Vector3(0, 0.08, 0.15);
 const RESIZED = 1.2;
 
-const moveEveryWheel = (assets: Assets): Assets => {
-  for (const bike of Object.values(assets.bikes)) {
-    for (const part of ["wheel_f", "wheel_r"]) {
-      const primitives = bike.parts.get(part) ?? [];
-      const tyre = new THREE.Box3();
-      for (const { geometry, slot } of primitives) {
-        geometry.computeBoundingBox();
-        if (slot === "tyre" && geometry.boundingBox) {
-          tyre.union(geometry.boundingBox);
-        }
-      }
-      const hub = tyre.getCenter(new THREE.Vector3());
-      for (const { geometry } of primitives) {
-        geometry
-          .translate(0, -hub.y, -hub.z)
-          .scale(1, RESIZED, RESIZED)
-          .translate(0, hub.y + MOVED_HUB.y, hub.z + MOVED_HUB.z);
+const moveBikeWheels = (bike: Assets["bikes"][keyof Assets["bikes"]]) => {
+  const parts = new Map(bike.parts);
+  for (const part of ["wheel_f", "wheel_r"]) {
+    const source = bike.parts.get(part) ?? [];
+    const primitives = source.map((primitive) => ({
+      ...primitive,
+      geometry: primitive.geometry.clone(),
+    }));
+    const tyre = new THREE.Box3();
+    for (const { geometry, slot } of primitives) {
+      geometry.computeBoundingBox();
+      if (slot === "tyre" && geometry.boundingBox) {
+        tyre.union(geometry.boundingBox);
       }
     }
+    const hub = tyre.getCenter(new THREE.Vector3());
+    for (const { geometry } of primitives) {
+      geometry
+        .translate(0, -hub.y, -hub.z)
+        .scale(1, RESIZED, RESIZED)
+        .translate(0, hub.y + MOVED_HUB.y, hub.z + MOVED_HUB.z);
+    }
+    parts.set(part, primitives);
   }
-  return assets;
+  return { ...bike, parts };
 };
+
+const moveEveryWheel = (assets: Assets): Assets => ({
+  ...assets,
+  bikes: {
+    classic: moveBikeWheels(assets.bikes.classic),
+    ghost: moveBikeWheels(assets.bikes.ghost),
+    oni: moveBikeWheels(assets.bikes.oni),
+    seraph: moveBikeWheels(assets.bikes.seraph),
+  },
+});
 
 describe("bike wheels", () => {
   it("turns each bike's wheels about their own tyres, one turn for each circumference rolled, wherever the model puts them", async () => {

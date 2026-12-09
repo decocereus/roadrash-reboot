@@ -21,7 +21,7 @@ import type { CareerRaceSetup } from "./field.ts";
 import { createRaceLog, outcomeOf, recordTick } from "./outcome.ts";
 import type { RaceLog } from "./outcome.ts";
 import type { RaceRules } from "./rules.ts";
-import { quitRace, settleRace, startRace } from "./settle.ts";
+import { settleRace, startRace } from "./settle.ts";
 import type { Ledger, Settlement } from "./settle.ts";
 import { buyBike } from "./shop.ts";
 import { newCareer } from "./state.ts";
@@ -353,9 +353,18 @@ export const seasonsOf = (
 
 const seasonBikes = ["ostra-sesta-600", "halden-meridian-900"] as const;
 
-export const decent = seasonsOf(decentSeason, seasonBikes);
+let cachedDecent: readonly Season[] | null = null;
+let cachedWeak: readonly Season[] | null = null;
 
-export const weak = seasonsOf(weakSeason, seasonBikes);
+export const decentSeasons = (): readonly Season[] => {
+  cachedDecent ??= seasonsOf(decentSeason, seasonBikes);
+  return cachedDecent;
+};
+
+export const weakSeasons = (): readonly Season[] => {
+  cachedWeak ??= seasonsOf(weakSeason, seasonBikes);
+  return cachedWeak;
+};
 
 export const seasonAt = (seasons: readonly Season[], tier: Tier): Season => {
   const season = seasons[tier - 1];
@@ -373,7 +382,7 @@ export const wreckTimes = (
   let current = career;
   for (let wreck = 0; wreck < times; wreck += 1) {
     const race = enter(current, "slag-row", wreck + 1);
-    const settlement = quitRace(
+    const settlement = settleRace(
       race.career,
       outcomeOf(race.state, race.setup, race.log)
     );

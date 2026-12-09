@@ -12,7 +12,7 @@ import {
   restTurns,
   tuckTurns,
 } from "./figure-pose.ts";
-import type { Planter, Riding, Sided, Turn } from "./figure-pose.ts";
+import type { Riding, SeatPlanter, Sided, Turn } from "./figure-pose.ts";
 
 const SHARE_STEPS = 6;
 const SLIDE_PASSES = 4;
@@ -108,26 +108,6 @@ const withSpine = (pose: number[], spine: number, turned: Turned) => {
   return pose;
 };
 
-export const postureFit = (
-  posture: BikePosture,
-  { bake, seated, spine }: Seated
-): SeatFit => {
-  const rest = bake(seated, restTurns(posture));
-  const tucked = bake(seated, tuckTurns(posture));
-  const hangOf = (from: readonly number[], side: number): Hung => ({
-    share: 1,
-    spine: spineOf(bake(from, hangTurns(side)), spine),
-  });
-  return {
-    elbowsIn: 1,
-    hang: { left: hangOf(rest, -1), right: hangOf(rest, 1) },
-    rest: spineOf(rest, spine),
-    slide: [posture.tuckSlide.x, posture.tuckSlide.y, posture.tuckSlide.z],
-    tuck: spineOf(tucked, spine),
-    tuckedHang: { left: hangOf(tucked, -1), right: hangOf(tucked, 1) },
-  };
-};
-
 export const seatingFrom = (
   fit: SeatFit,
   posture: BikePosture,
@@ -171,7 +151,7 @@ export const seatingFrom = (
 export const seatFitOn = (
   fit: BikeFit,
   deck: BikeDeck,
-  planter: Planter,
+  planter: SeatPlanter,
   { bake, seated, spine }: Seated
 ): SeatFit => {
   const { posture } = fit;
@@ -191,13 +171,14 @@ export const seatFitOn = (
     (side) => [bake(tuckPose, hangTurns(side)), hung(side)] as const
   );
   for (let pass = 0; pass < SLIDE_PASSES; pass += 1) {
-    const short =
-      Math.max(
-        planter.reachShortOf(tuckPose, slide),
-        ...tuckedHangs.map(([pose, shift]) =>
-          planter.reachShortOf(pose, shift.clone().add(slide))
-        )
-      ) + REACH_ROOM;
+    let worstShort = planter.reachShortOf(tuckPose, slide);
+    for (const [pose, shift] of tuckedHangs) {
+      worstShort = Math.max(
+        worstShort,
+        planter.reachShortOf(pose, shift.clone().add(slide))
+      );
+    }
+    const short = worstShort + REACH_ROOM;
     if (short <= 0 || slide.z <= 0) {
       break;
     }

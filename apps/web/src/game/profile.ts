@@ -333,11 +333,13 @@ export const createProfiler = (
       if (open) {
         gl.endQuery(TIME_ELAPSED);
         free.push(open);
+        open = null;
       }
       releaseAll();
       for (const query of free) {
         gl.deleteQuery(query);
       }
+      free.length = 0;
       Reflect.deleteProperty(globalThis, "__rushlineProfile");
     },
     finish(end) {

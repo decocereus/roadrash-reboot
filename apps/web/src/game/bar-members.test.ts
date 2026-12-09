@@ -1,9 +1,9 @@
+import { riderBlocks } from "@racer/content/palette";
 import type { RoomLobbyMessage, RoomWalked } from "@racer/rooms/messages";
 import { launchRoomConfig, publicRuleFor } from "@racer/rooms/room-config";
 import type { RoomSeat, SeatPhase } from "@racer/rooms/seat-client";
 import { createLobbyRider, SHOVE } from "@racer/sim/lobby";
 import { doorSpot } from "@racer/sim/lobby-floor";
-import { riderBlocks } from "@racer/sim/palette";
 import * as THREE from "three";
 import { describe, expect, it, vi } from "vitest";
 

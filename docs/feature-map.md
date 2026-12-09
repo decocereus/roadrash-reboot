@@ -286,7 +286,6 @@ Source files:
 - `packages/sim/src/pilot-corners.ts`
 - `packages/sim/src/pilot-crossers.ts`
 - `packages/sim/src/pilot-forecast.ts`
-- `packages/sim/src/pilot-history.ts`
 - `packages/sim/src/pilot-jumps.ts`
 - `packages/sim/src/pilot-landing.ts`
 - `packages/sim/src/pilot-lines.ts`
@@ -302,7 +301,6 @@ Test files:
 - `apps/web/test/pilot-replay.ts`
 - `packages/sim/src/pilot-cornering.test.ts`
 - `packages/sim/src/pilot-costs.test.ts`
-- `packages/sim/src/pilot-flight.test.ts`
 - `packages/sim/src/pilot-jumps.test.ts`
 - `packages/sim/src/pilot-landing.test.ts`
 - `packages/sim/src/pilot-traffic.test.ts`
@@ -322,6 +320,7 @@ Source files:
 
 - `packages/content/src/bikes.ts`
 - `packages/content/src/celebrities.ts`
+- `packages/content/src/palette.ts`
 - `packages/content/src/riders.ts`
 - `packages/content/src/rows.ts`
 - `packages/content/src/visuals.ts`
@@ -340,7 +339,7 @@ The sixteen ordinary rivals, the six celebrity rivals and two officers, their co
 - Docs: [docs/architecture/race-setup.md#race-setup-and-cast](architecture/race-setup.md#race-setup-and-cast), [docs/design/game-design.md#9-rival-cast](design/game-design.md#9-rival-cast), [docs/design/game-design.md#10-memory](design/game-design.md#10-memory)
 - Verify: [career.md](../.claude/skills/verify-rushline/features/career.md)
 - Perf: none yet
-- Owns: `packages/sim/src/cast.ts`, `packages/sim/src/palette.ts`, `packages/career/src/field.ts`, `packages/career/src/memory.ts`, `packages/career/src/lines.ts`, `packages/career/src/field-and-rivals.test.ts`
+- Owns: `packages/sim/src/cast.ts`, `packages/career/src/field.ts`, `packages/career/src/memory.ts`, `packages/career/src/lines.ts`, `packages/career/src/field-and-rivals.test.ts`
 
 Source files:
 
@@ -348,7 +347,6 @@ Source files:
 - `packages/career/src/lines.ts`
 - `packages/career/src/memory.ts`
 - `packages/sim/src/cast.ts`
-- `packages/sim/src/palette.ts`
 
 Test files:
 
@@ -835,7 +833,6 @@ Source files:
 - `tools/perf/src/node-snapshot.ts`
 - `tools/replay/engines.ts`
 - `tools/replay/src/engines.ts`
-- `tools/replay/src/replay-failed.ts`
 
 Test files:
 
@@ -903,10 +900,11 @@ Test files:
 - Docs: [docs/architecture/browser-client.md#browser-client](architecture/browser-client.md#browser-client), [docs/standards/renderer.md#keep-each-module-to-its-job](standards/renderer.md#keep-each-module-to-its-job), [docs/standards/renderer.md#upload-and-sort-only-what-the-frame-needs](standards/renderer.md#upload-and-sort-only-what-the-frame-needs), [docs/errors.md#shader-preparation](errors.md#shader-preparation)
 - Verify: [single-race.md](../.claude/skills/verify-rushline/features/single-race.md)
 - Perf: `bytes.game.gzip`, `bytes.game.raw`, `bytes.game.incremental.gzip`, `bytes.game.incremental.raw`, `render.programs.max`
-- Owns: `apps/web/src/game/game.ts`, `apps/web/src/game/frame-loop.ts`, `apps/web/src/game/fixed-tick.ts`, `apps/web/src/game/scene-lifecycle.ts`, `apps/web/src/game/staging.ts`, `apps/web/src/game/preparation.ts`, `apps/web/src/game/post.ts`, `apps/web/src/game/cel.ts`, `apps/web/src/game/dispose.ts`, `apps/web/src/game/meshes.ts`, `apps/web/src/game/uploads.ts`, `apps/web/test/fixed-tick.test.ts`, `apps/web/test/preparation.test.ts`, `apps/web/test/canvas-stub.ts`, `apps/web/test/renderer-lifecycle*.ts`, `apps/web/test/outline-sides.ts`, `apps/web/test/hosts.ts`
+- Owns: `apps/web/src/game/canvas-host.ts`, `apps/web/src/game/game.ts`, `apps/web/src/game/frame-loop.ts`, `apps/web/src/game/fixed-tick.ts`, `apps/web/src/game/scene-lifecycle.ts`, `apps/web/src/game/staging.ts`, `apps/web/src/game/preparation.ts`, `apps/web/src/game/post.ts`, `apps/web/src/game/cel.ts`, `apps/web/src/game/dispose.ts`, `apps/web/src/game/meshes.ts`, `apps/web/src/game/uploads.ts`, `apps/web/test/fixed-tick.test.ts`, `apps/web/test/preparation.test.ts`, `apps/web/test/canvas-stub.ts`, `apps/web/test/renderer-lifecycle*.ts`, `apps/web/test/outline-sides.ts`, `apps/web/test/hosts.ts`
 
 Source files:
 
+- `apps/web/src/game/canvas-host.ts`
 - `apps/web/src/game/cel.ts`
 - `apps/web/src/game/dispose.ts`
 - `apps/web/src/game/fixed-tick.ts`
@@ -982,7 +980,6 @@ Source files:
 
 - `apps/web/src/assets/art.ts`
 - `apps/web/src/routes/art/$key.ts`
-- `apps/web/src/server/art-read-failed.ts`
 - `apps/web/src/server/art.ts`
 - `scripts/check-art.ts`
 - `tools/art/pull.ts`
@@ -1031,7 +1028,6 @@ Writing and reading the career save: the versioned schema and its checks, the br
 
 Source files:
 
-- `apps/web/src/career/save-storage-error.ts`
 - `apps/web/src/career/save-storage.ts`
 - `apps/web/src/career/save.ts`
 - `packages/career/src/save-invariants.ts`
@@ -1100,7 +1096,6 @@ Source files:
 - `apps/web/src/diagnostics/recorder.ts`
 - `apps/web/src/diagnostics/settings.ts`
 - `apps/web/src/diagnostics/upload/delivery.ts`
-- `apps/web/src/diagnostics/upload/failure.ts`
 - `apps/web/src/diagnostics/upload/worker.ts`
 - `apps/web/src/diagnostics/uploader-runtime.ts`
 - `apps/web/src/diagnostics/uploader.ts`
@@ -1235,19 +1230,14 @@ The table of what differs per machine, the bench queue that books a machine's tu
 Source files:
 
 - `packages/devtools/src/analysis.ts`
-- `packages/devtools/src/bench-busy.ts`
 - `packages/devtools/src/bench-queue.ts`
 - `packages/devtools/src/bench-turn.ts`
-- `packages/devtools/src/browser-error.ts`
 - `packages/devtools/src/browser-host.ts`
-- `packages/devtools/src/cdp-error.ts`
-- `packages/devtools/src/cdp-protocol.ts`
 - `packages/devtools/src/cdp.ts`
 - `packages/devtools/src/chrome.ts`
 - `packages/devtools/src/claim.ts`
 - `packages/devtools/src/cleanup.ts`
 - `packages/devtools/src/deadline.ts`
-- `packages/devtools/src/desktop-error.ts`
 - `packages/devtools/src/desktop.ts`
 - `packages/devtools/src/process-error.ts`
 - `packages/devtools/src/process.ts`
@@ -1431,6 +1421,7 @@ Source files:
 - `tools/oxlint/rushline/rules/no-entries-loop.ts`
 - `tools/oxlint/rushline/rules/no-floating-effect.ts`
 - `tools/oxlint/rushline/rules/no-hot-allocation.ts`
+- `tools/oxlint/rushline/rules/no-inline-codec.ts`
 - `tools/oxlint/rushline/rules/no-inline-schema-compile.ts`
 - `tools/oxlint/rushline/rules/no-manual-effect-error-tag.ts`
 - `tools/oxlint/rushline/rules/no-manual-tag-comparison.ts`
@@ -1439,14 +1430,18 @@ Source files:
 - `tools/oxlint/rushline/rules/no-page-move.ts`
 - `tools/oxlint/rushline/rules/no-promise.ts`
 - `tools/oxlint/rushline/rules/no-service-constructor-imports.ts`
+- `tools/oxlint/rushline/rules/no-spread-extrema.ts`
 - `tools/oxlint/rushline/rules/no-swallowed-failure.ts`
 - `tools/oxlint/rushline/rules/no-top-level-await.ts`
+- `tools/oxlint/rushline/rules/no-unbounded-request-body.ts`
+- `tools/oxlint/rushline/rules/no-unguarded-kill.ts`
 - `tools/oxlint/rushline/rules/numeric-draw-sort.ts`
 - `tools/oxlint/rushline/rules/player-copy.ts`
 - `tools/oxlint/rushline/rules/prefer-catch-tags.ts`
 - `tools/oxlint/rushline/rules/prefer-effect-fn.ts`
 - `tools/oxlint/rushline/rules/prefer-effect-match.ts`
 - `tools/oxlint/rushline/rules/ranged-buffer-upload.ts`
+- `tools/oxlint/rushline/rules/require-little-endian.ts`
 - `tools/oxlint/rushline/rules/require-nul-file-list.ts`
 - `tools/oxlint/rushline/rules/require-suppression-reason.ts`
 - `tools/oxlint/rushline/rules/require-wrapped-cause.ts`
@@ -1477,12 +1472,17 @@ Test files:
 - `tools/oxlint/test/no-distance-hide.test.ts`
 - `tools/oxlint/test/no-entries-loop.test.ts`
 - `tools/oxlint/test/no-hot-allocation.test.ts`
+- `tools/oxlint/test/no-inline-codec.test.ts`
 - `tools/oxlint/test/no-page-move.test.ts`
+- `tools/oxlint/test/no-spread-extrema.test.ts`
 - `tools/oxlint/test/no-top-level-await.test.ts`
+- `tools/oxlint/test/no-unbounded-request-body.test.ts`
+- `tools/oxlint/test/no-unguarded-kill.test.ts`
 - `tools/oxlint/test/numeric-draw-sort.test.ts`
 - `tools/oxlint/test/player-copy.test.ts`
 - `tools/oxlint/test/ranged-buffer-upload.test.ts`
 - `tools/oxlint/test/reflect.test.ts`
+- `tools/oxlint/test/require-little-endian.test.ts`
 - `tools/oxlint/test/require-nul-file-list.test.ts`
 - `tools/oxlint/test/rider-by-id.test.ts`
 - `tools/oxlint/test/setup.ts`
@@ -1554,7 +1554,7 @@ The race room's rules: the setup that seats up to eight humans with pacing off, 
 - Docs: [docs/architecture/race-rooms.md#race-rooms](architecture/race-rooms.md#race-rooms), [docs/standards/simulation.md#keep-the-simulation-deterministic](standards/simulation.md#keep-the-simulation-deterministic), [docs/design/game-design.md#12-multiplayer](design/game-design.md#12-multiplayer)
 - Verify: [race-room.md](../.claude/skills/verify-rushline/features/race-room.md), [netcode-compare.md](../.claude/skills/verify-rushline/features/netcode-compare.md)
 - Perf: `room.tick.p95`, `room.confirm.p95`, `room.rollback.p95`, `room.checkpoint.p50`, `room.allocatedBytesPerTick`, `room.client.allocatedBytesPerTick`, `room.frame.allocatedBytesPerTick`
-- Owns: `packages/sim/src/room*.ts`, `packages/career/src/room-race*.ts`, `apps/rooms/**`, `scripts/rooms-build.test.ts`, `scripts/sim-fingerprint.test.ts`, `apps/web/src/components/guest-name.ts`, `apps/web/test/member-key.test.ts`, `apps/web/test/member-rows.test.tsx`, `apps/web/test/rejoin-cards.test.tsx`, `apps/web/src/components/room-lobby.tsx`, `apps/web/src/components/room-race-screens.tsx`, `apps/web/src/components/use-handoff.ts`, `apps/web/src/prepare-outcome.ts`, `apps/web/src/race-handoff.ts`, `apps/web/src/room-handoff.ts`, `apps/web/test/prepare-outcome.test.ts`, `apps/web/test/race-handoff.test.ts`, `apps/web/test/room-boot-failure.test.tsx`, `apps/web/test/room-limited.test.tsx`, `apps/web/test/finding-riders.test.tsx`, `apps/web/test/room-address.test.ts`, `apps/web/test/room-navigation.test.ts`, `apps/web/test/room-run-stub.ts`, `apps/web/src/components/room-url.ts`, `apps/web/src/components/room-preview.ts`, `apps/web/test/room-preview.test.ts`, `apps/web/test/room-pacing.test.ts`, `apps/web/test/room-screen.test.ts`, `tools/rooms/**`
+- Owns: `packages/sim/src/room*.ts`, `packages/career/src/room-race*.ts`, `apps/rooms/**`, `scripts/rooms-build.test.ts`, `scripts/sim-fingerprint.test.ts`, `apps/web/src/components/guest-name.ts`, `apps/web/test/member-key.test.ts`, `apps/web/test/member-rows.test.tsx`, `apps/web/test/rejoin-cards.test.tsx`, `apps/web/src/components/room-lobby.tsx`, `apps/web/src/components/room-race-screens.tsx`, `apps/web/src/components/use-handoff.ts`, `apps/web/src/prepare-outcome.ts`, `apps/web/src/race-handoff.ts`, `apps/web/src/room-handoff.ts`, `apps/web/test/race-handoff.test.ts`, `apps/web/test/room-boot-failure.test.tsx`, `apps/web/test/room-limited.test.tsx`, `apps/web/test/finding-riders.test.tsx`, `apps/web/test/room-address.test.ts`, `apps/web/test/room-navigation.test.ts`, `apps/web/test/room-run-stub.ts`, `apps/web/src/components/room-url.ts`, `apps/web/src/components/room-preview.ts`, `apps/web/test/room-preview.test.ts`, `apps/web/test/room-pacing.test.ts`, `apps/web/test/room-screen.test.ts`, `tools/rooms/**`
 
 Source files:
 
@@ -1571,7 +1571,6 @@ Source files:
 - `apps/rooms/src/lobby.ts`
 - `apps/rooms/src/manifest.ts`
 - `apps/rooms/src/messages.ts`
-- `apps/rooms/src/not-web-socket.ts`
 - `apps/rooms/src/notes.ts`
 - `apps/rooms/src/present.ts`
 - `apps/rooms/src/queue-client.ts`
@@ -1611,7 +1610,6 @@ Source files:
 - `packages/sim/src/room-clock.ts`
 - `packages/sim/src/room-frame.ts`
 - `packages/sim/src/room-hits.ts`
-- `packages/sim/src/room-pace.ts`
 - `packages/sim/src/room-tape.ts`
 - `packages/sim/src/room-wire.ts`
 - `packages/sim/src/room.ts`
@@ -1689,7 +1687,6 @@ Test files:
 - `apps/web/test/finding-riders.test.tsx`
 - `apps/web/test/member-key.test.ts`
 - `apps/web/test/member-rows.test.tsx`
-- `apps/web/test/prepare-outcome.test.ts`
 - `apps/web/test/race-handoff.test.ts`
 - `apps/web/test/rejoin-cards.test.tsx`
 - `apps/web/test/room-address.test.ts`

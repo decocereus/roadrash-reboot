@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  decent,
+  decentSeasons,
   ledgerOf,
   play,
   playAll,
   seasonAt,
-  weak,
+  weakSeasons,
   weakSeason,
 } from "./career-fixtures.ts";
 import type { Season } from "./career-fixtures.ts";
@@ -15,6 +15,9 @@ import { newCareer } from "./state.ts";
 
 const cashAt = (seasons: readonly Season[]) =>
   seasons.map((season) => [season.start.cash, season.end.cash]);
+
+const decent = decentSeasons();
+const weak = weakSeasons();
 
 describe("the economy", () => {
   it("a decent tier-1 season ends with $9,300 and moves up", () => {

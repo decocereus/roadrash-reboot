@@ -1,3 +1,4 @@
+import { PLAYER_COLOURS } from "@racer/content/palette";
 import { openLanesAt, roadHalfWidthAt } from "@racer/track/districts";
 import { createRandom, nextSeed } from "@racer/track/random";
 import type { Track } from "@racer/track/track";
@@ -17,18 +18,16 @@ import { difficulties } from "./difficulty.ts";
 import type { Tier } from "./difficulty.ts";
 import { meetHazards, spawnScheduledHazards } from "./hazards.ts";
 import type { ThrowForHazard } from "./hazards.ts";
-import { PLAYER_COLOURS } from "./palette.ts";
 import {
   createPedestrians,
   meetPedestrians,
   stepPedestrians,
 } from "./pedestrians.ts";
-import { createPilotHistory } from "./pilot-history.ts";
 import { pilotRider } from "./pilot.ts";
 import { meetLights, PULL_OVER, stepPolice } from "./police.ts";
 import type { RaceView, RiderView } from "./race-view.ts";
 import { throwRider } from "./rider-crash.ts";
-import { stepRider } from "./rider.ts";
+import { clearCarIndex, indexCars, stepRider } from "./rider.ts";
 import { entrantsOutOfRange, rulesOutOfRange } from "./setup-ranges.ts";
 import type { OutOfRange } from "./setup-ranges.ts";
 import { FULL_CONDITION, MAX_STAMINA, riderOf, rosterOf } from "./state.ts";
@@ -424,7 +423,6 @@ export const createRace = (setup: RaceSetup): RaceState => {
     hitDamage: conditions.hitDamage,
     pacing: { catchUp: pacing.catchUp, leadEase: pacing.leadEase },
     pedestrians: createPedestrians(track, seed),
-    pilot: createPilotHistory(),
     police: {
       beat: police.beat,
       fine: police.fine,
@@ -507,16 +505,18 @@ const controllerAfter = (rider: RiderState, frame: InputFrame): Controller =>
 const frameFits = (state: RaceState, frame: InputFrame): boolean => {
   let humans = 0;
   let handovers = 0;
+  const hasHandovers = frame.handovers.size > 0;
   for (const rider of state.riders) {
-    const handover = frame.handovers.get(rider.id);
+    const handover = hasHandovers ? frame.handovers.get(rider.id) : undefined;
     if (handover !== undefined) {
       if (handover === rider.controller) {
         return false;
       }
       handovers += 1;
     }
+    const controller = handover ?? rider.controller;
     const controlled = frame.controls.has(rider.id);
-    if (controllerAfter(rider, frame) === "human") {
+    if (controller === "human") {
       if (!controlled) {
         return false;
       }
@@ -628,6 +628,7 @@ export const stepRace = (
   stepPedestrians(state, track);
   stepTraffic(state, track);
   stepCrossTraffic(state, track);
+  indexCars(state.cars, track.startS, track.endS);
   for (const rider of state.riders) {
     const fromS = rider.s;
     const fromX = rider.x;
@@ -651,6 +652,7 @@ export const stepRace = (
     );
     meetLights(state, track, rider, fromS);
   }
+  clearCarIndex();
   stepRiderContacts(state, track, throwRider);
   coolDown(state);
   landStrikes(state);

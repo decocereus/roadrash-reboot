@@ -185,7 +185,7 @@ export const bindStage = ({
   const warmSoon = async (): Promise<PrepareOutcome> => {
     stage.warming = true;
     const outcome = await preparation.prepare();
-    if (outcome.kind === "lost") {
+    if (outcome.kind !== "ready") {
       stage.warming = false;
     }
     return outcome;

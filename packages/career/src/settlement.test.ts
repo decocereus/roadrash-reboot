@@ -25,7 +25,7 @@ import { bustedLine, officerLines, preRaceLine, rivalLines } from "./lines.ts";
 import { createRaceLog, outcomeOf, recordTick } from "./outcome.ts";
 import { parseCareer, serialiseCareer } from "./save.ts";
 import { seasonBoard } from "./season.ts";
-import { quitRace, resumeCareer, settleRace, startRace } from "./settle.ts";
+import { resumeCareer, settleRace, startRace } from "./settle.ts";
 import { newCareer } from "./state.ts";
 import type { CareerState } from "./state.ts";
 import { LEFT_RACE_NOTE, storyBeat } from "./story.ts";
@@ -112,7 +112,7 @@ describe("leaving a race", () => {
     const frame = everyRider(race, flatOut);
     ride(race, 5, () => frame);
     const outcome = outcomeOf(race.state, race.setup, race.log);
-    const settled = quitRace(race.career, outcome);
+    const settled = settleRace(race.career, outcome);
     const board = seasonBoard(settled.career);
     expect([
       outcome.result,
@@ -131,7 +131,7 @@ describe("leaving a race", () => {
     knockDown(race, "dee-santangelo", 1);
     const frame = everyRider(race, flatOut);
     ride(race, 2, () => frame);
-    const quit = quitRace(
+    const quit = settleRace(
       race.career,
       outcomeOf(race.state, race.setup, race.log)
     );
@@ -161,6 +161,9 @@ describe("leaving a race", () => {
       rival: "dee-santangelo",
       text: rivalLines["dee-santangelo"].grudgeTaunt,
     });
+    const afterGrudge = enter(quit.career, "breakwater-run");
+    const abandoned = resumeCareer(recordedRules, afterGrudge.career);
+    expect(abandoned.career.memory).toStrictEqual(quit.career.memory);
   });
 
   it("nothing that happens after the player finishes changes the result", () => {

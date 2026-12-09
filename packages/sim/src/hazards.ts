@@ -218,11 +218,8 @@ export const reportHazard = (
 const slipOnOil = (
   state: RaceState,
   rider: RiderState,
-  hazardIndex: number,
   hazard: Hazard
 ): void => {
-  rider.slip = OIL_SLIP;
-  rider.slipFrom = hazardIndex;
   rider.wobble = Math.max(rider.wobble, OIL_WOBBLE);
   reportHazard(state, rider, hazard, "slip");
 };
@@ -396,9 +393,19 @@ const gatherTouched = (
 ): void => {
   touchedIndex.length = 0;
   touchedShare.length = 0;
-  for (let index = 0; index < state.hazards.length; index += 1) {
-    const hazard = state.hazards[index];
-    if (!hazard) {
+  if (rider.airborne) {
+    return;
+  }
+  const { hazards } = state;
+  const lowS = (fromS < rider.s ? fromS : rider.s) - BIKE_HALF_LENGTH;
+  const highS = (fromS > rider.s ? fromS : rider.s) + BIKE_HALF_LENGTH;
+  for (let index = 0; index < hazards.length; index += 1) {
+    const hazard = hazards[index];
+    if (
+      !hazard ||
+      hazard.s + hazard.halfLength < lowS ||
+      hazard.s - hazard.halfLength > highS
+    ) {
       continue;
     }
     const share = clearsHazard(rider, hazard)
@@ -427,7 +434,7 @@ const meet = (
   throwFor: ThrowForHazard
 ): void => {
   if (hazard.kind === "oil") {
-    slipOnOil(state, rider, hazardIndex, hazard);
+    slipOnOil(state, rider, hazard);
   } else if (hazard.kind === "rock") {
     hitRock(state, track, rider, hazardIndex, hazard);
   } else {
@@ -468,9 +475,18 @@ export const meetHazards = (
   for (let slot = 0; slot < resolved; slot += 1) {
     contacts.push(touchedIndex[slot] ?? -1);
   }
-  for (let index = 0; index < state.hazards.length; index += 1) {
-    const hazard = state.hazards[index];
-    if (hazard && !contacts.includes(index)) {
+  if (rider.speed <= NEAR_MISS_SPEED || rider.s <= fromS) {
+    return;
+  }
+  const { hazards } = state;
+  for (let index = 0; index < hazards.length; index += 1) {
+    const hazard = hazards[index];
+    if (
+      hazard &&
+      fromS < hazard.s &&
+      rider.s >= hazard.s &&
+      !contacts.includes(index)
+    ) {
       passesClose(state, rider, fromS, hazard);
     }
   }

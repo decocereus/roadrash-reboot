@@ -253,13 +253,16 @@ describe("car carriers", () => {
     ).toStrictEqual([]);
   });
 
-  it("a truck that starts inside the start clearance or past the finish is refused", () => {
+  it("a truck that starts inside the start clearance, past the finish, at NaN, or duplicated is refused", () => {
     const plan = roads["breakwater-run"];
-    for (const s of [100, 90_000]) {
+    for (const s of [100, 90_000, Number.NaN]) {
       expect(() => compileTrack({ ...plan, carriers: [s] })).toThrow(
         /starts off the road/u
       );
     }
+    expect(() => compileTrack({ ...plan, carriers: [1200, 1200] })).toThrow(
+      /both start at/u
+    );
   });
 });
 

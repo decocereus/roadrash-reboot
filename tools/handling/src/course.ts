@@ -78,10 +78,6 @@ const shadowPlan = (state: RaceState, track: Track): RiderInput => {
   const shadow = structuredClone(state);
   playerOf(shadow).controller = "pilot";
   stepRace(shadow, track, emptyFrame);
-  state.pilot.braked.set(shadow.pilot.braked);
-  state.pilot.courseLimit.set(shadow.pilot.courseLimit);
-  state.pilot.coursePush.set(shadow.pilot.coursePush);
-  state.pilot.courseTravelled.set(shadow.pilot.courseTravelled);
   state.dice = shadow.dice;
   return { ...playerOf(shadow).input };
 };

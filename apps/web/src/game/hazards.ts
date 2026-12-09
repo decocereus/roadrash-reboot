@@ -284,7 +284,7 @@ export const createHazardMarks = (
   const parts: Part[] = [];
   const reach = shading.look.fogFar + MARGIN;
   let capacity = FIRST_CAPACITY;
-  let matrices: THREE.Matrix4[] = [];
+  const matrices: THREE.Matrix4[] = [];
   let placedS = new Float64Array(0);
   let placedX = new Float64Array(0);
   let shownKey = Number.NaN;
@@ -377,7 +377,6 @@ export const createHazardMarks = (
         x.set(placedX);
         placedS = s;
         placedX = x;
-        matrices = [...matrices];
       }
       grow(hazards.length);
       let key = hazards.length;

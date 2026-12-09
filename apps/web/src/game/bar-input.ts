@@ -90,10 +90,12 @@ export const createBarInput = (
     dragged = false;
     if (!wasDrag) {
       const bounds = canvas.getBoundingClientRect();
-      events.click(
-        ((event.clientX - bounds.left) / bounds.width) * 2 - 1,
-        1 - ((event.clientY - bounds.top) / bounds.height) * 2
-      );
+      if (bounds.width > 0 && bounds.height > 0) {
+        events.click(
+          ((event.clientX - bounds.left) / bounds.width) * 2 - 1,
+          1 - ((event.clientY - bounds.top) / bounds.height) * 2
+        );
+      }
     }
   };
 

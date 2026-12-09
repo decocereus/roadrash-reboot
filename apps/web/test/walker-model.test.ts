@@ -1,8 +1,9 @@
 import type * as THREE from "three";
-import { describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { modelUrls } from "../src/assets/model-urls.ts";
 import { assetParsers } from "../src/game/assets.ts";
+import type { Assets } from "../src/game/assets.ts";
 import { crowdModes, walkerBodies } from "../src/game/walker-clips.ts";
 import { artFile } from "./art-files.ts";
 
@@ -64,12 +65,24 @@ const heightsOf = (
 };
 
 describe("the pinned pedestrian model", () => {
-  it("bakes every clip into one pose row per frame, for six bodies that can be skinned", async () => {
-    const { release, value } = await assetParsers.walkers(
+  let loaded: {
+    readonly release: () => void;
+    readonly value: Assets["walkers"];
+  };
+
+  beforeAll(async () => {
+    loaded = await assetParsers.walkers(
       artFile(modelUrls.walkers),
       modelUrls.walkers
     );
-    const { clips, geometries, poses } = value;
+  });
+
+  afterAll(() => {
+    loaded.release();
+  });
+
+  it("bakes every clip into one pose row per frame, for six bodies that can be skinned", () => {
+    const { clips, geometries, poses } = loaded.value;
     const data = posesOf(poses);
     expect(
       geometries.map((each) => Object.keys(each.attributes).toSorted())
@@ -92,15 +105,10 @@ describe("the pinned pedestrian model", () => {
       rowsDiffer(data, clips.walk.start, clips.walk.start + 15)
     ).toBeTruthy();
     expect(rowsDiffer(data, clips.lie.start, clips.wait.start)).toBeTruthy();
-    release();
   });
 
-  it("stands every body on the road at its full height, and lays them on it", async () => {
-    const { release, value } = await assetParsers.walkers(
-      artFile(modelUrls.walkers),
-      modelUrls.walkers
-    );
-    const { clips, geometries, poses } = value;
+  it("stands every body on the road at its full height, and lays them on it", () => {
+    const { clips, geometries, poses } = loaded.value;
     const data = posesOf(poses);
     for (const body of geometries) {
       const standing = heightsOf(body, data, clips.wait.start);
@@ -111,15 +119,10 @@ describe("the pinned pedestrian model", () => {
       expect(lying.high).toBeCloseTo(LYING_KNEE, 2);
       expect(lying.low).toBeGreaterThan(LOWEST_LYING);
     }
-    release();
   });
 
-  it("keeps a stall's crowd on its feet through every clip, moving, and closing its loop", async () => {
-    const { release, value } = await assetParsers.walkers(
-      artFile(modelUrls.walkers),
-      modelUrls.walkers
-    );
-    const { clips, geometries, poses } = value;
+  it("keeps a stall's crowd on its feet through every clip, moving, and closing its loop", () => {
+    const { clips, geometries, poses } = loaded.value;
     const data = posesOf(poses);
     for (const mode of crowdModes) {
       const { frames, start } = clips[mode];
@@ -141,6 +144,5 @@ describe("the pinned pedestrian model", () => {
         }
       }
     }
-    release();
   });
 });

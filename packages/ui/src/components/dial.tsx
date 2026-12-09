@@ -1,4 +1,5 @@
 import { cn } from "@racer/ui/utils";
+import { useId } from "react";
 import type { ComponentProps } from "react";
 
 const TICKS = 48;
@@ -27,8 +28,26 @@ const trackStart = onRing(START_DEGREES, TRACK_RADIUS);
 const trackEnd = onRing(START_DEGREES + SWEEP_DEGREES, TRACK_RADIUS);
 const track = `M${trackStart.x} ${trackStart.y}A${TRACK_RADIUS} ${TRACK_RADIUS} 0 1 1 ${trackEnd.x} ${trackEnd.y}`;
 
-const ratioOf = (value: number, max: number): number =>
-  max > 0 ? Math.min(1, Math.max(0, value / max)) : 0;
+const DIAL_TICKS = Array.from({ length: TICKS + 1 }, (_, index) => {
+  const degrees = START_DEGREES + (SWEEP_DEGREES * index) / TICKS;
+  const major = index % MAJOR_EVERY === 0;
+  return {
+    fraction: index / TICKS,
+    index,
+    inner: onRing(degrees, TICK_INNER),
+    major,
+    mark: major ? onRing(degrees, LABEL_RADIUS) : null,
+    outer: onRing(degrees, major ? MAJOR_OUTER : TICK_OUTER),
+  };
+});
+
+const finite = (value: number): number => (Number.isFinite(value) ? value : 0);
+
+const ratioOf = (value: number, max: number): number => {
+  const cleanValue = finite(value);
+  const cleanMax = finite(max);
+  return cleanMax > 0 ? Math.min(1, Math.max(0, cleanValue / cleanMax)) : 0;
+};
 
 const tickColour = (index: number, lit: boolean): string => {
   if (index >= REDLINE_FROM) {
@@ -67,35 +86,32 @@ const Dial = ({
   readonly gear?: number;
   readonly warning?: string | null;
 }) => {
-  const ratio = ratioOf(value, max);
-  const shown = Math.round(value);
+  const backingId = useId();
+  const safeMax = Math.max(0, finite(max));
+  const ratio = ratioOf(value, safeMax);
+  const shown = Math.round(Math.max(0, finite(value)));
   return (
     <svg
       data-slot="dial"
       role="meter"
       aria-label={label}
       aria-valuemin={0}
-      aria-valuemax={max}
+      aria-valuemax={safeMax}
       aria-valuenow={shown}
       viewBox="-112 -112 224 208"
       className={cn("font-display overflow-visible", className)}
       {...props}
     >
       <defs>
-        <radialGradient id="dial-backing">
+        <radialGradient id={backingId}>
           <stop offset="0" stopColor={INK} stopOpacity={0.62} />
           <stop offset="0.72" stopColor={INK} stopOpacity={0.5} />
           <stop offset="1" stopColor={INK} stopOpacity={0} />
         </radialGradient>
       </defs>
-      <circle r={112} fill="url(#dial-backing)" />
-      {Array.from({ length: TICKS + 1 }, (_, index) => {
-        const degrees = START_DEGREES + (SWEEP_DEGREES * index) / TICKS;
-        const lit = index / TICKS <= ratio;
-        const major = index % MAJOR_EVERY === 0;
-        const inner = onRing(degrees, TICK_INNER);
-        const outer = onRing(degrees, major ? MAJOR_OUTER : TICK_OUTER);
-        const mark = onRing(degrees, LABEL_RADIUS);
+      <circle r={112} fill={`url(#${backingId})`} />
+      {DIAL_TICKS.map(({ fraction, index, inner, major, mark, outer }) => {
+        const lit = fraction <= ratio;
         return (
           <g key={index}>
             <line
@@ -107,7 +123,7 @@ const Dial = ({
               strokeOpacity={tickOpacity(index, lit)}
               strokeWidth={major ? 4 : 2.6}
             />
-            {major && (
+            {mark !== null && (
               <text
                 x={mark.x}
                 y={mark.y + 4}
@@ -116,7 +132,7 @@ const Dial = ({
                 fillOpacity={0.75}
                 className="text-[12px] font-semibold"
               >
-                {Math.round((max * index) / TICKS)}
+                {Math.round(safeMax * fraction)}
               </text>
             )}
           </g>

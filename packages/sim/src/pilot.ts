@@ -20,12 +20,7 @@ import { chooseLine, slickAhead } from "./pilot-lines.ts";
 import type { Aim } from "./pilot-lines.ts";
 import { copAim } from "./pilot-police.ts";
 import { clamp, PLAYER_RIDER, riderOf, steerFor } from "./state.ts";
-import type {
-  PilotHistory,
-  RaceState,
-  RiderInput,
-  RiderState,
-} from "./state.ts";
+import type { RaceState, RiderInput, RiderState } from "./state.ts";
 
 const MOST_BRAKE_SHARE = 0.98;
 const CORNER_THROTTLE_GAIN = 4;
@@ -34,11 +29,12 @@ const THROTTLE_PER_EXCESS = 0.8;
 const PACING_RANGE = 200;
 
 interface Pace {
-  readonly cap: number;
-  readonly lift: number;
+  cap: number;
+  lift: number;
 }
 
 const freePace: Pace = { cap: Number.POSITIVE_INFINITY, lift: 0 };
+const scratchPace: Pace = { cap: Number.POSITIVE_INFINITY, lift: 0 };
 
 const stillRacing = (rider: RiderState): boolean =>
   rider.finishTick < 0 && rider.mode !== "busted" && rider.mode !== "wrecked";
@@ -56,12 +52,14 @@ const paceOf = (state: RaceState, rider: RiderState): Pace => {
   const gap = rider.s - player.s;
   const share = clamp(Math.abs(gap) / PACING_RANGE, 0, 1);
   if (gap > 0) {
-    return {
-      cap: topSpeedOf(rider.bike) * (1 - state.pacing.leadEase * share),
-      lift: 0,
-    };
+    scratchPace.cap =
+      topSpeedOf(rider.bike) * (1 - state.pacing.leadEase * share);
+    scratchPace.lift = 0;
+    return scratchPace;
   }
-  return { cap: Number.POSITIVE_INFINITY, lift: state.pacing.catchUp * share };
+  scratchPace.cap = Number.POSITIVE_INFINITY;
+  scratchPace.lift = state.pacing.catchUp * share;
+  return scratchPace;
 };
 
 const roll = (state: RaceState): number => {
@@ -70,22 +68,14 @@ const roll = (state: RaceState): number => {
 };
 
 const ride = (
-  history: PilotHistory,
   track: Track,
   rider: RiderState,
   aim: Aim,
   pace: Pace,
   input: RiderInput
 ): void => {
-  const corners = callCorners(
-    history,
-    track,
-    rider,
-    riding.margin,
-    aim.x,
-    slickAhead
-  );
-  const push = steeringPush(history, track, rider);
+  const corners = callCorners(track, rider, riding.margin, aim.x, slickAhead);
+  const push = steeringPush(track, rider);
   const lateralSpeed = askedLateral(track, rider, aim.x);
   const steerLimit = rider.slip > SLIPPING ? SLIPPING_STEER : 1;
   input.steer = clamp(
@@ -137,8 +127,8 @@ const planLine = (
   police: boolean
 ): Aim =>
   police
-    ? copAim(state.pilot, state, track, rider)
-    : chooseLine(state.pilot, state, track, rider, Number.POSITIVE_INFINITY);
+    ? copAim(state, track, rider)
+    : chooseLine(state, track, rider, Number.POSITIVE_INFINITY);
 
 export const pilotRider = (
   state: RaceState,
@@ -151,7 +141,6 @@ export const pilotRider = (
     return;
   }
   input.remount = false;
-  const history = state.pilot;
   const police = rider.profile.role === "police";
   const pace = police ? freePace : paceOf(state, rider);
   riding.margin = Math.min(
@@ -179,6 +168,6 @@ export const pilotRider = (
       roll
     );
   }
-  ride(history, track, rider, straightened(track, rider, aim), pace, input);
+  ride(track, rider, straightened(track, rider, aim), pace, input);
   fight(state, rider, input, roll);
 };

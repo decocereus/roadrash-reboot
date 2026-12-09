@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { recordedRules } from "./bench.ts";
 import {
-  decent,
+  decentSeasons,
   enter,
   knockDown,
   ledgerOf,
@@ -56,7 +56,7 @@ describe("moving up", () => {
   });
 
   it("the Long Ridge is closed until the other two tier-3 roads are qualified, and a top three there ends the season", () => {
-    const { start } = seasonAt(decent, 3);
+    const { start } = seasonAt(decentSeasons(), 3);
     const one = play(start, { place: 3, roadId: "breakwater-run" }).career;
     const two = play(one, { place: 3, roadId: "slag-row" }).career;
     const fourth = play(two, { place: 4, roadId: "ridge-road" });
@@ -87,6 +87,7 @@ describe("moving up", () => {
 });
 
 describe("the story", () => {
+  const decent = decentSeasons();
   const levelTwo = seasonAt(decent, 1).end;
 
   it("beating Tristan on Breakwater Run at tier 2 pays the prize and takes nothing back", () => {

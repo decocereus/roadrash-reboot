@@ -36,11 +36,25 @@ export const createTapeWriter = (
     TICKS_IN_PART * (LENGTH_BYTES + mostPacketBytes)
   );
   const view = new DataView(buffer.buffer);
-  let used = resume?.tail.bytes.byteLength ?? 0;
-  let ticks = resume?.tail.ticks ?? 0;
-  let parts = resume?.parts ?? 0;
+  let used = 0;
+  let ticks = 0;
+  let parts = 0;
   if (resume) {
-    buffer.set(resume.tail.bytes, 0);
+    const { tail } = resume;
+    if (
+      !Number.isInteger(resume.parts) ||
+      resume.parts < 0 ||
+      !Number.isInteger(tail.ticks) ||
+      tail.ticks < 0 ||
+      tail.ticks >= TICKS_IN_PART ||
+      tail.bytes.byteLength > buffer.byteLength
+    ) {
+      throw new RangeError("Corrupt tape resume state.");
+    }
+    ({ parts } = resume);
+    ({ ticks } = tail);
+    used = tail.bytes.byteLength;
+    buffer.set(tail.bytes, 0);
   }
   const finish = (): void => {
     if (ticks > 0) {

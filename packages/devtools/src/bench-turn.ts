@@ -8,8 +8,8 @@ import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 
-import { BenchBusy } from "./bench-busy.ts";
 import {
+  BenchBusy,
   book,
   changeQueue,
   clockOf,

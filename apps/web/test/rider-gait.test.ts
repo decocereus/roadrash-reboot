@@ -1,7 +1,7 @@
+import { riderBlocks } from "@racer/content/palette";
 import type { RoomLobbyMessage, RoomWalked } from "@racer/rooms/messages";
 import { launchRoomConfig, publicRuleFor } from "@racer/rooms/room-config";
 import { createLobbyRider } from "@racer/sim/lobby";
-import { riderBlocks } from "@racer/sim/palette";
 import { trackFor } from "@racer/track/roads";
 import { placeOnTrack } from "@racer/track/track";
 import type { TrackPoint } from "@racer/track/track";
@@ -26,7 +26,7 @@ import type { RiderMoves } from "../src/game/rider-moves.ts";
 import { createStrider } from "../src/game/strider.ts";
 import type { Strider } from "../src/game/strider.ts";
 import { artFile } from "./art-files.ts";
-import { pinnedAssets } from "./pinned-assets.ts";
+import { pinnedAssets, pinnedMoves, pinnedRider } from "./pinned-assets.ts";
 
 const FRAME = 1 / 60;
 const WARM_FRAMES = 60;
@@ -57,20 +57,11 @@ const ROAD_STEP = 0.01;
 
 const shading = createShading(lookOf("salt-coast"));
 
-const movesOf = async (): Promise<RiderMoves> => {
-  const { value } = await assetParsers.moves(
-    artFile(modelUrls.moves),
-    modelUrls.moves
-  );
-  return value;
-};
+const movesOf = async (): Promise<RiderMoves> => await pinnedMoves();
 
 const ridersOf = async (): Promise<RiderAsset[]> =>
   await Promise.all(
-    modelUrls.figures.map(async (url) => {
-      const { value } = await assetParsers.rider(artFile(url), url);
-      return value;
-    })
+    modelUrls.figures.map(async (url) => await pinnedRider(url))
   );
 
 const boneOf = (figure: RiderFigure, name: string): THREE.Object3D => {
@@ -222,7 +213,6 @@ const silentTags: TagLayer = {
   dispose: vi.fn<() => void>(),
   name: () => silentTag,
   prompt: () => silentTag,
-  reveal: vi.fn<() => void>(),
 };
 
 const twoInTheRoom: RoomLobbyMessage = {

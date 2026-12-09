@@ -1,7 +1,7 @@
+import { riderBlocks } from "@racer/content/palette";
 import type { RoomSeat } from "@racer/rooms/seat-client";
 import { createLobbyRider } from "@racer/sim/lobby";
 import { doorSpot, PLINTH, ROOM } from "@racer/sim/lobby-floor";
-import { riderBlocks } from "@racer/sim/palette";
 import * as THREE from "three";
 
 import { SOLO_SLOT } from "../bar-view.ts";
@@ -40,6 +40,7 @@ import {
 import type { StandView } from "./bar-stand.ts";
 import { createTagLayer } from "./bar-tags.ts";
 import { createWalkers } from "./bar-walker.ts";
+import { createWebGLRenderer, mountCanvasHost } from "./canvas-host.ts";
 import { createShading } from "./cel.ts";
 import { releaseAll } from "./dispose.ts";
 import { createPipeline } from "./post.ts";
@@ -118,7 +119,7 @@ const openRoom = (
   owners: (() => void)[]
 ): BarScene => {
   const pins = pinsFrom(globalThis.location.search);
-  const renderer = new THREE.WebGLRenderer({ antialias: false, canvas });
+  const renderer = createWebGLRenderer(canvas);
   owners.push(
     () => {
       renderer.dispose();
@@ -126,12 +127,6 @@ const openRoom = (
     },
     diagnostics().watchCanvas(canvas, "bar")
   );
-  renderer.outputColorSpace = THREE.SRGBColorSpace;
-  renderer.toneMapping = THREE.NoToneMapping;
-  renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = THREE.PCFShadowMap;
-  renderer.shadowMap.autoUpdate = false;
-  renderer.info.autoReset = false;
 
   const profileMode = profileModeOf(globalThis.location.search);
   const profiler =
@@ -401,12 +396,21 @@ const openRoom = (
     camera.aspect = width / height;
     camera.updateProjectionMatrix();
   };
-  const observer = new ResizeObserver(resize);
-  observer.observe(canvas);
-  owners.push(() => {
-    observer.disconnect();
-  });
-  resize();
+  let contextLost = false;
+  owners.push(
+    mountCanvasHost(canvas, {
+      onContextLost(event) {
+        event.preventDefault();
+        contextLost = true;
+      },
+      onContextRestored() {
+        contextLost = false;
+        resize();
+        pipeline.compile(scene, camera);
+      },
+      onResize: resize,
+    })
+  );
 
   const input = createBarInput(canvas, {
     action(action) {
@@ -527,9 +531,12 @@ const openRoom = (
 
   const frame = (now: number): void => {
     handle = requestAnimationFrame(frame);
+    if (contextLost) {
+      return;
+    }
     profiler?.start(frameId);
     renderer.info.reset();
-    const interval = last === 0 ? 0 : now - last;
+    const interval = last === 0 ? 0 : Math.max(0, now - last);
     const seconds = Math.min(interval / 1000, LONGEST_STEP);
     last = now;
     clock += seconds;

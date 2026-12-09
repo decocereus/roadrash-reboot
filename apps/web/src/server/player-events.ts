@@ -94,6 +94,14 @@ const forward = Effect.fn("events.forward")(function* forward(
     captureBody(key, batch, now, countryOf(request)),
     send
   );
+  if (answered.body !== null) {
+    const stream = answered.body;
+    yield* Effect.exit(
+      Effect.tryPromise(async () => {
+        await stream.cancel();
+      })
+    );
+  }
   if (!answered.ok) {
     return yield* new NotForwarded({ cause: answered.status });
   }

@@ -1,7 +1,9 @@
 import { byId } from "@racer/content/rows";
 import { bikeVisuals } from "@racer/content/visuals";
 import * as Context from "effect/Context";
+import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
+import * as Exit from "effect/Exit";
 
 import type { AssetParsers, Assets, Decoded, Parse } from "../game/assets.ts";
 import { FontReadinessFailed } from "./font-readiness-failed.ts";
@@ -70,20 +72,70 @@ const retryable = (
   failure: ModelRequestFailed | ModelResponseRejected
 ): boolean => failure instanceof ModelRequestFailed || failure.status >= 500;
 
-const modelBytes = (cache: ByteCache, url: string) =>
-  Effect.suspend(() => {
+type DownloadError = ModelRequestFailed | ModelResponseRejected;
+
+const inFlight = new WeakMap<
+  ByteCache,
+  Map<string, Deferred.Deferred<ArrayBuffer, DownloadError>>
+>();
+
+const flightFor = (
+  cache: ByteCache
+): Map<string, Deferred.Deferred<ArrayBuffer, DownloadError>> => {
+  const existing = inFlight.get(cache);
+  if (existing !== undefined) {
+    return existing;
+  }
+  const created = new Map<
+    string,
+    Deferred.Deferred<ArrayBuffer, DownloadError>
+  >();
+  inFlight.set(cache, created);
+  return created;
+};
+
+const fetchShared = (
+  cache: ByteCache,
+  url: string
+): Effect.Effect<ArrayBuffer, DownloadError, Transport> =>
+  Effect.gen(function* fetchBytes() {
     const cached = cache.get(url);
     if (cached !== undefined) {
-      return Effect.succeed(cached);
+      return cached;
     }
-    return download(url).pipe(
+    const flight = flightFor(cache);
+    const active = flight.get(url);
+    if (active !== undefined) {
+      const joined = yield* Effect.exit(Deferred.await(active));
+      if (Exit.isSuccess(joined)) {
+        return joined.value;
+      }
+      const after = cache.get(url);
+      if (after !== undefined) {
+        return after;
+      }
+    }
+    const pending = yield* Deferred.make<ArrayBuffer, DownloadError>();
+    flight.set(url, pending);
+    return yield* download(url).pipe(
       Effect.tap((bytes) =>
         Effect.sync(() => {
           cache.set(url, bytes);
         })
+      ),
+      Effect.onExit((exit) =>
+        Effect.sync(() => {
+          if (flight.get(url) === pending) {
+            flight.delete(url);
+          }
+          Deferred.doneUnsafe(pending, exit);
+        })
       )
     );
-  }).pipe(Effect.retry({ times: 1, while: retryable }));
+  });
+
+const modelBytes = (cache: ByteCache, url: string) =>
+  fetchShared(cache, url).pipe(Effect.retry({ times: 1, while: retryable }));
 
 const kept = <Value, Failure, Services>(
   decoding: Effect.Effect<Decoded<Value>, Failure, Services>

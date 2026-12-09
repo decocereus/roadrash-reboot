@@ -126,7 +126,13 @@ const timingOfWindow = (durations: readonly number[]): WindowTiming => {
 
 const settled = (warmup: readonly WindowTiming[]): boolean => {
   const latest = warmup.at(-1);
-  const fastest = Math.min(...warmup.slice(0, -1).map((each) => each.mean));
+  let fastest = Number.POSITIVE_INFINITY;
+  for (let index = 0; index < warmup.length - 1; index += 1) {
+    const entry = warmup[index];
+    if (entry && entry.mean < fastest) {
+      fastest = entry.mean;
+    }
+  }
   return (
     warmup.length >= MIN_WARM_WINDOWS &&
     latest !== undefined &&

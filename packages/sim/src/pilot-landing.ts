@@ -170,11 +170,16 @@ export const landsOffLip = (
     ticks += 1;
     carS += carrier.speed * TICK_SECONDS;
     const curvature = curvatureAt(track, s);
+    const bend = Math.abs(curvature);
     if (speed < ceiling) {
+      const cap =
+        bend > 0
+          ? Math.max(speed, holdingSpeed(bike, bend, 1) * margin)
+          : Number.POSITIVE_INFINITY;
       speed = Math.min(
         speed + fastestPull(track, bike, s, speed) * TICK_SECONDS,
         ceiling,
-        Math.max(speed, holdingSpeed(bike, Math.abs(curvature), 1) * margin)
+        cap
       );
     }
     const push = curvePushOf(bike, curvature, speed);

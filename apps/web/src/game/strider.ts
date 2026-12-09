@@ -48,10 +48,10 @@ const sampled = (
   pose: number[],
   lift: THREE.Vector3
 ) => {
-  const frame = time * MOVE_RATE;
+  const frame = Math.max(0, time) * MOVE_RATE;
   const whole = Math.floor(frame);
   const share = frame - whole;
-  const from = whole % stride.frames;
+  const from = ((whole % stride.frames) + stride.frames) % stride.frames;
   const to = (from + 1) % stride.frames;
   const count = pose.length;
   for (let offset = 0; offset < count; offset += 4) {

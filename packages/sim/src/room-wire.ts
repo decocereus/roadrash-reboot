@@ -409,7 +409,7 @@ export const writeRaceStats = (view: DataView, stats: RaceStats): number => {
   view.setUint8(0, RACE_STATS_KIND);
   let offset = KIND_BYTES;
   for (const field of RACE_STAT_FIELDS) {
-    view.setUint32(offset, Math.max(0, Math.round(stats[field])));
+    view.setUint32(offset, Math.max(0, Math.round(stats[field])), true);
     offset += WORD_BYTES;
   }
   return RACE_STATS_PACKET_BYTES;
@@ -423,7 +423,7 @@ export const readRaceStats = (
     ? Object.fromEntries(
         RACE_STAT_FIELDS.map((field, index) => [
           field,
-          view.getUint32(KIND_BYTES + index * WORD_BYTES),
+          view.getUint32(KIND_BYTES + index * WORD_BYTES, true),
         ])
       )
     : null;

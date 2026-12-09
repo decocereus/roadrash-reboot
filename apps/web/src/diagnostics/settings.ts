@@ -135,8 +135,17 @@ export const createSettingsStore = (
     }
   };
   changes.addEventListener("storage", ({ key, newValue, oldValue }) => {
-    if (key === SETTINGS_KEY || key === null) {
-      changed(parseSettings(oldValue), parseSettings(newValue));
+    if (key === SETTINGS_KEY) {
+      const before = parseSettings(oldValue);
+      const after = parseSettings(newValue);
+      seen = newValue;
+      current = after;
+      changed(before, after);
+    } else if (key === null) {
+      const before = current;
+      seen = null;
+      const after = read();
+      changed(before, after);
     }
   });
   return {

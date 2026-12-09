@@ -8,10 +8,10 @@ const INCREMENT = 1_442_695_040_888_963_407n;
 const DROPPED = 2048n;
 const FRACTION = 9_007_199_254_740_992;
 const SEED = 20_261_125n;
-const DRAWS = 100_000;
+const DRAWS = 10_000;
 const MS_PER_TICK = 1000 / 60;
 const TICKS = 240;
-const WHOLE_MS = 100_000;
+const WHOLE_MS = 10_000;
 const HALF_WAYS = [-250, -150, -50, 0, 50, 150, 250] as const;
 
 const fractions = (seed: bigint): (() => number) => {

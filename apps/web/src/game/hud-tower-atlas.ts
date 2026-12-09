@@ -129,6 +129,8 @@ export const nameCell = (
 export const fits = (plan: AtlasPlan, id: RiderId, name: string): boolean =>
   id < MOST_RACERS && plan.sources[id] === name;
 
+const graphemeSegmenter = new Intl.Segmenter();
+
 const truncated = (
   text: string,
   room: number,
@@ -138,7 +140,7 @@ const truncated = (
     return text;
   }
   const points = Array.from(
-    new Intl.Segmenter().segment(text),
+    graphemeSegmenter.segment(text),
     (part) => part.segment
   );
   for (let keep = points.length - 1; keep > 0; keep -= 1) {
@@ -207,9 +209,11 @@ export const planAtlas = (
       advance
     );
   };
-  const digitAdvance = Math.round(
-    Math.max(...glyphs.slice(0, 10).map((digit) => measure.width(digit)))
-  );
+  let widestDigit = 0;
+  for (let index = 0; index < 10; index += 1) {
+    widestDigit = Math.max(widestDigit, measure.width(glyphs[index] ?? ""));
+  }
+  const digitAdvance = Math.round(widestDigit);
   for (let cell = 0; cell < glyphs.length; cell += 1) {
     const glyph = glyphs[cell] ?? "";
     text(

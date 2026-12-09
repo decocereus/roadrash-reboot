@@ -26,7 +26,7 @@ import {
 import { INPUT_HORIZON, seatsOf } from "./room.ts";
 import { HASH_WORDS } from "./snapshot-bytes.ts";
 import { setupDigest } from "./snapshot-setup.ts";
-import { hashRace, restoreInto, writeSnapshot } from "./snapshot.ts";
+import { copyRaceState, hashRace, restoreInto } from "./snapshot.ts";
 import { NO_FIGHTS, isFightEvent, riderOf } from "./state.ts";
 import type {
   Control,
@@ -319,24 +319,18 @@ export const createRoomClient = (
     hits.passed(confirmed.tick);
   };
 
-  const copyRace = (from: RaceState, into: RaceState): void => {
-    const view = scratchFor(scratch, from);
-    writeSnapshot(from, digest, view);
-    restoreInto(into, digest, view, setup.track);
-  };
-
   const showConfirmed = (): void => {
-    copyRace(confirmed, predicted);
+    copyRaceState(confirmed, predicted);
     timing.showConfirmed();
   };
 
   const showMended = (): void => {
-    copyRace(mended, predicted);
+    copyRaceState(mended, predicted);
     timing.showMended();
   };
 
   const mendFromConfirmed = (): void => {
-    copyRace(confirmed, mended);
+    copyRaceState(confirmed, mended);
     timing.startMending();
   };
 
@@ -488,10 +482,14 @@ export const createRoomClient = (
     return button === undefined ? control : pressing(control, button);
   };
 
-  const pressesAnew = (control: Control): boolean =>
-    BUTTONS_OF_A_CONTROL.some(
-      (button) => holds(control, button) && !holds(sampled, button)
-    );
+  const pressesAnew = (control: Control): boolean => {
+    for (const button of BUTTONS_OF_A_CONTROL) {
+      if (holds(control, button) && !holds(sampled, button)) {
+        return true;
+      }
+    }
+    return false;
+  };
 
   const plan = (control: Control, wanted: number): void => {
     const held = withoutButtons(
@@ -517,9 +515,13 @@ export const createRoomClient = (
     if (retriedFor === 1) {
       stats.retriedPresses += 1;
     }
-    const struck = predicted.events.some(
-      (event) => event.kind === "attack" && event.rider === me
-    );
+    let struck = false;
+    for (const event of predicted.events) {
+      if (event.kind === "attack" && event.rider === me) {
+        struck = true;
+        break;
+      }
+    }
     if (!startsAStrike(button) || struck || retriedFor >= MOST_RETRY_TICKS) {
       missed.shift();
       retriedFor = 0;

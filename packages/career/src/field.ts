@@ -68,13 +68,15 @@ const shuffled = <Item>(items: readonly Item[], random: Random): Item[] => {
   return order;
 };
 
-export const fewestRacers =
-  1 +
-  Math.max(
-    ...roadList.map(
-      (road) => homeRiders({ celebrities: true }, road.id, 1).length
-    )
-  );
+const mostHomeRiders = (): number => {
+  let most = 0;
+  for (const road of roadList) {
+    most = Math.max(most, homeRiders({ celebrities: true }, road.id, 1).length);
+  }
+  return most;
+};
+
+export const fewestRacers = 1 + mostHomeRiders();
 
 export const fieldFor = (
   rules: RaceRules,
@@ -89,7 +91,7 @@ export const fieldFor = (
     .filter((rival) => races(rival, tier) && !home.includes(rival));
   const drawn = shuffled(others, random).slice(
     0,
-    rules.fieldSize - 1 - home.length
+    Math.max(0, rules.fieldSize - 1 - home.length)
   );
   return shuffled([...home, ...drawn], random);
 };

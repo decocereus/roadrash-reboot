@@ -255,9 +255,16 @@ const encodeRecording = Schema.encodeSync(recording);
 const usage = `node tools/perf/record.ts add --origin "<where the runs came from>" <gate result dir>...
 node tools/perf/record.ts derive`;
 
+const decodeChildRuntime = Schema.decodeUnknownEffect(
+  Schema.fromJsonString(childRuntime)
+);
+const decodeGateResult = Schema.decodeUnknownEffect(
+  Schema.fromJsonString(gateResult)
+);
+
 const readJson = Effect.fnUntraced(function* readJson<A>(
   file: string,
-  schema: Schema.Codec<A, unknown>
+  decode: (text: string) => Effect.Effect<A, Schema.SchemaError>
 ) {
   const fs = yield* FileSystem.FileSystem;
   const text = yield* fs
@@ -267,9 +274,7 @@ const readJson = Effect.fnUntraced(function* readJson<A>(
         (cause) => new ConfigInvalid({ cause, message: `Cannot read ${file}.` })
       )
     );
-  return yield* Schema.decodeUnknownEffect(Schema.fromJsonString(schema))(
-    text
-  ).pipe(
+  return yield* decode(text).pipe(
     Effect.mapError(
       (cause) =>
         new ConfigInvalid({
@@ -289,7 +294,9 @@ const childrenOf = Effect.fnUntraced(function* childrenOf(dir: string) {
     .toSorted();
   const children: ChildRuntime[] = [];
   for (const name of names) {
-    children.push(yield* readJson(path.join(dir, "node", name), childRuntime));
+    children.push(
+      yield* readJson(path.join(dir, "node", name), decodeChildRuntime)
+    );
   }
   return children;
 });
@@ -313,7 +320,10 @@ const add = Effect.fnUntraced(function* add(
   const recordings = new Map(yield* readRecordings(REPO_ROOT, budgets));
   const lines: string[] = [];
   for (const dir of dirs) {
-    const result = yield* readJson(path.join(dir, "result.json"), gateResult);
+    const result = yield* readJson(
+      path.join(dir, "result.json"),
+      decodeGateResult
+    );
     const recorded = recordings.get(result.environment);
     const admission = admit(
       result,

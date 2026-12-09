@@ -110,7 +110,15 @@ export const keepsGearAfterUpshift = (
   return gearFor(bike, from + 1, speed) === from + 1;
 };
 
+const seatedTopSpeeds = new WeakMap<BikeSpec, number>();
+const tuckedTopSpeeds = new WeakMap<BikeSpec, number>();
+
 export const topSpeedOf = (bike: BikeSpec, tucked = false): number => {
+  const cache = tucked ? tuckedTopSpeeds : seatedTopSpeeds;
+  const cached = cache.get(bike);
+  if (cached !== undefined) {
+    return cached;
+  }
   const gear = topGearOf(bike);
   let slow = 0;
   let fast = gearTop(bike, gear);
@@ -124,6 +132,7 @@ export const topSpeedOf = (bike: BikeSpec, tucked = false): number => {
       fast = middle;
     }
   }
+  cache.set(bike, slow);
   return slow;
 };
 

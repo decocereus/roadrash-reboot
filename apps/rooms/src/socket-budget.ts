@@ -89,20 +89,20 @@ export const createSocketBudget = (now: number): SocketBudget => ({
   dropped: 0,
 });
 
-export const spend = (
+export const spendKind = (
   budget: SocketBudget,
-  data: string | ArrayBuffer,
+  message: SocketMessage | null,
   now: number
 ): boolean => {
-  const message = messageOf(data);
   if (message !== null) {
     const { burst, perSecond } = socketAllowances[message];
     const bucket = budget.buckets[message];
+    const elapsed = Math.max(0, now - bucket.at);
     bucket.tokens = Math.min(
       burst,
-      bucket.tokens + ((now - bucket.at) / MS_PER_SECOND) * perSecond
+      bucket.tokens + (elapsed / MS_PER_SECOND) * perSecond
     );
-    bucket.at = now;
+    bucket.at = Math.max(bucket.at, now);
     if (bucket.tokens >= 1) {
       bucket.tokens -= 1;
       return true;
@@ -111,3 +111,26 @@ export const spend = (
   budget.dropped += 1;
   return false;
 };
+
+const spend = (
+  budget: SocketBudget,
+  data: string | ArrayBuffer,
+  now: number
+): boolean => spendKind(budget, messageOf(data), now);
+
+export const spendForRole = (
+  budget: SocketBudget,
+  roleKind: "lobby" | "reporting" | "seated",
+  data: string | ArrayBuffer,
+  now: number
+): boolean =>
+  roleKind === "reporting" && !(data instanceof ArrayBuffer)
+    ? spendKind(budget, data.length <= MOST_TRACE_CHARS ? "trace" : null, now)
+    : spend(budget, data, now);
+
+export const spendSmallTrace = (
+  budget: SocketBudget,
+  data: string,
+  now: number
+): boolean =>
+  data.length > MOST_COMMAND_CHARS || spendKind(budget, "trace", now);

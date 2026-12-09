@@ -200,13 +200,21 @@ const behindCars = (
   return limit;
 };
 
-const pathOf = (car: CrossCar): readonly [number, number] => {
+const pathBounds = { high: 0, low: 0 };
+
+const readPath = (car: CrossCar): void => {
   const from = car.fromX + car.across * car.stopAt;
   const to =
     car.turnAt < Number.POSITIVE_INFINITY
       ? car.fromX + car.across * car.turnAt
       : car.fromX + car.across * car.endAt;
-  return [Math.min(from, to), Math.max(from, to)];
+  if (from < to) {
+    pathBounds.low = from;
+    pathBounds.high = to;
+  } else {
+    pathBounds.low = to;
+    pathBounds.high = from;
+  }
 };
 
 const boxTaken = (
@@ -214,15 +222,19 @@ const boxTaken = (
   crossing: TrackCrossing,
   car: CrossCar
 ): boolean => {
-  const [low, high] = pathOf(car);
-  return state.cars.some((other) => {
+  readPath(car);
+  const { high, low } = pathBounds;
+  for (const other of state.cars) {
     const reach = car.bodyHalfLength + other.halfWidth;
-    return (
+    if (
       other.x > low - reach &&
       other.x < high + reach &&
       Math.abs(other.s - crossing.s) < other.halfLength + crossing.boxHalfLength
-    );
-  });
+    ) {
+      return true;
+    }
+  }
+  return false;
 };
 
 const gapInTraffic = (
@@ -230,7 +242,8 @@ const gapInTraffic = (
   crossing: TrackCrossing,
   car: CrossCar
 ): boolean => {
-  const [low, high] = pathOf(car);
+  readPath(car);
+  const { high, low } = pathBounds;
   for (const other of state.cars) {
     if (other.x > low - LANE_REACH && other.x < high + LANE_REACH) {
       const toBox = (crossing.s - other.s) * Math.sign(other.cruiseSpeed);

@@ -341,7 +341,13 @@ export const valueOf = (
     return total(samples.map(blockingOf));
   }
   if (metric === "render.shadowTriangles.max") {
-    return Math.max(...partTrianglesOf(samples, "shadow"));
+    let worst = Number.NEGATIVE_INFINITY;
+    for (const value of partTrianglesOf(samples, "shadow")) {
+      if (value > worst) {
+        worst = value;
+      }
+    }
+    return worst;
   }
   if (isPartMetric(metric)) {
     return quantile(partTimesOf(samples, partMetrics[metric]), 0.95);
@@ -397,10 +403,22 @@ const observationOf = (
       value: pooled.b,
     };
   }
+  let worstA = Number.NEGATIVE_INFINITY;
+  for (const value of runs.a) {
+    if (value > worstA) {
+      worstA = value;
+    }
+  }
+  let worstB = Number.NEGATIVE_INFINITY;
+  for (const value of runs.b) {
+    if (value > worstB) {
+      worstB = value;
+    }
+  }
   return {
     ...observed,
-    note: `A=${Math.max(...runs.a).toPrecision(5)} (worst of ${b.length} windows; pooled B=${pooled.b.toPrecision(5)} A=${pooled.a.toPrecision(5)})`,
-    value: Math.max(...runs.b),
+    note: `A=${worstA.toPrecision(5)} (worst of ${b.length} windows; pooled B=${pooled.b.toPrecision(5)} A=${pooled.a.toPrecision(5)})`,
+    value: worstB,
   };
 };
 

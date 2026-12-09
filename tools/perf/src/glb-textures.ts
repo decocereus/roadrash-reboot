@@ -9,6 +9,7 @@ const VP8L_SIGNATURE = 0x2f;
 const VP8L_SIZE_AT = 21;
 const DIMENSION_SPAN = 2 ** 14;
 const RGBA_BYTES = 4;
+const utf8Decoder = new TextDecoder();
 
 const decodeGltf = Schema.decodeUnknownEffect(
   Schema.fromJsonString(
@@ -31,7 +32,7 @@ const decodeGltf = Schema.decodeUnknownEffect(
 const losslessWebpSize = (
   image: Uint8Array
 ): readonly [number, number] | null => {
-  const fourCC = new TextDecoder().decode(image.subarray(0, 16));
+  const fourCC = utf8Decoder.decode(image.subarray(0, 16));
   if (
     !fourCC.startsWith("RIFF") ||
     !fourCC.endsWith("WEBPVP8L") ||
@@ -70,7 +71,7 @@ export const textureBytesOf = Effect.fnUntraced(function* textureBytesOf(
     glb.byteLength
   ).getUint32(GLB_HEADER_BYTES, true);
   const gltf = yield* decodeGltf(
-    new TextDecoder().decode(glb.subarray(jsonStart, jsonStart + jsonBytes))
+    utf8Decoder.decode(glb.subarray(jsonStart, jsonStart + jsonBytes))
   ).pipe(
     Effect.mapError(
       (cause) =>

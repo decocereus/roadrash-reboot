@@ -61,7 +61,8 @@ CONSTANTS
     GuardWaitForLoads, GuardSameRun, GuardReopen, GuardLateRoomRacing,
     GuardNeverArrived, GuardEndedBackToLobby, GuardDropHolds,
     GuardReplacedHolds, GuardRejoin, GuardRejoinCountdown, GuardTakenStaysPut,
-    GuardHoldDeadline, GuardRestoreHolds
+    GuardHoldDeadline, GuardRestoreHolds, GuardLeaveNoRejoin,
+    GuardSkipSameRace
 
 \* room-config.ts RoomConfigSchema refuses a config whose awaySeconds is
 \* shorter than its seatHoldSeconds
@@ -250,6 +251,7 @@ Start(R) ==
                 !.holdLeft = [k \in Riders |-> -1],
                 !.letGo = [k \in Riders |-> FALSE],
                 !.role = [s \in Sock |-> IF s \in g THEN "seated" ELSE R.role[s]],
+                !.sentRun = [s \in Sock |-> IF s \in g THEN n ELSE R.sentRun[s]],
                 !.deadline[n] = Deadline,
                 !.deadlineHit[n] = FALSE]
     IN SendAll(R1, g, "started")
@@ -313,7 +315,8 @@ ClaimLapsed(R, k) ==
 Rejoin(R, s, k) ==
     LET R1 == [R EXCEPT !.pres[k] = "here", !.holdLeft[k] = -1,
                         !.loaded[k] = IF R.phase = "loading" THEN FALSE ELSE @,
-                        !.role[s] = "seated"]
+                        !.role[s] = "seated",
+                        !.sentRun[s] = R.run]
         R2 == Send(R1, s, "back")
     IN IF R.phase \in {"countdown", "racing"} /\ GuardRejoinCountdown
        THEN Send(R2, s, "countdown")
@@ -322,10 +325,10 @@ Rejoin(R, s, k) ==
 \* host.ts seat: refuse "full", or join and retire this member's older
 \* socket with a hold, let a hold that ran out go, then put a returning
 \* rider back on a held seat, or let it go (leaveRace SEAT_QUIT) for a seat
-\* opened with rejoin=no.
+\* opened with skip=<raceId> matching the running race.
 \* tellLobby reaches the socket only while it is in the lobby.  gaveUp is a
 \* ghost: this tab's player chose Back to bar in the running race.
-HostSeat(R, s, claim, gaveUp) ==
+HostSeat(R, s, skipRun, gaveUp) ==
     LET k == Key(s[1])
         j == Join(R, k)
     IN IF ~j.ok
@@ -340,16 +343,16 @@ HostSeat(R, s, claim, gaveUp) ==
                 R2 == ClaimLapsed([R1 EXCEPT !.sock[s] = "present",
                                              !.role[s] = "lobby",
                                              !.quiet[s] = -1], k)
-                R3 == CASE HeldFor(R2, k) /\ claim -> Rejoin(R2, s, k)
+                R3 == CASE HeldFor(R2, k) /\ (skipRun = 0 \/ (GuardSkipSameRace /\ R2.run # skipRun)) -> Rejoin(R2, s, k)
                         [] HeldFor(R2, k) -> LeaveRace(R2, k, gaveUp)
                         [] OTHER -> R2
             IN IF R3.role[s] = "lobby" THEN Send(R3, s, "lobby") ELSE R3
 
 \* host.ts message (hearLobby, hearRider, keepReport) and gone, via race-server.ts
-HostOn(R, s, m, gaveUp) ==
+HostOn(R, s, m, skipRun, gaveUp) ==
     LET k == Key(s[1])
         H == Arrive(R, s)
-    IN CASE m \in {"seat", "seatNo"} -> HostSeat(R, s, m = "seat", gaveUp)
+    IN CASE m \in {"seat", "seatNo"} -> HostSeat(R, s, IF m = "seat" THEN 0 ELSE skipRun, gaveUp)
          [] m = "ping" -> H
          [] m = "ready" ->
               IF R.sock[s] = "present" /\ R.role[s] \in {"lobby", "seated"}
@@ -369,13 +372,13 @@ HostOn(R, s, m, gaveUp) ==
 (***************************************************************************)
 
 \* seat-client.ts seatAfter and liveSeatAfter; "back" is "started" with awayMs
-SeatNext(t, ev) ==
+SeatNext(t, ev, evRun) ==
     IF t.seat \notin SeatLive THEN [ok |-> FALSE]
     ELSE CASE ev = "lobby" ->
-                IF ~t.race THEN [ok |-> TRUE, seat |-> "lobby", race |-> FALSE]
+                IF t.race = 0 THEN [ok |-> TRUE, seat |-> "lobby", race |-> 0]
                 ELSE [ok |-> FALSE]
            [] ev \in {"started", "back"} ->
-                IF ~t.race THEN [ok |-> TRUE, seat |-> "loading", race |-> TRUE]
+                IF t.race = 0 THEN [ok |-> TRUE, seat |-> "loading", race |-> evRun]
                 ELSE [ok |-> FALSE]
            [] ev = "countdown" ->
                 IF t.seat = "loading" THEN [ok |-> TRUE, seat |-> "racing", race |-> t.race]
@@ -384,8 +387,8 @@ SeatNext(t, ev) ==
                 IF t.seat = "racing" THEN [ok |-> TRUE, seat |-> "ended", race |-> t.race]
                 ELSE [ok |-> FALSE]
            [] ev \in {"full", "replaced"} ->
-                IF ~t.race THEN [ok |-> TRUE, seat |-> "refused", race |-> FALSE]
-                ELSE [ok |-> TRUE, seat |-> "lost", race |-> TRUE]
+                IF t.race = 0 THEN [ok |-> TRUE, seat |-> "refused", race |-> 0]
+                ELSE [ok |-> TRUE, seat |-> "lost", race |-> t.race]
            [] ev \in {"closed", "silent"} ->
                 [ok |-> TRUE, seat |-> "lost", race |-> t.race]
            [] ev = "left" ->
@@ -403,15 +406,15 @@ OnChange(t, taken) ==
     LET t1 == IF t.seat = "racing" /\ ~GuardLateRoomRacing
               THEN [t EXCEPT !.fresh = TRUE] ELSE t
     IN CASE t1.seat = "lost" /\ taken /\ GuardTakenStaysPut ->
-              [t1 EXCEPT !.page = "moving", !.url = "taken"]
-         [] t1.seat = "lost" /\ ~t1.race ->
+              [t1 EXCEPT !.page = "moving", !.url = "taken", !.skip = 0]
+         [] t1.seat = "lost" /\ t1.race = 0 ->
               IF GuardReopen THEN [t1 EXCEPT !.reopen = Reopen] ELSE t1
          [] t1.seat = "lost" /\ t1.handoff = "riding" ->
               [t1 EXCEPT !.page = "lost"]
          [] t1.seat = "lost" ->
-              [t1 EXCEPT !.page = "moving", !.url = "try"]
+              [t1 EXCEPT !.page = "moving", !.url = "try", !.skip = 0]
          [] t1.seat = "ended" /\ t1.handoff # "riding" /\ GuardEndedBackToLobby ->
-              [t1 EXCEPT !.page = "moving", !.url = "try"]
+              [t1 EXCEPT !.page = "moving", !.url = "try", !.skip = 0]
          [] OTHER -> t1
 
 \* seat-client.ts hangUp: close() on an open socket sends its code; on a
@@ -456,11 +459,12 @@ Delivered(r) == \A i \in 1..Slots : wire.toH[<<r, i>>] = <<>>
 OpenSeat(r, i, t) ==
     /\ wire' = [wire EXCEPT !.cs[<<r, i>>] = "connecting",
                             !.toH[<<r, i>>] = <<IF t.url = "no" THEN "seatNo" ELSE "seat">>,
+                            !.skip[<<r, i>>] = IF t.url = "no" THEN t.skip ELSE 0,
                             !.dead[<<r, i>>] = -1,
                             !.pinged[<<r, i>>] = FALSE,
                             !.quitHeard[<<r, i>>] = FALSE]
     /\ tab' = [tab EXCEPT ![r] = [t EXCEPT !.cur = i, !.seat = "connecting",
-                                           !.race = FALSE, !.back = FALSE,
+                                           !.race = 0, !.back = FALSE,
                                            !.reopen = -1]]
 
 \* the actions all players have taken so far
@@ -490,8 +494,9 @@ Act(t) == [t EXCEPT !.acts = @ + 1, !.told = FALSE]
 HostRecv(s) ==
     /\ wire.toH[s] # <<>>
     /\ LET m == Head(wire.toH[s])
-       IN /\ room' = HostOn(room, s, m, tab[s[1]].gaveUp = room.run)
+       IN /\ room' = HostOn(room, s, m, wire.skip[s], tab[s[1]].gaveUp = room.run)
           /\ wire' = [wire EXCEPT !.toH[s] = Tail(@),
+                                  !.skip[s] = IF m = "seatNo" THEN 0 ELSE @,
                                   !.quitHeard[s] = @ \/ (m \in Quits /\ room.sock[s] = "present")]
     /\ UNCHANGED tab
 
@@ -571,6 +576,7 @@ HostRestart ==
                     !.restarts = @ + 1,
                     !.sock = [s \in Sock |-> IF room.sock[s] = "present" THEN "gone" ELSE room.sock[s]],
                     !.role = [s \in Sock |-> "lobby"],
+                    !.sentRun = [s \in Sock |-> IF room.sock[s] = "present" THEN 0 ELSE room.sentRun[s]],
                     !.quiet = [s \in Sock |-> -1],
                     !.out = [s \in Sock |-> IF room.sock[s] = "present" /\ ~room.broken[s] /\ wire.cs[s] = "open"
                                              THEN <<"close1006">> ELSE <<>>],
@@ -603,6 +609,7 @@ HostRestart ==
                           !.letGo = [k \in Riders |-> FALSE]]
     /\ wire' = [wire EXCEPT
                  !.toH = [s \in Sock |-> IF room.sock[s] = "present" THEN <<>> ELSE wire.toH[s]],
+                 !.skip = [s \in Sock |-> IF room.sock[s] = "present" THEN 0 ELSE wire.skip[s]],
                  !.dead = [s \in Sock |-> IF room.sock[s] = "present" /\ wire.cs[s] = "connecting"
                                           THEN 0 ELSE wire.dead[s]]]
     /\ UNCHANGED tab
@@ -636,7 +643,8 @@ ClientOpened(s) ==
     /\ room.sock[s] # "none"
     /\ wire' = [wire EXCEPT !.cs[s] = "open"]
     /\ tab' = IF tab[s[1]].cur = s[2]
-              THEN [tab EXCEPT ![s[1]].url = IF @ = "no" THEN "try" ELSE @]
+              THEN [tab EXCEPT ![s[1]].url = IF @ = "no" THEN "try" ELSE @,
+                               ![s[1]].skip = IF tab[s[1]].url = "no" THEN 0 ELSE @]
               ELSE tab
     /\ UNCHANGED room
 
@@ -651,20 +659,21 @@ ClientRecv(s) ==
            live == t.cur = s[2] /\ t.page \in {"room", "race"}
            isClose == m \in HostCloses
            ev == IF isClose THEN "closed" ELSE m
-           nx == SeatNext(t, ev)
+           nx == SeatNext(t, ev, room.sentRun[s])
            moved == live /\ nx.ok
            W1 == [wire EXCEPT
                     !.cs[s] = IF isClose THEN "closed" ELSE @,
                     !.toH[s] = IF isClose /\ ~room.broken[s] THEN Append(@, m) ELSE @]
            W2 == IF moved /\ ev \in {"ended", "full", "replaced"}
                  THEN CloseFrom(W1, s, "close1000") ELSE W1
-       IN /\ room' = [room EXCEPT !.out[s] = Tail(@)]
+       IN /\ room' = [room EXCEPT !.out[s] = Tail(@),
+                                  !.sentRun[s] = IF ev \in {"started", "back"} THEN 0 ELSE @]
           /\ wire' = W2
           /\ tab' = IF moved
                     THEN [tab EXCEPT ![r] =
                             OnChange([t EXCEPT !.seat = nx.seat, !.race = nx.race,
                                                !.back = @ \/ ev = "back",
-                                               !.told = @ \/ (ev = "replaced" /\ nx.race)],
+                                               !.told = @ \/ (ev = "replaced" /\ nx.race # 0)],
                                      ev = "replaced")]
                     ELSE tab
 
@@ -681,7 +690,8 @@ ClientPing(s) ==
 ClientDiscard(s) ==
     /\ wire.cs[s] = "closed"
     /\ room.out[s] # <<>>
-    /\ room' = [room EXCEPT !.out[s] = Tail(@)]
+    /\ room' = [room EXCEPT !.out[s] = Tail(@),
+                            !.sentRun[s] = IF Head(room.out[s]) \in {"started", "back"} THEN 0 ELSE @]
     /\ UNCHANGED <<wire, tab>>
 
 \* heartbeat.ts createPings with seat-client.ts's silent rule: unanswered pings
@@ -693,7 +703,7 @@ ClientDeadFire(s) ==
            t == tab[r]
            live == t.cur = s[2] /\ t.page \in {"room", "race"}
                    /\ wire.cs[s] \in {"connecting", "open"}
-           nx == SeatNext(t, IF wire.cs[s] = "open" THEN "silent" ELSE "closed")
+           nx == SeatNext(t, IF wire.cs[s] = "open" THEN "silent" ELSE "closed", 0)
        IN /\ wire' = [wire EXCEPT !.dead[s] = -1,
                                   !.cs[s] = IF @ \in {"connecting", "open"} THEN "closed" ELSE @]
           /\ tab' = IF live /\ nx.ok
@@ -712,9 +722,9 @@ Reusable(s) ==
 
 Reuse(s) ==
     /\ Reusable(s)
-    /\ wire' = [wire EXCEPT !.cs[s] = "free"]
+    /\ wire' = [wire EXCEPT !.cs[s] = "free", !.skip[s] = 0]
     /\ room' = [room EXCEPT !.sock[s] = "none", !.role[s] = "lobby",
-                            !.broken[s] = FALSE, !.quiet[s] = -1]
+                            !.sentRun[s] = 0, !.broken[s] = FALSE, !.quiet[s] = -1]
     /\ UNCHANGED tab
 
 \* room-lobby.tsx door-moment effect starts doorWaitOf: DOOR_MOMENT_MS, or
@@ -766,7 +776,7 @@ PrepareDone(r, o) ==
            h == t.handoff
            s == CurOf(r)
            leaving == o = "missing" /\ h \in {"preparing", "preparingPastDoor"}
-           nx == SeatNext(t, "left")
+           nx == SeatNext(t, "left", 0)
        IN /\ tab' = [tab EXCEPT ![r] =
                        [t EXCEPT
                           !.prep = FALSE,
@@ -776,7 +786,9 @@ PrepareDone(r, o) ==
                                         [] OTHER -> h,
                           !.seat = IF leaving /\ nx.ok THEN "left" ELSE @,
                           !.page = IF leaving THEN "moving" ELSE @,
-                          !.url = IF leaving THEN "try" ELSE @]]
+                          !.url = IF leaving THEN (IF GuardLeaveNoRejoin THEN "no" ELSE "try") ELSE @,
+                          !.skip = IF leaving THEN (IF GuardLeaveNoRejoin THEN t.race ELSE 0) ELSE @,
+                          !.gaveUp = IF leaving THEN t.race ELSE @]]
           /\ wire' = CASE o = "built" /\ h = "preparingPastDoor" -> ReportLoaded(wire, s)
                        [] leaving /\ nx.ok -> CloseFrom(wire, s, "quit4411")
                        [] OTHER -> wire
@@ -811,7 +823,7 @@ Reopened(r) ==
 \* room answers
 RetryBack(r) ==
     /\ tab[r].page = "lost"
-    /\ tab' = [tab EXCEPT ![r].page = "moving", ![r].url = "try"]
+    /\ tab' = [tab EXCEPT ![r].page = "moving", ![r].url = "try", ![r].skip = 0]
     /\ UNCHANGED <<room, wire>>
 
 \* the room screen comes back with a fresh lobby: RoomEntry shows the taken
@@ -820,8 +832,8 @@ RetryBack(r) ==
 \* different sockets, so the room may hear them in either order; a dead
 \* link (Break) loses them.  OldPageFirst keeps only the order in which the
 \* old seat's messages arrive first.
-\* The checks set it, because without it pair alone runs past ten minutes.
-\* The known defect lateQuitRejoins clears it.
+\* The multi-rider checks set it, because without it pair alone runs past ten
+\* minutes; solo checks with OldPageFirst = FALSE.
 BackInRoom(r, game) ==
     /\ OldPageFirst => Delivered(r)
     /\ LET t == [tab[r] EXCEPT !.handoff = "lobby", !.prep = FALSE, !.door = -1,
@@ -868,7 +880,7 @@ ResultsShown(r) ==
 EnterRoom(r) ==
     /\ Acting(r)
     /\ tab[r].page = "bar"
-    /\ tab' = [tab EXCEPT ![r] = [Act(@) EXCEPT !.page = "reloading", !.url = "try"]]
+    /\ tab' = [tab EXCEPT ![r] = [Act(@) EXCEPT !.page = "reloading", !.url = "try", !.skip = 0]]
     /\ UNCHANGED <<room, wire>>
 
 \* BarLobby Ready: seat-client.ts setReady
@@ -923,7 +935,7 @@ GiveUp(r) ==
     /\ Acting(r)
     /\ tab[r].page = "lost"
     /\ tab' = [tab EXCEPT ![r] = [Act(@) EXCEPT !.page = "moving", !.url = "no",
-                                                 !.gaveUp = room.run]]
+                                                 !.skip = tab[r].race, !.gaveUp = tab[r].race]]
     /\ UNCHANGED <<room, wire>>
 
 \* reload the page: the browser closes the seat as the page goes away
@@ -949,7 +961,7 @@ CloseTab(r) ==
 Rematch(r) ==
     /\ Acting(r)
     /\ tab[r].page = "results"
-    /\ tab' = [tab EXCEPT ![r] = [Act(@) EXCEPT !.page = "moving", !.url = "try"]]
+    /\ tab' = [tab EXCEPT ![r] = [Act(@) EXCEPT !.page = "moving", !.url = "try", !.skip = 0]]
     /\ UNCHANGED <<room, wire>>
 
 \* the race menu's Leave race: use-flow.ts leaveRace quits the game, whose
@@ -997,8 +1009,9 @@ Break(r) ==
        IN /\ wire.cs[s] \in {"connecting", "open"}
           /\ ~room.broken[s]
           /\ room' = [room EXCEPT !.broken[s] = TRUE, !.out[s] = <<>>,
+                                  !.sentRun[s] = 0,
                                   !.quiet[s] = IF room.sock[s] = "present" THEN Quiet ELSE -1]
-          /\ wire' = [wire EXCEPT !.toH[s] = <<>>, !.dead[s] = ClientDead]
+          /\ wire' = [wire EXCEPT !.toH[s] = <<>>, !.skip[s] = 0, !.dead[s] = ClientDead]
     /\ tab' = [tab EXCEPT ![r] = Act(@)]
 
 (***************************************************************************)
@@ -1061,6 +1074,7 @@ Init ==
                graces |-> {},
                sock |-> [s \in Sock |-> "none"],
                role |-> [s \in Sock |-> "lobby"],
+               sentRun |-> [s \in Sock |-> 0],
                quiet |-> [s \in Sock |-> -1],
                out |-> [s \in Sock |-> <<>>],
                broken |-> [s \in Sock |-> FALSE],
@@ -1082,12 +1096,13 @@ Init ==
                restarts |-> 0]
     /\ wire = [cs |-> [s \in Sock |-> "free"],
                toH |-> [s \in Sock |-> <<>>],
+               skip |-> [s \in Sock |-> 0],
                dead |-> [s \in Sock |-> -1],
                pinged |-> [s \in Sock |-> FALSE],
                quitHeard |-> [s \in Sock |-> FALSE]]
     /\ tab = [r \in Riders |->
-                [page |-> "bar", url |-> "try", cur |-> 1, seat |-> "connecting",
-                 race |-> FALSE, back |-> FALSE, handoff |-> "lobby", prep |-> FALSE,
+                [page |-> "bar", url |-> "try", skip |-> 0, cur |-> 1, seat |-> "connecting",
+                 race |-> 0, back |-> FALSE, handoff |-> "lobby", prep |-> FALSE,
                  door |-> -1, reopen |-> -1, game |-> "ready", fresh |-> FALSE,
                  quit |-> FALSE, bootQuit |-> FALSE, gaveUp |-> 0, told |-> FALSE,
                  acts |-> 0]]
@@ -1262,7 +1277,8 @@ BackOnBike ==
          LET k == Key(s[1])
          IN (/\ room.sock[s] = "none"
              /\ room'.sock[s] = "present"
-             /\ Head(wire.toH[s]) = "seat"
+             /\ (Head(wire.toH[s]) = "seat"
+                 \/ (Head(wire.toH[s]) = "seatNo" /\ wire.skip[s] # room.run))
              /\ room.pres[k] \in InRace
              /\ room.holdLeft[k] # 0
              /\ room.mem[k] # "none"

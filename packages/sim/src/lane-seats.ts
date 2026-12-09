@@ -1,7 +1,9 @@
-import { trafficReachAt } from "@racer/track/districts";
+import { openLanesAt, trafficReachAt } from "@racer/track/districts";
 import type { Track } from "@racer/track/track";
 
 import type { TrafficCar } from "./state.ts";
+
+const MERGE_SIGHT = 100;
 
 export const narrows = (track: Track): boolean =>
   track.plan.districts.length > 1;
@@ -28,3 +30,39 @@ export const seatCars = (cars: readonly TrafficCar[], track: Track): void => {
     }
   }
 };
+
+export const laneAcross = (track: Track, x: number): number =>
+  Math.min(
+    track.sameWayLanes.length - 1,
+    Math.floor(Math.abs(x) / track.plan.laneWidth)
+  );
+
+export const queueOf = (
+  track: Track,
+  car: TrafficCar,
+  occupied: number
+): number =>
+  Math.min(
+    openLanesAt(track, car.s) - 1,
+    openLanesAt(track, car.s + Math.sign(car.cruiseSpeed) * MERGE_SIGHT) - 1,
+    occupied
+  );
+
+export const headingOf = (
+  track: Track,
+  car: TrafficCar,
+  occupied: number
+): number =>
+  car.x === car.home
+    ? occupied
+    : Math.max(
+        occupied,
+        laneAcross(
+          track,
+          seatOf(
+            car.home,
+            track,
+            car.s + Math.sign(car.cruiseSpeed) * MERGE_SIGHT
+          )
+        )
+      );

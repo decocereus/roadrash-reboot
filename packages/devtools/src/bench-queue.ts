@@ -5,10 +5,14 @@ import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
+import { TaggedError as TaggedErrorClass } from "effect/Schema";
 
-import { BenchBusy } from "./bench-busy.ts";
 import { toolStateDir, underClaim } from "./claim.ts";
 import { alive, killNow } from "./process.ts";
+
+export class BenchBusy extends TaggedErrorClass<BenchBusy>()("BenchBusy", {
+  message: Schema.String,
+}) {}
 
 export const IDLE_MS = 600_000;
 export const OVERRUN_MS = 900_000;
@@ -438,7 +442,7 @@ export const changeQueue = <A>(
       const overdue = overdueJob(read, now, alive);
       if (overdue !== null) {
         yield* Effect.sync(() => {
-          if (overdue.group !== null) {
+          if (overdue.group !== null && overdue.group > 1) {
             killNow(-overdue.group);
           }
           killNow(overdue.pid);

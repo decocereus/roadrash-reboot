@@ -215,14 +215,16 @@ export const seesFx = (camera: THREE.Camera, sees: boolean): void => {
 export const figureDepthOf = ({
   lit,
   shadow,
-}: Pick<Tone, "lit" | "shadow">): number =>
-  Math.max(
-    Math.cbrt(
-      linearInto(shadow, shadowScratch).dot(LUMA) /
-        linearInto(lit, litScratch).dot(LUMA)
-    ),
+}: Pick<Tone, "lit" | "shadow">): number => {
+  const litLuma = linearInto(lit, litScratch).dot(LUMA);
+  if (litLuma <= 0) {
+    return FIGURE_DEPTH_FLOOR;
+  }
+  return Math.max(
+    Math.cbrt(linearInto(shadow, shadowScratch).dot(LUMA) / litLuma),
     FIGURE_DEPTH_FLOOR
   );
+};
 
 export const figureFloorOf = (ink: THREE.ColorRepresentation): number => {
   inkColour.set(ink);
@@ -257,6 +259,9 @@ const lightWhileAlive = <Entry extends { readonly material: THREE.Material }>(
   const retire = (): void => {
     entry.material.removeEventListener("dispose", retire);
     const at = list.indexOf(entry);
+    if (at === -1) {
+      return;
+    }
     const last = list.pop();
     if (last && at < list.length) {
       list[at] = last;

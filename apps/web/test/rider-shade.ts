@@ -1,5 +1,5 @@
+import { riderPalette } from "@racer/content/palette";
 import { celebrityIds } from "@racer/sim/cast";
-import { riderPalette } from "@racer/sim/palette";
 import * as THREE from "three";
 
 import { celebrityLoader } from "../src/asset-load.ts";

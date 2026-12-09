@@ -47,9 +47,12 @@ export const route = Effect.fn("rooms.route")(function* route<E, R>(
   const toQueue = QUEUE_PATH.test(path);
   const roomId = decodeRoomId(ROOM_PATH.exec(path)?.groups?.roomId);
   if (!toQueue && Option.isNone(roomId)) {
-    return HttpServerResponse.text("No room lives at this path.", {
-      status: 404,
-    });
+    return allowOthers(
+      HttpServerResponse.text("No room lives at this path.", {
+        status: 404,
+      }),
+      false
+    );
   }
   const client = gatedClient(request.remoteAddress);
   const seat = request.headers.upgrade?.toLowerCase() === "websocket";

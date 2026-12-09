@@ -10,14 +10,13 @@ import * as Queue from "effect/Queue";
 import * as Schema from "effect/Schema";
 
 import { roomsBuild } from "./build-id.ts";
-import { RoomApi } from "./contract.ts";
+import { NotWebSocket, RoomApi } from "./contract.ts";
 import { gatedClient, ROOM_LIMITED } from "./gate.ts";
 import { cleanGuestName } from "./guest-name.ts";
 import { createHost } from "./host.ts";
 import type { Host, HostPorts } from "./host.ts";
 import { gateLimiter, passes } from "./limiter.ts";
 import { SEAT_CLOSED } from "./messages.ts";
-import { NotWebSocket } from "./not-web-socket.ts";
 import type { RoomNote } from "./notes.ts";
 import type { HostSocket } from "./present.ts";
 import { refusedSeat } from "./refused-seat.ts";
@@ -250,6 +249,12 @@ export class RaceServer extends Cloudflare.DurableObject<RaceServer>()(
               const [response, socket] = yield* Cloudflare.upgrade();
               const url = new URL(request.url, "http://rooms");
               const name = cleanGuestName(url.searchParams.get("name") ?? "");
+              const rawKey = url.searchParams.get("key");
+              const key =
+                rawKey !== null && rawKey !== "" ? rawKey : crypto.randomUUID();
+              const rawSkip = url.searchParams.get("skip");
+              const skipRace =
+                rawSkip !== null && rawSkip !== "" ? rawSkip : null;
               host.seat(
                 rawSocket(socket),
                 name,
@@ -260,9 +265,9 @@ export class RaceServer extends Cloudflare.DurableObject<RaceServer>()(
                 ),
                 {
                   build: url.searchParams.get("build") ?? "",
-                  key: url.searchParams.get("key") ?? crypto.randomUUID(),
+                  key,
                   protocol: Number(url.searchParams.get("protocol")),
-                  rejoin: url.searchParams.get("rejoin") !== "no",
+                  skipRace,
                 }
               );
               return response;

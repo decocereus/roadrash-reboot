@@ -73,6 +73,7 @@ const serveArt: Connect.NextHandleFunction = (request, response) => {
   const extension = extensionOf(key);
   if (!isArtKey(key) || extension === null) {
     response.statusCode = 404;
+    response.setHeader("cache-control", "no-store");
     response.end(`No art is stored at ${key}.`);
     return;
   }
@@ -81,6 +82,7 @@ const serveArt: Connect.NextHandleFunction = (request, response) => {
       Effect.match({
         onFailure: (failure) => {
           response.statusCode = 502;
+          response.setHeader("cache-control", "no-store");
           response.end(failure.message);
         },
         onSuccess: (bytes) => {
