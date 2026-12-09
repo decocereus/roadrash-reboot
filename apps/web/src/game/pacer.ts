@@ -5,9 +5,12 @@ export interface Pacer {
 const ONE_VSYNC_SPREAD = 1.5;
 
 const vsyncsPerFrame = (refresh: number, pace: number): number =>
-  Math.max(1, Math.round(refresh / pace));
+  refresh > 0 && pace > 0 ? Math.max(1, Math.round(refresh / pace)) : 1;
 
 const vsyncsSpanned = (gap: number, refresh: number): number => {
+  if (gap <= 0 || refresh <= 0) {
+    return 1;
+  }
   const vsync = 1000 / refresh;
   return gap > vsync * ONE_VSYNC_SPREAD ? Math.round(gap / vsync) : 1;
 };
@@ -33,24 +36,37 @@ const FEWEST_GAPS = 20;
 const SAME_RATE_SHARE = 0.03;
 const STRAY_SHARE = 0.1;
 
-const sumOf = (values: readonly number[]): number =>
-  values.reduce((sum, value) => sum + value, 0);
-
 const agree = (one: number, other: number): boolean =>
   Math.abs(one - other) <= one * SAME_RATE_SHARE;
 
 const keepsTime = (gaps: readonly number[], refresh: number): boolean => {
-  const vsyncs = sumOf(gaps.map((gap) => vsyncsSpanned(gap, refresh)));
-  return agree(sumOf(gaps), (vsyncs * 1000) / refresh);
+  if (refresh <= 0) {
+    return false;
+  }
+  let total = 0;
+  let vsyncs = 0;
+  for (const gap of gaps) {
+    total += gap;
+    vsyncs += vsyncsSpanned(gap, refresh);
+  }
+  return agree(total, (vsyncs * 1000) / refresh);
 };
 
 const screenRate = (gaps: readonly number[]): number => {
   const sorted = gaps.toSorted((one, other) => one - other);
-  const shortest = Math.min(
-    ...sorted.slice(Math.floor(sorted.length * STRAY_SHARE))
-  );
-  const single = gaps.filter((gap) => Math.round(gap / shortest) === 1);
-  return Math.round((single.length * 1000) / sumOf(single));
+  const shortest = sorted[Math.floor(sorted.length * STRAY_SHARE)] ?? 0;
+  if (shortest <= 0) {
+    return 0;
+  }
+  let count = 0;
+  let sum = 0;
+  for (const gap of gaps) {
+    if (Math.round(gap / shortest) === 1) {
+      count += 1;
+      sum += gap;
+    }
+  }
+  return sum > 0 ? Math.round((count * 1000) / sum) : 0;
 };
 
 const rateOf = (gaps: readonly number[], refresh: number): number | null => {
@@ -58,7 +74,7 @@ const rateOf = (gaps: readonly number[], refresh: number): number | null => {
     return refresh;
   }
   const rate = screenRate(gaps);
-  return keepsTime(gaps, rate) ? rate : null;
+  return rate > 0 && keepsTime(gaps, rate) ? rate : null;
 };
 
 export const createRefreshMeter = (initial: number) => {
@@ -79,7 +95,7 @@ export const createRefreshMeter = (initial: number) => {
   return (now: number): number => {
     if (Number.isNaN(last)) {
       start = now;
-    } else {
+    } else if (now > last) {
       gaps.push(now - last);
     }
     last = now;

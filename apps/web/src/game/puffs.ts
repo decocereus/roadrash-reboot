@@ -166,6 +166,7 @@ const createDust = (colour: THREE.ColorRepresentation) => {
       shown += 1;
     }
     geometry.setDrawRange(0, shown);
+    points.visible = shown > 0;
     uploadSpan(position, 0, shown);
     uploadSpan(size, 0, shown);
     uploadSpan(alpha, 0, shown);
@@ -207,6 +208,7 @@ const createSparks = (shading: Shading) => {
       shown += 1;
     }
     mesh.count = shown;
+    mesh.visible = shown > 0;
     uploadSpan(mesh.instanceMatrix, 0, shown);
     return shown;
   };

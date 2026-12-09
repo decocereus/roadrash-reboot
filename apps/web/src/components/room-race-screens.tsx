@@ -31,7 +31,7 @@ export const RoomRaceScreens = ({
       <RoomNotices
         feed={feed}
         onBackToBar={() => {
-          backInRoom("no");
+          backInRoom({ kind: "skip", raceId: room.raceId });
         }}
         room={room}
         stage={stage}

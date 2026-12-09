@@ -107,6 +107,9 @@ const stillJumping = (
   !hidesTraffic(state.cars, rider) ||
   landsArriving(state, track, rider, car, rider.speed);
 
+const scratchJumpAim = { speed: 0, x: 0 };
+const scratchStraightAim = { speed: 0, x: 0 };
+
 export const jumpAim = (
   state: RaceState,
   track: Track,
@@ -146,7 +149,12 @@ export const jumpAim = (
       x = ridingOver(rider, index) ? car.x : passingLineOf(car, x);
     }
   }
-  return x === aim.x ? aim : { speed: aim.speed, x };
+  if (x === aim.x) {
+    return aim;
+  }
+  scratchJumpAim.speed = aim.speed;
+  scratchJumpAim.x = x;
+  return scratchJumpAim;
 };
 
 const launchesSoon = (track: Track, rider: RiderState): boolean => {
@@ -171,5 +179,7 @@ export const straightened = (
   const settling =
     (rider.lateralSpeed * Math.abs(rider.lateralSpeed)) /
     (2 * sidewaysRate(rider.bike, rider.lateralSpeed, 0, 0));
-  return { speed: aim.speed, x: rider.x + settling };
+  scratchStraightAim.speed = aim.speed;
+  scratchStraightAim.x = rider.x + settling;
+  return scratchStraightAim;
 };

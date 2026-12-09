@@ -209,10 +209,15 @@ const carrierStartsOf = (
     return [];
   }
   const starts = plan.carriers.toSorted((left, right) => left - right);
+  let previous = Number.NEGATIVE_INFINITY;
   for (const s of starts) {
-    if (s < CARRIER_START_CLEARANCE || s > length) {
+    if (!Number.isFinite(s) || s < CARRIER_START_CLEARANCE || s > length) {
       throw new Error(`A carrier on ${plan.name} starts off the road at ${s}.`);
     }
+    if (s === previous) {
+      throw new Error(`Two carriers on ${plan.name} both start at ${s}.`);
+    }
+    previous = s;
   }
   return starts;
 };
@@ -269,21 +274,31 @@ export const slopeAt = (track: Track, s: number): number =>
 export const slopeRateAt = (track: Track, s: number): number =>
   sampleAt(track, track.slopeRate, s);
 
-const headingAt = (track: Track, s: number): number =>
-  sampleAt(track, track.heading, s);
-
 export const placeOnTrack = (
   track: Track,
   s: number,
   x: number,
   point: TrackPoint
 ): void => {
-  const heading = headingAt(track, s);
+  const position = Math.min(
+    track.sampleCount - 1,
+    Math.max(0, s - track.startS)
+  );
+  const index = Math.min(track.sampleCount - 2, Math.floor(position));
+  const blend = position - index;
+  const h0 = track.heading[index] ?? 0;
+  const heading = h0 + ((track.heading[index + 1] ?? h0) - h0) * blend;
+  const sl0 = track.slope[index] ?? 0;
+  const wx0 = track.worldX[index] ?? 0;
+  const wy0 = track.worldY[index] ?? 0;
+  const wz0 = track.worldZ[index] ?? 0;
   point.heading = heading;
-  point.slope = slopeAt(track, s);
-  point.x = sampleAt(track, track.worldX, s) + cos(heading) * x;
-  point.y = heightAt(track, s);
-  point.z = sampleAt(track, track.worldZ, s) + sin(heading) * x;
+  point.slope = sl0 + ((track.slope[index + 1] ?? sl0) - sl0) * blend;
+  point.x =
+    wx0 + ((track.worldX[index + 1] ?? wx0) - wx0) * blend + cos(heading) * x;
+  point.y = wy0 + ((track.worldY[index + 1] ?? wy0) - wy0) * blend;
+  point.z =
+    wz0 + ((track.worldZ[index + 1] ?? wz0) - wz0) * blend + sin(heading) * x;
 };
 
 export const firstAlong = (

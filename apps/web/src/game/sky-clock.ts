@@ -171,8 +171,8 @@ export const hourOf = (nightTick: number, tick: number): number =>
   THREE.MathUtils.clamp(tick / nightTick, 0, 1);
 
 export const hourPinOf = (search: string): number | null => {
-  const pin = new URLSearchParams(search).get("hour");
-  return pin !== null && Number.isFinite(Number(pin))
+  const pin = new URLSearchParams(search).get("hour")?.trim() ?? "";
+  return pin !== "" && Number.isFinite(Number(pin))
     ? THREE.MathUtils.clamp(Number(pin), 0, 1)
     : null;
 };

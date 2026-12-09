@@ -16,6 +16,7 @@ import {
   TextButton,
   TextLinks,
 } from "@racer/ui/components/skew-button";
+import { useMemo } from "react";
 
 import { SAVE_UNREAD, saveErrors, shortNames } from "../../career/copy.ts";
 import { careerEntry, nextRoad, planFor } from "../../career/flow.ts";
@@ -116,6 +117,54 @@ const careerOver = (career: CareerState): string | null => {
     : "Your season is done. The crown is settled.";
 };
 
+const CareerReadyPart = ({
+  career,
+  rules,
+  onRide,
+  onNewCareer,
+}: {
+  readonly career: CareerState;
+  readonly rules: RaceRules;
+  readonly onRide: (roadId: RoadId) => void;
+  readonly onNewCareer: () => void;
+}) => {
+  const over = careerOver(career);
+  const roadId = over === null ? nextRoad(rules, career) : null;
+  const stakes = useMemo(
+    () => (roadId === null ? null : stakesOf(rules, career, roadId)),
+    [career, roadId, rules]
+  );
+  if (over !== null || roadId === null) {
+    return (
+      <>
+        <PanelLine>{over}</PanelLine>
+        <SkewButton
+          detail="Back to tier 1 with a fresh bike."
+          onClick={onNewCareer}
+          title="New career"
+          tone="primary"
+        />
+      </>
+    );
+  }
+  return (
+    <>
+      <PanelLine>
+        Career. Tier {career.tier}. {formatMoney(career.cash)} in your pocket.
+      </PanelLine>
+      <SkewButton
+        detail={`Next up, ${roads[roadId].name}.`}
+        onClick={() => {
+          onRide(roadId);
+        }}
+        title="Ride"
+        tone="primary"
+      />
+      <PanelLine tone="quiet">{stakes}</PanelLine>
+    </>
+  );
+};
+
 const CareerPart = ({
   save,
   rules,
@@ -131,38 +180,13 @@ const CareerPart = ({
 }) => {
   switch (save.status) {
     case "ready": {
-      const { career } = save;
-      const over = careerOver(career);
-      if (over !== null) {
-        return (
-          <>
-            <PanelLine>{over}</PanelLine>
-            <SkewButton
-              detail="Back to tier 1 with a fresh bike."
-              onClick={onNewCareer}
-              title="New career"
-              tone="primary"
-            />
-          </>
-        );
-      }
-      const roadId = nextRoad(rules, career);
       return (
-        <>
-          <PanelLine>
-            Career. Tier {career.tier}. {formatMoney(career.cash)} in your
-            pocket.
-          </PanelLine>
-          <SkewButton
-            detail={`Next up, ${roads[roadId].name}.`}
-            onClick={() => {
-              onRide(roadId);
-            }}
-            title="Ride"
-            tone="primary"
-          />
-          <PanelLine tone="quiet">{stakesOf(rules, career, roadId)}</PanelLine>
-        </>
+        <CareerReadyPart
+          career={save.career}
+          onNewCareer={onNewCareer}
+          onRide={onRide}
+          rules={rules}
+        />
       );
     }
     case "corrupt": {

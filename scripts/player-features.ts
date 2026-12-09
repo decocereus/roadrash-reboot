@@ -256,7 +256,6 @@ export const playerFeatures: readonly FeatureEntry[] = [
     kind: "feature",
     owns: [
       "packages/sim/src/cast.ts",
-      "packages/sim/src/palette.ts",
       "packages/career/src/field.ts",
       "packages/career/src/memory.ts",
       "packages/career/src/lines.ts",

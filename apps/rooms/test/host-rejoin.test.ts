@@ -105,9 +105,12 @@ describe("a rider whose link drops mid-race", () => {
   });
 
   it("gives the bike up at once when the rider chose the bar", () => {
-    const { clock, host } = droppedRider();
+    const { bo, clock, host } = droppedRider();
     const back = fakeSocket();
-    host.seat(back, "Ann", nearby, { ...sameBuild("ann"), rejoin: false });
+    host.seat(back, "Ann", nearby, {
+      ...sameBuild("ann"),
+      skipRace: startedOf(bo).manifest.raceId,
+    });
     expect(kindsHeard(back)).not.toContain("started");
     expect(notesOf(clock, "held", "rejoined", "left")).toMatchObject([
       { kind: "held" },

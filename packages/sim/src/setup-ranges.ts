@@ -1,5 +1,6 @@
+import { riderPalette } from "@racer/content/palette";
+
 import { keepsGearAfterUpshift } from "./engine.ts";
-import { riderPalette } from "./palette.ts";
 import type { BikeSpec, RaceSetup, RiderProfile } from "./state.ts";
 
 export interface OutOfRange {

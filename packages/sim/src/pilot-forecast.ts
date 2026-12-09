@@ -26,7 +26,6 @@ import {
   sightOf,
   walkerInSight,
 } from "./pilot-crossers.ts";
-import { FORECAST_SECONDS, FORECAST_TICKS } from "./pilot-history.ts";
 import { bumpLandingSpeed } from "./pilot-landing.ts";
 import { SLIP_PUSH, SLIP_RECOVERY } from "./rider-drive.ts";
 import {
@@ -44,11 +43,16 @@ import type {
   CrossCar,
   Hazard,
   Pedestrian,
-  PilotHistory,
   RaceState,
   RiderState,
 } from "./state.ts";
 import { weapons } from "./weapons.ts";
+
+const FORECAST_SECONDS = 3.5;
+const FORECAST_TICKS = Math.ceil(FORECAST_SECONDS / TICK_SECONDS) + 1;
+const courseLimit = new Float64Array(FORECAST_TICKS);
+const coursePush = new Float64Array(FORECAST_TICKS);
+const courseTravelled = new Float64Array(FORECAST_TICKS);
 
 const DODGE_MARGIN = 0.45;
 const ROCK_THROUGH_SPEED = 150 / 3.6;
@@ -281,7 +285,6 @@ const withinHorizon = (
   (carAhead || travelled / Math.max(1, speed) <= outlook.hazardHorizon);
 
 export const planCourse = (
-  history: PilotHistory,
   outlook: Outlook,
   track: Track,
   rider: RiderState
@@ -303,13 +306,13 @@ export const planCourse = (
   ) {
     speed = Math.min(speed, sampleOf(paced, plan.paced, travelled));
     travelled += speed * TICK_SECONDS;
-    history.courseTravelled[tick] = travelled;
-    history.coursePush[tick] = curvePushOf(
+    courseTravelled[tick] = travelled;
+    coursePush[tick] = curvePushOf(
       bike,
       curvatureAt(track, rider.s + travelled),
       speed
     );
-    history.courseLimit[tick] = lateralSpeedLimit(bike, speed);
+    courseLimit[tick] = lateralSpeedLimit(bike, speed);
   }
 };
 
@@ -583,7 +586,6 @@ const tally = (
 };
 
 const forecast = (
-  history: PilotHistory,
   outlook: Outlook,
   track: Track,
   rider: RiderState,
@@ -622,14 +624,17 @@ const forecast = (
     withinHorizon(outlook, tick, travelled, rider.speed, outlook.carAhead);
     tick += 1
   ) {
-    let bendPush = history.coursePush[tick] ?? 0;
-    let grip = history.courseLimit[tick] ?? 0;
+    let bendPush = coursePush[tick] ?? 0;
+    let grip = courseLimit[tick] ?? 0;
     if (slowsDown) {
       speed = Math.min(
         speed,
         sampleOf(paced, plan.paced, travelled),
         Math.sqrt(
-          slowTo * slowTo + 2 * slowingRate * Math.max(0, slowAt - travelled)
+          Math.max(
+            0,
+            slowTo * slowTo + 2 * slowingRate * Math.max(0, slowAt - travelled)
+          )
         )
       );
       travelled += speed * TICK_SECONDS;
@@ -640,7 +645,7 @@ const forecast = (
       );
       grip = lateralSpeedLimit(bike, speed);
     } else {
-      travelled = history.courseTravelled[tick] ?? travelled;
+      travelled = courseTravelled[tick] ?? travelled;
     }
     const push = bendPush * (1 + SLIP_PUSH * slip);
     const limit = grip * (slip > SLIPPING ? SLIPPING_STEER : 1);
@@ -682,7 +687,6 @@ const forecast = (
 };
 
 export const weigh = (
-  history: PilotHistory,
   outlook: Outlook,
   track: Track,
   rider: RiderState,
@@ -698,7 +702,6 @@ export const weigh = (
   toll.through = Number.POSITIVE_INFINITY;
   outlook.gaveWay = false;
   forecast(
-    history,
     outlook,
     track,
     rider,
@@ -715,6 +718,6 @@ export const weigh = (
       ? forecastCosts.giveWay +
         forecastCosts.giveWayPerShare * (1 - slowTo / rider.speed)
       : 0;
-    forecast(history, outlook, track, rider, line, braking, slowTo, slowAt);
+    forecast(outlook, track, rider, line, braking, slowTo, slowAt);
   }
 };

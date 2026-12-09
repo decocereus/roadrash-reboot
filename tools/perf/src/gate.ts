@@ -1,7 +1,7 @@
 import path from "node:path";
 import { parseArgs } from "node:util";
 
-import type { BenchBusy } from "@racer/devtools/bench-busy";
+import type { BenchBusy } from "@racer/devtools/bench-queue";
 import { queueForBench } from "@racer/devtools/bench-turn";
 import { UsageError } from "@racer/devtools/usage-error";
 import * as Clock from "effect/Clock";
@@ -215,7 +215,10 @@ const measure = Effect.fn("gate.measure")(function* measure(
   }
   if (options.lanes.includes("build")) {
     const ran = yield* timed(
-      Effect.all({ A: buildSide(A, dir), B: buildSide(B, dir) })
+      Effect.all(
+        { A: buildSide(A, dir), B: buildSide(B, dir) },
+        { concurrency: 2 }
+      )
     );
     buildMs = ran.ms;
     samples = yield* save({

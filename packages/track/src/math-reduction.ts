@@ -57,8 +57,7 @@ const medium = (x: number, ix: number, out: Remainder): number => {
   return turns;
 };
 
-export const quarterTurns = (x: number, out: Remainder): number => {
-  const ix = magnitudeWord(x);
+export const quarterTurns = (x: number, ix: number, out: Remainder): number => {
   if (ix <= 0x40_0f_6a_7a) {
     if (ix % EXPONENT_UNIT === 0x9_21_fb) {
       return medium(x, ix, out);

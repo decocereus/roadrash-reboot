@@ -205,6 +205,20 @@ const allowance = (observation: Observation): number | null => {
 
 const percent = (value: number): string => `${(value * 100).toFixed(2)}%`;
 
+const spanOf = (values: readonly number[]): number => {
+  let low = Number.POSITIVE_INFINITY;
+  let high = Number.NEGATIVE_INFINITY;
+  for (const value of values) {
+    if (value < low) {
+      low = value;
+    }
+    if (value > high) {
+      high = value;
+    }
+  }
+  return high - low;
+};
+
 const spreadLine = (observation: Observation): string => {
   const margin = allowance(observation);
   const where = `${observation.lane} ${observation.scenario ?? "-"} ${observation.metric}`;
@@ -212,7 +226,7 @@ const spreadLine = (observation: Observation): string => {
   if (observation.runs.a.length === 0) {
     const spread = observation.runs.b;
     const center = median(spread);
-    return `ok   B only ${where} value=${observation.value.toPrecision(5)} run range=${percent((Math.max(...spread) - Math.min(...spread)) / center)} (side A does not measure it)`;
+    return `ok   B only ${where} value=${observation.value.toPrecision(5)} run range=${percent(spanOf(spread) / center)} (side A does not measure it)`;
   }
   if (observation.lane === "build") {
     const delta = Math.abs(observation.value - a);
@@ -224,9 +238,12 @@ const spreadLine = (observation: Observation): string => {
   );
   const all = [...observation.runs.a, ...observation.runs.b];
   const center = median(all);
-  const runSpread = (Math.max(...all) - Math.min(...all)) / center;
+  const runSpread = spanOf(all) / center;
   const pairedDrift = Math.abs((observation.paired ?? Number.NaN) - 1);
-  const worstPair = Math.max(...ratios.map((ratio) => Math.abs(ratio - 1)));
+  let worstPair = Number.NEGATIVE_INFINITY;
+  for (const ratio of ratios) {
+    worstPair = Math.max(worstPair, Math.abs(ratio - 1));
+  }
   const over =
     margin === null || !(pairedDrift <= margin && worstPair <= margin);
   return `${over ? "OVER" : "ok  "} A/A ${where} value=${observation.value.toPrecision(5)} paired=${(observation.paired ?? Number.NaN).toFixed(4)} |paired-1|=${percent(pairedDrift)} worst pair=${percent(worstPair)} run range=${percent(runSpread)} margin=${margin === null ? "none" : percent(margin)}`;

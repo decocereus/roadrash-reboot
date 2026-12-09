@@ -2,11 +2,12 @@ import { HASH_EVERY } from "@racer/sim/room";
 import type { Room } from "@racer/sim/room";
 import {
   MOST_REPAIRS,
+  readInput,
   readRaceStats,
   readRepair,
   writeRaceSnapshot,
 } from "@racer/sim/room-wire";
-import type { RaceStats } from "@racer/sim/room-wire";
+import type { InputBatch, RaceStats } from "@racer/sim/room-wire";
 import { riderIdAt } from "@racer/sim/state";
 import type { RiderId } from "@racer/sim/state";
 import * as Option from "effect/Option";
@@ -166,20 +167,29 @@ export const seatMemoryOf = ({
   rider,
 });
 
-export const restoredSeat = (memory: SeatMemory, raceId: string): Seat => ({
-  ...seatFor(memory, memory.colour, raceId, riderIdAt(memory.rider)),
-  accepted: memory.accepted,
-  ahead: memory.ahead,
-  late: memory.late,
-  presence:
-    memory.leftAtTick === null
-      ? HERE
-      : { kind: "left", tick: memory.leftAtTick },
-  readyMs: memory.readyMs,
-  repairedAtTick: memory.repairedAtTick,
-  repairs: memory.repairs,
-  reported: memory.reported,
-});
+export const restoredSeat = (
+  memory: SeatMemory,
+  raceId: string,
+  room?: Room
+): Seat => {
+  const rider = riderIdAt(memory.rider);
+  return {
+    ...seatFor(memory, memory.colour, raceId, rider),
+    accepted: memory.accepted,
+    ahead: memory.ahead,
+    late: memory.late,
+    presence:
+      memory.leftAtTick === null
+        ? HERE
+        : { kind: "left", tick: memory.leftAtTick },
+    readyMs: memory.readyMs,
+    repairedAtTick: memory.repairedAtTick,
+    repairs: memory.repairs,
+    reported: memory.reported,
+    tracedLate: memory.late,
+    tracedMissed: room ? room.missedControls(rider) : 0,
+  };
+};
 
 export const keepBrowserRows = (seat: Seat, text: string): void => {
   if (text.length > MOST_TRACE_CHARS) {
@@ -251,6 +261,7 @@ export const answerRepair = (
   }
   const { tick } = room.state;
   if (
+    desyncTick > 0 &&
     desyncTick % HASH_EVERY === 0 &&
     desyncTick <= tick &&
     seat.repairs < MOST_REPAIRS &&
@@ -296,6 +307,22 @@ export const stillLoading = (riders: readonly Seat[]): readonly RiderId[] =>
   riders.flatMap(({ presence, readyMs, rider }) =>
     presence.kind === "here" && readyMs === null ? [rider] : []
   );
+
+export const keepInput = (
+  seat: Seat,
+  room: Room,
+  view: DataView,
+  batch: InputBatch
+): boolean => {
+  if (!readInput(view, batch)) {
+    return false;
+  }
+  const tally = room.accept(seat.rider, batch.firstTick, batch.controls);
+  seat.accepted += tally.accepted;
+  seat.ahead += tally.ahead;
+  seat.late += tally.late;
+  return true;
+};
 
 export const tallyOf = (seat: Seat, room: Room): SeatTally => ({
   accepted: seat.accepted,

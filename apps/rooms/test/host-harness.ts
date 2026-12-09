@@ -45,7 +45,7 @@ export const sameBuild = (key = "") => {
     build: "test-build",
     key: key === "" ? `key-${claims}` : key,
     protocol: ROOM_PROTOCOL,
-    rejoin: true,
+    skipRace: null,
   };
 };
 export const TICK_MS = 1000 / 60;

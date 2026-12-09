@@ -167,6 +167,7 @@ export const createTowerQuads = () => {
   const slotOf = new Int8Array(TOWER_QUADS);
   const boxes = new Int32Array(TOWER_QUADS * 4);
   const slotRider = new Int16Array(ROWS);
+  const slotY = new Int32Array(ROWS);
   const from = new Float64Array(ROWS);
   const to = new Float64Array(ROWS);
   const started = new Float64Array(ROWS);
@@ -491,26 +492,24 @@ export const createTowerQuads = () => {
 
   const place = (): boolean => {
     reals[NOW] = clock[0] ?? 0;
-    const quads = counts[QUADS] ?? 0;
-    for (let quad = 0; quad < quads; quad += 1) {
-      const slot = slotOf[quad] ?? PANEL;
-      ints[END] = 0;
-      if (slot !== PANEL) {
-        slideAt(slotRider[slot] ?? 0);
-        ints[END] = Math.round(
-          ((reals[ROWS_TOP] ?? 0) + (reals[SLID] ?? 0) * (reals[ROW_PX] ?? 0)) *
-            (reals[SCALE_Y] ?? 1)
-        );
-      }
-      corners(quad);
-    }
-    let moving = false;
     const slots = counts[SLOTS] ?? 0;
+    const rowsTop = reals[ROWS_TOP] ?? 0;
+    const rowPx = reals[ROW_PX] ?? 0;
+    const scaleY = reals[SCALE_Y] ?? 1;
+    let moving = false;
     for (let slot = 0; slot < slots; slot += 1) {
       const id = slotRider[slot] ?? 0;
+      slideAt(id);
+      slotY[slot] = Math.round((rowsTop + (reals[SLID] ?? 0) * rowPx) * scaleY);
       moving ||=
         from[id] !== to[id] &&
         (reals[NOW] ?? 0) - (started[id] ?? 0) < SLIDE_MS;
+    }
+    const quads = counts[QUADS] ?? 0;
+    for (let quad = 0; quad < quads; quad += 1) {
+      const slot = slotOf[quad] ?? PANEL;
+      ints[END] = slot === PANEL ? 0 : (slotY[slot] ?? 0);
+      corners(quad);
     }
     return moving;
   };

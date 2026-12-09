@@ -24,7 +24,7 @@ const hotBodies = {
     ["reachFor"],
     ["writeLocal"],
   ],
-  "apps/web/src/game/figure-pose.ts": [["planterOf", "plant"]],
+  "apps/web/src/game/figure-pose.ts": [["planterCoreOf", "plant"]],
   "apps/web/src/game/fixed-tick.ts": [["createFixedTick", "advance"]],
   "apps/web/src/game/foot-lock.ts": [["reach"], ["createFootLock", "hold"]],
   "apps/web/src/game/frame-loop.ts": [
@@ -185,6 +185,21 @@ runRule("rushline/no-hot-allocation", noHotAllocationRule, {
     {
       code: step("  state.view = state.buffer.subarray(0, 4);"),
       errors: [built("a typed-array view with `subarray`")],
+      ...inStep,
+    },
+    {
+      code: step("  state.copy = inputs.slice(0, 2);"),
+      errors: [built("a new collection from an allocating method")],
+      ...inStep,
+    },
+    {
+      code: step("  state.keys = Object.keys(state);"),
+      errors: [built("a new collection from an allocating method")],
+      ...inStep,
+    },
+    {
+      code: step("  state.cloned = structuredClone(state);"),
+      errors: [built("a new collection from an allocating method")],
       ...inStep,
     },
     {

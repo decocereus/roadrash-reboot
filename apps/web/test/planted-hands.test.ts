@@ -2,7 +2,6 @@ import * as THREE from "three";
 import { describe, expect, it } from "vitest";
 
 import { modelUrls } from "../src/assets/model-urls.ts";
-import { assetParsers } from "../src/game/assets.ts";
 import { contactNames } from "../src/game/bike-fit.ts";
 import type { BikeFit, ContactName } from "../src/game/bike-fit.ts";
 import { bikeModelIds } from "../src/game/bike-models.ts";
@@ -13,7 +12,7 @@ import { paletteOf } from "../src/game/figure-rig.ts";
 import { lookOf } from "../src/game/looks.ts";
 import { createRiderFigure } from "../src/game/rider-figure.ts";
 import type { Stance } from "../src/game/rider-figure.ts";
-import { artFile } from "./art-files.ts";
+import { pinnedBike, pinnedRider } from "./pinned-assets.ts";
 import { bodyOf, placesOf, seatedStance } from "./seated-contacts.ts";
 
 const CONTACT = 0.005;
@@ -155,15 +154,14 @@ const struckInLeans: readonly Held[] = strikes.flatMap(({ limb, pose, rise }) =>
 );
 
 const fitOf = async (model: BikeModelId): Promise<BikeFit> => {
-  const url = modelUrls.bikes[model];
-  const { value } = await assetParsers.bike(model)(artFile(url), url);
-  return value.fit;
+  const loaded = await pinnedBike(model);
+  return loaded.fit;
 };
 
 const bike = new THREE.Object3D();
 
 const mountedOf = async (url: string, fit: BikeFit) => {
-  const { value } = await assetParsers.rider(artFile(url), url);
+  const value = await pinnedRider(url);
   const figure = createRiderFigure(value, shading, paletteOf(0));
   figure.mount(bike, fit, 0);
   figure.animate(seatedStance({}), SETTLED);

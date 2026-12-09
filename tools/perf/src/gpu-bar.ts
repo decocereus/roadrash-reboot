@@ -119,6 +119,12 @@ export const barResult = (
   }
   const observations = barMetrics.map(({ metric, read }): Observation => {
     const measured = samples.map(read);
+    let worst = Number.NEGATIVE_INFINITY;
+    for (const value of measured) {
+      if (value > worst) {
+        worst = value;
+      }
+    }
     return {
       environment,
       lane: "gpu",
@@ -127,7 +133,7 @@ export const barResult = (
       paired: null,
       runs: { a: [], b: measured },
       scenario: null,
-      value: Math.max(...measured),
+      value: worst,
     };
   });
   return { failures, observations };

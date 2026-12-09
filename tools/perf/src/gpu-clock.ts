@@ -216,13 +216,22 @@ export const windowClockOf = (
   const temperatures = inside.flatMap((reading) =>
     reading.packageC === null ? [] : [reading.packageC]
   );
+  let maxTemp = Number.NEGATIVE_INFINITY;
+  for (const temp of temperatures) {
+    if (temp > maxTemp) {
+      maxTemp = temp;
+    }
+  }
   return {
     kind: "read",
     meanMhz: meanOf(inside.map((reading) => reading.mhz)),
     packageC:
       temperatures.length === 0
         ? null
-        : { max: Math.max(...temperatures), mean: meanOf(temperatures) },
+        : {
+            max: maxTemp,
+            mean: meanOf(temperatures),
+          },
     readings: inside.length,
     slowShare,
     state: stateOf(slowShare),

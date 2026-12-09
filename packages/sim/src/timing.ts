@@ -8,6 +8,8 @@ const NO_CROSSING = -1;
 
 const NOTHING_REACHED = -0x80_00_00_00;
 
+const DELTA_LINES = 512;
+
 const noLines = new Int32Array(0);
 
 export type IntervalMs = number | "unknown";
@@ -23,34 +25,43 @@ export interface TimingView {
 }
 
 interface Ledger {
+  readonly lines: number;
+  readonly ring: boolean;
   readonly ticks: readonly Int32Array[];
   readonly reached: Int32Array;
 }
 
 const lineAt = (s: number): number => Math.floor(s / TIMING_LINE_METRES);
 
-const ledgerFor = (view: RaceView, lines: number): Ledger => ({
-  reached: new Int32Array(view.riders.length).fill(NOTHING_REACHED),
-  ticks: view.riders.map((rider) =>
-    rider.profile.role === "racer"
-      ? new Int32Array(lines).fill(NO_CROSSING)
-      : noLines
-  ),
-});
+const ledgerFor = (view: RaceView, lines: number, ring = false): Ledger => {
+  const slots = ring ? Math.min(lines, DELTA_LINES) : lines;
+  return {
+    lines,
+    reached: new Int32Array(view.riders.length).fill(NOTHING_REACHED),
+    ring: ring && slots < lines,
+    ticks: view.riders.map((rider) =>
+      rider.profile.role === "racer"
+        ? new Int32Array(slots).fill(NO_CROSSING)
+        : noLines
+    ),
+  };
+};
 
 const reachedIn = (ledger: Ledger, rider: RiderId): number =>
   ledger.reached[rider] ?? NOTHING_REACHED;
 
 const pass = (ledger: Ledger, under: Ledger | null, view: RaceView): void => {
+  const maxLine = ledger.lines - 1;
+  const { ring } = ledger;
   for (const rider of view.riders) {
     const ticks = riderOf(ledger.ticks, rider.id) ?? noLines;
     if (ticks.length > 0) {
-      const line = Math.min(lineAt(rider.bodyS), ticks.length - 1);
+      const line = Math.min(lineAt(rider.bodyS), maxLine);
       const own = reachedIn(ledger, rider.id);
       const from = under ? Math.max(own, reachedIn(under, rider.id)) : own;
       if (line > from) {
         for (let next = Math.max(0, from + 1); next <= line; next += 1) {
-          ticks[next] = view.tick;
+          ticks[ring ? next % DELTA_LINES : next] = view.tick;
         }
         ledger.reached[rider.id] = line;
       }
@@ -59,9 +70,15 @@ const pass = (ledger: Ledger, under: Ledger | null, view: RaceView): void => {
 };
 
 const startFrom = (ledger: Ledger, view: RaceView): void => {
+  const maxLine = ledger.lines - 1;
   for (const rider of view.riders) {
-    riderOf(ledger.ticks, rider.id)?.fill(NO_CROSSING);
-    ledger.reached[rider.id] = lineAt(rider.bodyS);
+    const ticks = riderOf(ledger.ticks, rider.id);
+    if (ticks && ticks.length > 0) {
+      ticks.fill(NO_CROSSING);
+      ledger.reached[rider.id] = Math.min(lineAt(rider.bodyS), maxLine);
+    } else {
+      ledger.reached[rider.id] = lineAt(rider.bodyS);
+    }
   }
 };
 
@@ -70,7 +87,8 @@ const forget = (ledger: Ledger): void => {
 };
 
 const stampIn = (ledger: Ledger, rider: RiderId, line: number): number =>
-  riderOf(ledger.ticks, rider)?.[line] ?? NO_CROSSING;
+  riderOf(ledger.ticks, rider)?.[ledger.ring ? line % DELTA_LINES : line] ??
+  NO_CROSSING;
 
 const linesOn = (roadMetres: number): number =>
   Math.floor(roadMetres / TIMING_LINE_METRES) + 2;
@@ -117,8 +135,8 @@ export const createShownTiming = (
 ): ShownTiming => {
   const lines = linesOn(roadMetres);
   const kept = ledgerFor(view, lines);
-  let guessed = ledgerFor(view, lines);
-  let mending = ledgerFor(view, lines);
+  let guessed = ledgerFor(view, lines, true);
+  let mending = ledgerFor(view, lines, true);
   startFrom(kept, view);
   const reached = (rider: RiderId): number =>
     Math.max(reachedIn(kept, rider), reachedIn(guessed, rider));
@@ -133,9 +151,14 @@ export const createShownTiming = (
       if (line <= reachedIn(kept, rider)) {
         return stampIn(kept, rider, line);
       }
-      return line <= reachedIn(guessed, rider)
-        ? stampIn(guessed, rider, line)
-        : NO_CROSSING;
+      const guessedAt = reachedIn(guessed, rider);
+      if (
+        line <= guessedAt &&
+        (!guessed.ring || guessedAt - line < DELTA_LINES)
+      ) {
+        return stampIn(guessed, rider, line);
+      }
+      return NO_CROSSING;
     },
     mended: (race) => {
       pass(mending, kept, race);

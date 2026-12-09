@@ -1,99 +1,99 @@
 {
   "fixed": [
     {
-      "final": "c5393de0bcc7ff020ba4ac4ecd74b242",
-      "full": "5c607eee98da8138617024b2488698dc",
+      "final": "7d7afccb0e14baa6cb4a6f9f7063515c",
+      "full": "d7c0b9cc5728bcdcf30b2dbb47054a88",
       "id": "ridge-road/tier3/seed1",
       "result": null,
       "ticks": 7200,
-      "window": "06b676a3194287d2e144823ad2197fde"
+      "window": "34b0a8e19387f1b67b6771505ec2ddeb"
     },
     {
-      "final": "418ad7fb64d28a04b45bfc8c1108a0fc",
-      "full": "f60560773a3cd924c66bb641c899f71e",
+      "final": "302e9fe1cc3b58eb4844debaf24ff741",
+      "full": "9a5b5e5c53f5020fea5c0548dc17f88a",
       "id": "ridge-road/tier3/seed5",
       "result": null,
       "ticks": 7200,
-      "window": "dc2cd51771e64e000ba346091b421e37"
+      "window": "2f555c69f8dd3ad933d929bb806f24f0"
     },
     {
-      "final": "7ea39b4e0f4293b01fae6bc5c34652a1",
-      "full": "eee1c963da9214512eab82cc6c2a51c5",
+      "final": "12bc7e8becafa96bc5a81b737143e359",
+      "full": "2ef23a66c82d33ce07ae012afc429eb3",
       "id": "ridge-road/tier3/seed9",
       "result": null,
       "ticks": 7200,
-      "window": "cd783d5fe4d9c7c041a8fd8c73d4bca5"
+      "window": "3727b415ce67d483db90bf5d57193c22"
     },
     {
-      "final": "78ff6650142d4c526e6d5c9983bed220",
-      "full": "3bf169316e64d1a8b1af138071dd5e60",
+      "final": "fd0c82d79fe6873dc781675bf299b7f7",
+      "full": "ee73b8f6c5ba805ddf4bac77ae7fbb8e",
       "id": "ridge-road/tier3/seed31",
       "result": null,
       "ticks": 7200,
-      "window": "db805307e2d5386f2278c91228d2fe21"
+      "window": "ff91b9b7f912369acb5d01eb75bcc924"
     },
     {
-      "final": "55de4b1c4fcd20ddc16897fb074ada18",
-      "full": "2072083bc0a576a57d667f897ad4aeb0",
+      "final": "1b85ad7ca4141a55acb1defdfe3ee528",
+      "full": "3b7e7cd60c9b7ed769c3d32f32695bbf",
       "id": "slag-row/tier3/seed1",
       "result": null,
       "ticks": 7200,
-      "window": "eaa303fcaabea7d80db28179a5b18aca"
+      "window": "af96c0242cbe69dbfc5a640304dcd142"
     },
     {
-      "final": "edb7580582b3a45adbf8d759f33159af",
-      "full": "ba7a078c434af08af26eb36ef4d0c887",
+      "final": "4910643a0d86633c4a93a4a8273219b4",
+      "full": "11d25ad2523bb45818e14ebac63ceace",
       "id": "slag-row/tier3/seed5",
       "result": "busted",
       "ticks": 7200,
-      "window": "505188bac706afa36796d5c29f0956ec"
+      "window": "32439ffea7f89c9039460039b2773079"
     },
     {
-      "final": "ed27f8c713bed21b25ff3c4c20b0c524",
-      "full": "1246a316c3a4acc318ef2d45824c488b",
+      "final": "31c929708885fdd8a06f3bbcbbb15636",
+      "full": "cfe44f8009f41c81fb9443b6a10e2297",
       "id": "slag-row/tier3/seed9",
       "result": null,
       "ticks": 7200,
-      "window": "5e4af20731b2945f41aa81b9a7e93d9e"
+      "window": "e7de12772773061b1e990a8f908486ac"
     },
     {
-      "final": "28029f1b340a9bf717903ded36ae856e",
-      "full": "61ae24a7091d8dbf663e19f2d1e44255",
+      "final": "902c8ec37e788531c9d6e87750bffcb9",
+      "full": "b796ddfd2c629de04685e9fa2bef0bca",
       "id": "slag-row/tier3/seed31",
       "result": null,
       "ticks": 7200,
-      "window": "f3a3f9d2bb1b1eb3acbbf0b4eba22be2"
+      "window": "652605090df53accbae69c27fbb26498"
     },
     {
-      "final": "8e92ce29cd1e272acd2e8f4fbeb70230",
-      "full": "3eebcf8417841a216c4fe4e603687629",
+      "final": "a080e459ec92d7b955374d7a0d746b57",
+      "full": "44b1dad8d47eee1f0ae9d075cc17b070",
       "id": "breakwater-run/tier3/seed9",
       "result": null,
       "ticks": 7200,
-      "window": "87101b82cf8ced2d1e513033c48708a1"
+      "window": "06f8e0885edea20ce93ff8dee9ca9966"
     },
     {
-      "final": "c489814fd16bc895a11a2b5985d821d9",
-      "full": "bc93d3fd87888444a45e98f88b5076c2",
+      "final": "4ea7afdab720aae2506b148d67317007",
+      "full": "55b9ab297156d4130aa212ab47e11eb3",
       "id": "stress/seed8",
       "result": null,
       "ticks": 7200,
-      "window": "d226d96638c76f42b13f76d6ee8b24ec"
+      "window": "6de8e15e6feca388a18eca20bd34121c"
     },
     {
-      "final": "6d2fb29ae677ad35c31e8ea700d6aed0",
-      "full": "40b1d7553c403147119406c2a112e49d",
+      "final": "884b05e65ed5bbe4c87dcd21b84841f2",
+      "full": "a4e7fe19b38fc72bf72d1fc7cc92a253",
       "id": "handover/slag-row/tier3/seed5",
       "result": null,
       "ticks": 7200,
-      "window": "500e317cc6073cc22782fe14bd803f72"
+      "window": "7d90f6d80b72b2f08843b022f4222ef2"
     }
   ],
   "provenance": {
     "fixed": 7200,
     "limit": 54000,
-    "recordedAt": ["7f9b3bfd", "fix/convoy-clear-of-trucks"],
-    "recordedWith": "snapshot format 7, at the first three-tier difficulty table. Re-recorded on darwin-arm64 Node v26.13.0 when a car began braking for a stopped car ahead from its stopping distance rather than only inside its following distance. Every hash moved because traffic drives differently on every road, and that moves the riders. Three races changed outcome: ridge-road/tier3/seed31 from a bust to a finish, slag-row/tier3/seed1 from a bust to a finish, and slag-row/tier3/seed5 from a finish to a bust. The solo, fixed, interleaved and restored rides still agree on every tick. Re-recorded again when Breakwater Run took its seven districts, its squeeze and hill bends and its moved crossing and trucks. Only the two breakwater-run/tier3/seed8 rows moved, the solo ride from a finish at tick 12790 to a finish at tick 13065, and the other ten cases are identical. Re-recorded again when a car moving back to its lane where the road opens began braking for a car stopped there. Only the two breakwater-run/tier3/seed8 rows moved, the solo ride from a finish at tick 13065 to a finish at tick 13075, and the other ten cases are identical. Re-recorded again when Breakwater Run took its eighth district, the Arcades neck, and its tighter and added bends. On the new road the breakwater case's seed 8 is busted at tick 3794 at 1,975 m, so it would no longer ride the neck, the market cross or the trucks, and the case moved to seed 9, which finishes at tick 13808. Only the two breakwater rows moved, and the other ten cases are identical. Re-recorded again when Breakwater Run took more traffic, more walkers and more hazards. The breakwater ride still finishes, at tick 14865 where it was 13808. Only the two breakwater rows moved, and the other ten cases are identical. Re-recorded again when Breakwater Run took its market stalls. The setup digest now lists a road's stalls, so every hash moved. With the stalls left out of the digest, the ten cases on other roads and the stress field are identical hash for hash, tick by tick, so only the digest moved them. The breakwater-run/tier3/seed9 row also moved because the stalls took out roadside trees and rocks that the digest lists, and it still finishes at tick 13808. Re-recorded on the merge of the two, and again when the stalls left gaps at the walk sites and began to stop sliding bikes and bodies. Only the two breakwater rows moved. The breakwater ride now ends at tick 6523, when a cop arrests the rider after a fight at 4,184 m. It crosses the market without touching a stall, and no stall is involved. Re-recorded again when the control's steer byte became the rider's steer target and the simulation began ramping each human's steer toward it inside stepRace, at 9 per second to lock and 18 per second to centre, the rates the browser used to apply before sending. The handover case rides a human on a square-wave steer, so its steer now ramps where it flipped, and its rows move. The pilot's steer is not ramped, so every pilot-only case is identical hash for hash. Rows that moved: handover/slag-row/tier3/seed5 (solo, from finished at tick 13814 to finished at tick 13680); handover/slag-row/tier3/seed5 (fixed). The other rows are identical. Re-recorded again when landing slip became the bike's movement across the road (its sideways speed less the bend's push where it lands), a truck launch took the road's rise at the forward rate a crest launch and a landing use, the airborne heading followed the bike's real movement across the road, and the pilot's truck, crest and rock forecasts moved to the same slip and rate, with the deck clearance forecast over the road's real heights. With only the three rule changes, ten cases are identical tick for tick and slag-row/tier3/seed31 first differs at tick 9396 in rider 0's airborne heading, with the same finish at tick 12471. With the pilot's forecasts too, every case first differs in the pilot's crest speed ceiling (pilot.braked), where the crest landing forecast now refuses a flight that lands sliding across a bend, and no outcome changes kind: ridge-road/tier3/seed5 finishes at 15099 where it was 14567, ridge-road/tier3/seed31 at 16648 where it was 21726, handover/slag-row/tier3/seed5 at 13643 where it was 13680, and breakwater-run/tier3/seed9 is busted at 2925 where it was busted at 6523. The other seven cases end at the same tick with the same outcome. Rows that moved: ridge-road/tier3/seed1 (solo, from finished at tick 17043 to finished at tick 17043); ridge-road/tier3/seed5 (solo, from finished at tick 14567 to finished at tick 15099); ridge-road/tier3/seed9 (solo, from busted at tick 6896 to busted at tick 6896); ridge-road/tier3/seed31 (solo, from finished at tick 21726 to finished at tick 16648); slag-row/tier3/seed1 (solo, from finished at tick 12718 to finished at tick 12718); slag-row/tier3/seed5 (solo, from busted at tick 4721 to busted at tick 4721); slag-row/tier3/seed9 (solo, from finished at tick 12994 to finished at tick 12994); slag-row/tier3/seed31 (solo, from finished at tick 12471 to finished at tick 12471); breakwater-run/tier3/seed9 (solo, from busted at tick 6523 to busted at tick 2925); stress/seed8 (solo, from busted at tick 9931 to busted at tick 9931); handover/slag-row/tier3/seed5 (solo, from finished at tick 13680 to finished at tick 13643); ridge-road/tier3/seed1 (fixed); ridge-road/tier3/seed5 (fixed); ridge-road/tier3/seed9 (fixed); ridge-road/tier3/seed31 (fixed); slag-row/tier3/seed1 (fixed); slag-row/tier3/seed5 (fixed); slag-row/tier3/seed9 (fixed); slag-row/tier3/seed31 (fixed); breakwater-run/tier3/seed9 (fixed); stress/seed8 (fixed); handover/slag-row/tier3/seed5 (fixed). The other rows are identical. Re-recorded again when a landing harder than 11 m/s began to ride on at a cost in speed, with only 19 m/s and harder crashing, the owner's call of 2026-11-23. No replay case lands harder than 11 m/s, so every case is identical tick for tick. No row moved. Re-recorded again when the pilot's truck, crest and rock forecasts began flying the rule's own flight step, stepFlight, from the real takeoff state (the rock forecast from the state bumpBike leaves), and a truck forecast began also checking the speed full throttle reaches the lip with. Each case first differs in the pilot's crest speed ceiling (pilot.braked), where a crest flight the old forecast refused now lands on the road under the slip limit, except slag-row/tier3/seed31, which first differs at tick 1391 in rider 10's line past a rock, and breakwater-run/tier3/seed9, whose solo ride is identical and whose fixed row first differs at tick 1133 in a line's course limit. For the player: ridge-road/tier3/seed1 trades a traffic crash for three combat knockdowns and finishes at 18303 where it was 17043; ridge-road/tier3/seed5 flies the crest that lands at 2,255 m and takes three more combat knockdowns, finishing at 15431 where it was 15099; ridge-road/tier3/seed9 flies the crests that land at 2,255 m and 5,779 m, escapes the two combat knockdowns that led to its arrest and finishes at 13127 where it was busted at 6896; ridge-road/tier3/seed31 flies the crest that lands at 2,256 m and finishes at 16626 where it was 16648; slag-row/tier3/seed31 is knocked off by cop 16 at 3,403 m and arrested at 5213, where it finished at 12471 after a hazard crash at 6,389 m, because the field around it moved. No case crashes on a landing. The other cases end at the same tick with the same outcome. Rows that moved: ridge-road/tier3/seed1 (solo, from finished at tick 17043 to finished at tick 18303); ridge-road/tier3/seed5 (solo, from finished at tick 15099 to finished at tick 15431); ridge-road/tier3/seed9 (solo, from busted at tick 6896 to finished at tick 13127); ridge-road/tier3/seed31 (solo, from finished at tick 16648 to finished at tick 16626); slag-row/tier3/seed1 (solo, from finished at tick 12718 to finished at tick 12718); slag-row/tier3/seed5 (solo, from busted at tick 4721 to busted at tick 4721); slag-row/tier3/seed9 (solo, from finished at tick 12994 to finished at tick 12994); slag-row/tier3/seed31 (solo, from finished at tick 12471 to busted at tick 5213); stress/seed8 (solo, from busted at tick 9931 to busted at tick 9931); handover/slag-row/tier3/seed5 (solo, from finished at tick 13643 to finished at tick 13643); ridge-road/tier3/seed1 (fixed); ridge-road/tier3/seed5 (fixed); ridge-road/tier3/seed9 (fixed); ridge-road/tier3/seed31 (fixed); slag-row/tier3/seed1 (fixed); slag-row/tier3/seed5 (fixed); slag-row/tier3/seed9 (fixed); slag-row/tier3/seed31 (fixed); breakwater-run/tier3/seed9 (fixed); stress/seed8 (fixed); handover/slag-row/tier3/seed5 (fixed). The other rows are identical. Re-recorded again when a signalled cross car began holding on its green while a main-road car's body still sits in the box across its path. Every case is identical tick for tick. No row moved. Re-recorded again when the box hold began reading the cross car's whole body across the junction rather than its centre path. Every case is identical tick for tick. No row moved. Re-recorded again when a pilot committed to a truck jump stopped braking for the cars in the truck's lane past the ramp's toe, which the jump clears and the landing check judges, and began judging the landing again each tick while it ignores such a car, dropping the jump the tick it fails. Rows that moved: ridge-road/tier3/seed5 (solo, from finished at tick 15431 to finished at tick 15030), slag-row/tier3/seed1 (solo, finished at tick 12718 both times, other hashes) and slag-row/tier3/seed1 (fixed). In both races rival 4 is the first to differ: it commits to a truck on main and drops it in the same tick here, at tick 12596 judging the stopped truck at 8,439.6 m on ridge-road and at tick 6875 judging the truck at 4,488.6 m on slag-row, because a car sits in the truck's lane past the toe and the landing no longer passes at the speed it holds. The other rows are identical. Re-recorded again when main b5658e33 (#237's fleet and walker shadow cut and the commits before it) was merged into Breakwater Run's re-timed road life. Rows that moved: breakwater-run/tier3/seed9 (solo, from busted at tick 2925 to busted at tick 8885); breakwater-run/tier3/seed9 (fixed). The other rows are identical. Re-recorded again when Breakwater Run's road life, with main b5658e33 merged in, was merged into the traffic rules round the trucks and Breakwater's hazard floors. Rows that moved: ridge-road/tier3/seed1 (solo, from finished at tick 18303 to finished at tick 18305); ridge-road/tier3/seed5 (solo, from finished at tick 15030 to finished at tick 15019); ridge-road/tier3/seed9 (solo, from finished at tick 13127 to finished at tick 13130); ridge-road/tier3/seed31 (solo, from finished at tick 16626 to finished at tick 16666); slag-row/tier3/seed1 (solo, from finished at tick 12718 to finished at tick 12625); slag-row/tier3/seed5 (solo, from busted at tick 4721 to busted at tick 4721); slag-row/tier3/seed9 (solo, from finished at tick 12994 to finished at tick 13138); slag-row/tier3/seed31 (solo, from busted at tick 5213 to busted at tick 5213); breakwater-run/tier3/seed9 (solo, from busted at tick 8885 to finished at tick 13209); stress/seed8 (solo, from busted at tick 9931 to finished at tick 13436); handover/slag-row/tier3/seed5 (solo, from finished at tick 13643 to busted at tick 13956); ridge-road/tier3/seed1 (fixed); ridge-road/tier3/seed5 (fixed); ridge-road/tier3/seed9 (fixed); ridge-road/tier3/seed31 (fixed); slag-row/tier3/seed1 (fixed); slag-row/tier3/seed5 (fixed); slag-row/tier3/seed9 (fixed); slag-row/tier3/seed31 (fixed); breakwater-run/tier3/seed9 (fixed); stress/seed8 (fixed); handover/slag-row/tier3/seed5 (fixed). The other rows are identical. Re-recorded again when a moved convoy that would start in the start stretch, a jump zone or on another convoy is left out. Rows that moved: slag-row/tier3/seed31 (solo, from busted at tick 5213 to finished at tick 12199); slag-row/tier3/seed31 (fixed). The other rows are identical.",
+    "recordedAt": ["e5d90f4a", "main"],
+    "recordedWith": "snapshot format 7, at the first three-tier difficulty table. Re-recorded on darwin-arm64 Node v26.13.0 when a car began braking for a stopped car ahead from its stopping distance rather than only inside its following distance. Every hash moved because traffic drives differently on every road, and that moves the riders. Three races changed outcome: ridge-road/tier3/seed31 from a bust to a finish, slag-row/tier3/seed1 from a bust to a finish, and slag-row/tier3/seed5 from a finish to a bust. The solo, fixed, interleaved and restored rides still agree on every tick. Re-recorded again when Breakwater Run took its seven districts, its squeeze and hill bends and its moved crossing and trucks. Only the two breakwater-run/tier3/seed8 rows moved, the solo ride from a finish at tick 12790 to a finish at tick 13065, and the other ten cases are identical. Re-recorded again when a car moving back to its lane where the road opens began braking for a car stopped there. Only the two breakwater-run/tier3/seed8 rows moved, the solo ride from a finish at tick 13065 to a finish at tick 13075, and the other ten cases are identical. Re-recorded again when Breakwater Run took its eighth district, the Arcades neck, and its tighter and added bends. On the new road the breakwater case's seed 8 is busted at tick 3794 at 1,975 m, so it would no longer ride the neck, the market cross or the trucks, and the case moved to seed 9, which finishes at tick 13808. Only the two breakwater rows moved, and the other ten cases are identical. Re-recorded again when Breakwater Run took more traffic, more walkers and more hazards. The breakwater ride still finishes, at tick 14865 where it was 13808. Only the two breakwater rows moved, and the other ten cases are identical. Re-recorded again when Breakwater Run took its market stalls. The setup digest now lists a road's stalls, so every hash moved. With the stalls left out of the digest, the ten cases on other roads and the stress field are identical hash for hash, tick by tick, so only the digest moved them. The breakwater-run/tier3/seed9 row also moved because the stalls took out roadside trees and rocks that the digest lists, and it still finishes at tick 13808. Re-recorded on the merge of the two, and again when the stalls left gaps at the walk sites and began to stop sliding bikes and bodies. Only the two breakwater rows moved. The breakwater ride now ends at tick 6523, when a cop arrests the rider after a fight at 4,184 m. It crosses the market without touching a stall, and no stall is involved. Re-recorded again when the control's steer byte became the rider's steer target and the simulation began ramping each human's steer toward it inside stepRace, at 9 per second to lock and 18 per second to centre, the rates the browser used to apply before sending. The handover case rides a human on a square-wave steer, so its steer now ramps where it flipped, and its rows move. The pilot's steer is not ramped, so every pilot-only case is identical hash for hash. Rows that moved: handover/slag-row/tier3/seed5 (solo, from finished at tick 13814 to finished at tick 13680); handover/slag-row/tier3/seed5 (fixed). The other rows are identical. Re-recorded again when landing slip became the bike's movement across the road (its sideways speed less the bend's push where it lands), a truck launch took the road's rise at the forward rate a crest launch and a landing use, the airborne heading followed the bike's real movement across the road, and the pilot's truck, crest and rock forecasts moved to the same slip and rate, with the deck clearance forecast over the road's real heights. With only the three rule changes, ten cases are identical tick for tick and slag-row/tier3/seed31 first differs at tick 9396 in rider 0's airborne heading, with the same finish at tick 12471. With the pilot's forecasts too, every case first differs in the pilot's crest speed ceiling (pilot.braked), where the crest landing forecast now refuses a flight that lands sliding across a bend, and no outcome changes kind: ridge-road/tier3/seed5 finishes at 15099 where it was 14567, ridge-road/tier3/seed31 at 16648 where it was 21726, handover/slag-row/tier3/seed5 at 13643 where it was 13680, and breakwater-run/tier3/seed9 is busted at 2925 where it was busted at 6523. The other seven cases end at the same tick with the same outcome. Rows that moved: ridge-road/tier3/seed1 (solo, from finished at tick 17043 to finished at tick 17043); ridge-road/tier3/seed5 (solo, from finished at tick 14567 to finished at tick 15099); ridge-road/tier3/seed9 (solo, from busted at tick 6896 to busted at tick 6896); ridge-road/tier3/seed31 (solo, from finished at tick 21726 to finished at tick 16648); slag-row/tier3/seed1 (solo, from finished at tick 12718 to finished at tick 12718); slag-row/tier3/seed5 (solo, from busted at tick 4721 to busted at tick 4721); slag-row/tier3/seed9 (solo, from finished at tick 12994 to finished at tick 12994); slag-row/tier3/seed31 (solo, from finished at tick 12471 to finished at tick 12471); breakwater-run/tier3/seed9 (solo, from busted at tick 6523 to busted at tick 2925); stress/seed8 (solo, from busted at tick 9931 to busted at tick 9931); handover/slag-row/tier3/seed5 (solo, from finished at tick 13680 to finished at tick 13643); ridge-road/tier3/seed1 (fixed); ridge-road/tier3/seed5 (fixed); ridge-road/tier3/seed9 (fixed); ridge-road/tier3/seed31 (fixed); slag-row/tier3/seed1 (fixed); slag-row/tier3/seed5 (fixed); slag-row/tier3/seed9 (fixed); slag-row/tier3/seed31 (fixed); breakwater-run/tier3/seed9 (fixed); stress/seed8 (fixed); handover/slag-row/tier3/seed5 (fixed). The other rows are identical. Re-recorded again when a landing harder than 11 m/s began to ride on at a cost in speed, with only 19 m/s and harder crashing, the owner's call of 2026-11-23. No replay case lands harder than 11 m/s, so every case is identical tick for tick. No row moved. Re-recorded again when the pilot's truck, crest and rock forecasts began flying the rule's own flight step, stepFlight, from the real takeoff state (the rock forecast from the state bumpBike leaves), and a truck forecast began also checking the speed full throttle reaches the lip with. Each case first differs in the pilot's crest speed ceiling (pilot.braked), where a crest flight the old forecast refused now lands on the road under the slip limit, except slag-row/tier3/seed31, which first differs at tick 1391 in rider 10's line past a rock, and breakwater-run/tier3/seed9, whose solo ride is identical and whose fixed row first differs at tick 1133 in a line's course limit. For the player: ridge-road/tier3/seed1 trades a traffic crash for three combat knockdowns and finishes at 18303 where it was 17043; ridge-road/tier3/seed5 flies the crest that lands at 2,255 m and takes three more combat knockdowns, finishing at 15431 where it was 15099; ridge-road/tier3/seed9 flies the crests that land at 2,255 m and 5,779 m, escapes the two combat knockdowns that led to its arrest and finishes at 13127 where it was busted at 6896; ridge-road/tier3/seed31 flies the crest that lands at 2,256 m and finishes at 16626 where it was 16648; slag-row/tier3/seed31 is knocked off by cop 16 at 3,403 m and arrested at 5213, where it finished at 12471 after a hazard crash at 6,389 m, because the field around it moved. No case crashes on a landing. The other cases end at the same tick with the same outcome. Rows that moved: ridge-road/tier3/seed1 (solo, from finished at tick 17043 to finished at tick 18303); ridge-road/tier3/seed5 (solo, from finished at tick 15099 to finished at tick 15431); ridge-road/tier3/seed9 (solo, from busted at tick 6896 to finished at tick 13127); ridge-road/tier3/seed31 (solo, from finished at tick 16648 to finished at tick 16626); slag-row/tier3/seed1 (solo, from finished at tick 12718 to finished at tick 12718); slag-row/tier3/seed5 (solo, from busted at tick 4721 to busted at tick 4721); slag-row/tier3/seed9 (solo, from finished at tick 12994 to finished at tick 12994); slag-row/tier3/seed31 (solo, from finished at tick 12471 to busted at tick 5213); stress/seed8 (solo, from busted at tick 9931 to busted at tick 9931); handover/slag-row/tier3/seed5 (solo, from finished at tick 13643 to finished at tick 13643); ridge-road/tier3/seed1 (fixed); ridge-road/tier3/seed5 (fixed); ridge-road/tier3/seed9 (fixed); ridge-road/tier3/seed31 (fixed); slag-row/tier3/seed1 (fixed); slag-row/tier3/seed5 (fixed); slag-row/tier3/seed9 (fixed); slag-row/tier3/seed31 (fixed); breakwater-run/tier3/seed9 (fixed); stress/seed8 (fixed); handover/slag-row/tier3/seed5 (fixed). The other rows are identical. Re-recorded again when a signalled cross car began holding on its green while a main-road car's body still sits in the box across its path. Every case is identical tick for tick. No row moved. Re-recorded again when the box hold began reading the cross car's whole body across the junction rather than its centre path. Every case is identical tick for tick. No row moved. Re-recorded again when a pilot committed to a truck jump stopped braking for the cars in the truck's lane past the ramp's toe, which the jump clears and the landing check judges, and began judging the landing again each tick while it ignores such a car, dropping the jump the tick it fails. Rows that moved: ridge-road/tier3/seed5 (solo, from finished at tick 15431 to finished at tick 15030), slag-row/tier3/seed1 (solo, finished at tick 12718 both times, other hashes) and slag-row/tier3/seed1 (fixed). In both races rival 4 is the first to differ: it commits to a truck on main and drops it in the same tick here, at tick 12596 judging the stopped truck at 8,439.6 m on ridge-road and at tick 6875 judging the truck at 4,488.6 m on slag-row, because a car sits in the truck's lane past the toe and the landing no longer passes at the speed it holds. The other rows are identical. Re-recorded again when main b5658e33 (#237's fleet and walker shadow cut and the commits before it) was merged into Breakwater Run's re-timed road life. Rows that moved: breakwater-run/tier3/seed9 (solo, from busted at tick 2925 to busted at tick 8885); breakwater-run/tier3/seed9 (fixed). The other rows are identical. Re-recorded again when Breakwater Run's road life, with main b5658e33 merged in, was merged into the traffic rules round the trucks and Breakwater's hazard floors. Rows that moved: ridge-road/tier3/seed1 (solo, from finished at tick 18303 to finished at tick 18305); ridge-road/tier3/seed5 (solo, from finished at tick 15030 to finished at tick 15019); ridge-road/tier3/seed9 (solo, from finished at tick 13127 to finished at tick 13130); ridge-road/tier3/seed31 (solo, from finished at tick 16626 to finished at tick 16666); slag-row/tier3/seed1 (solo, from finished at tick 12718 to finished at tick 12625); slag-row/tier3/seed5 (solo, from busted at tick 4721 to busted at tick 4721); slag-row/tier3/seed9 (solo, from finished at tick 12994 to finished at tick 13138); slag-row/tier3/seed31 (solo, from busted at tick 5213 to busted at tick 5213); breakwater-run/tier3/seed9 (solo, from busted at tick 8885 to finished at tick 13209); stress/seed8 (solo, from busted at tick 9931 to finished at tick 13436); handover/slag-row/tier3/seed5 (solo, from finished at tick 13643 to busted at tick 13956); ridge-road/tier3/seed1 (fixed); ridge-road/tier3/seed5 (fixed); ridge-road/tier3/seed9 (fixed); ridge-road/tier3/seed31 (fixed); slag-row/tier3/seed1 (fixed); slag-row/tier3/seed5 (fixed); slag-row/tier3/seed9 (fixed); slag-row/tier3/seed31 (fixed); breakwater-run/tier3/seed9 (fixed); stress/seed8 (fixed); handover/slag-row/tier3/seed5 (fixed). The other rows are identical. Re-recorded again when a moved convoy that would start in the start stretch, a jump zone or on another convoy is left out. Rows that moved: slag-row/tier3/seed31 (solo, from busted at tick 5213 to finished at tick 12199); slag-row/tier3/seed31 (fixed). The other rows are identical. Re-recorded again when Snapshot format 8 dropped the dead 6,048-byte PilotHistory scratch arrays from RaceState and stepOffBike stopped setting runningToBike on busted or wrecked riders (outcomes and end ticks unchanged). Rows that moved: ridge-road/tier3/seed1 (solo, from finished at tick 18305 to finished at tick 18305); ridge-road/tier3/seed5 (solo, from finished at tick 15019 to finished at tick 15019); ridge-road/tier3/seed9 (solo, from finished at tick 13130 to finished at tick 13130); ridge-road/tier3/seed31 (solo, from finished at tick 16666 to finished at tick 16666); slag-row/tier3/seed1 (solo, from finished at tick 12625 to finished at tick 12625); slag-row/tier3/seed5 (solo, from busted at tick 4721 to busted at tick 4721); slag-row/tier3/seed9 (solo, from finished at tick 13138 to finished at tick 13138); slag-row/tier3/seed31 (solo, from finished at tick 12199 to finished at tick 12199); breakwater-run/tier3/seed9 (solo, from finished at tick 13209 to finished at tick 13209); stress/seed8 (solo, from finished at tick 13436 to finished at tick 13436); handover/slag-row/tier3/seed5 (solo, from busted at tick 13956 to busted at tick 13956); ridge-road/tier3/seed1 (fixed); ridge-road/tier3/seed5 (fixed); ridge-road/tier3/seed9 (fixed); ridge-road/tier3/seed31 (fixed); slag-row/tier3/seed1 (fixed); slag-row/tier3/seed5 (fixed); slag-row/tier3/seed9 (fixed); slag-row/tier3/seed31 (fixed); breakwater-run/tier3/seed9 (fixed); stress/seed8 (fixed); handover/slag-row/tier3/seed5 (fixed). The other rows are identical.",
     "window": {
       "from": 2880,
       "to": 3480
@@ -101,92 +101,92 @@
   },
   "solo": [
     {
-      "final": "0c69b57d41dc620dc6603a4597a9911c",
-      "full": "4d6a198421e550db744df54510b4c1d6",
+      "final": "d44336f38330ca62dcc0004e8d80e434",
+      "full": "9b37bf9eece71cd330bdae7d4ed73478",
       "id": "ridge-road/tier3/seed1",
       "result": "finished",
       "ticks": 18305,
-      "window": "06b676a3194287d2e144823ad2197fde"
+      "window": "34b0a8e19387f1b67b6771505ec2ddeb"
     },
     {
-      "final": "4588c69ca5bdde633c2a97a7803513bf",
-      "full": "65a3a587e4ce460cad781b02e49633d4",
+      "final": "31af1011da12c161d25e46a0457b50dd",
+      "full": "70764f57e9b06ece193916743b1f1341",
       "id": "ridge-road/tier3/seed5",
       "result": "finished",
       "ticks": 15019,
-      "window": "dc2cd51771e64e000ba346091b421e37"
+      "window": "2f555c69f8dd3ad933d929bb806f24f0"
     },
     {
-      "final": "c4604a8cdcc2ff41832caaa366028fd1",
-      "full": "95dcb677280163fbfbe9b5dfcbd720a5",
+      "final": "fdcb50d485ca4666536eb10b4eb91c94",
+      "full": "f92c1698e0ce13755e05507c5817b9dc",
       "id": "ridge-road/tier3/seed9",
       "result": "finished",
       "ticks": 13130,
-      "window": "cd783d5fe4d9c7c041a8fd8c73d4bca5"
+      "window": "3727b415ce67d483db90bf5d57193c22"
     },
     {
-      "final": "ed576f30549a6da228ac40b4084210ec",
-      "full": "8657b7dcbe7462d4c0b894fe3f379e1f",
+      "final": "533c16630f0eea9c894686626a02edec",
+      "full": "136ee9dfe1b5142468f24e08046afdf7",
       "id": "ridge-road/tier3/seed31",
       "result": "finished",
       "ticks": 16666,
-      "window": "db805307e2d5386f2278c91228d2fe21"
+      "window": "ff91b9b7f912369acb5d01eb75bcc924"
     },
     {
-      "final": "ff412cdac44f1b2cf85023fdcac559eb",
-      "full": "3000d2fa19ad3d008d454ae0445824a7",
+      "final": "9a37aa2bcfd162ed2941e81c7627924b",
+      "full": "5f84373aef67f3f140a2549108111542",
       "id": "slag-row/tier3/seed1",
       "result": "finished",
       "ticks": 12625,
-      "window": "eaa303fcaabea7d80db28179a5b18aca"
+      "window": "af96c0242cbe69dbfc5a640304dcd142"
     },
     {
-      "final": "37aa7f9adf9665498f06b97090f4581c",
-      "full": "57a01d39f8aa0c537f0a3de8a5fdb0d8",
+      "final": "434dbfd1cdda5f9cae85003face98bac",
+      "full": "492e391a5787356e5c4907ada490c336",
       "id": "slag-row/tier3/seed5",
       "result": "busted",
       "ticks": 4721,
-      "window": "505188bac706afa36796d5c29f0956ec"
+      "window": "32439ffea7f89c9039460039b2773079"
     },
     {
-      "final": "b4bbc7974e4c8cf88925aeae5c08415b",
-      "full": "ddcb0cf79854447c8445704c18e6ff05",
+      "final": "a73b2eae93d9bee769ee3c8082012286",
+      "full": "888eadb33a98c50c25468c4b421cfb8c",
       "id": "slag-row/tier3/seed9",
       "result": "finished",
       "ticks": 13138,
-      "window": "5e4af20731b2945f41aa81b9a7e93d9e"
+      "window": "e7de12772773061b1e990a8f908486ac"
     },
     {
-      "final": "1f0d08cb3a36b65344fcf0e8271b8c7e",
-      "full": "9b8566ae6726d39e6ab58e5453288540",
+      "final": "b71c717cf87a03d76e5202275db68f7d",
+      "full": "e017e9adcb5f84cf53abe5ebeda2702a",
       "id": "slag-row/tier3/seed31",
       "result": "finished",
       "ticks": 12199,
-      "window": "f3a3f9d2bb1b1eb3acbbf0b4eba22be2"
+      "window": "652605090df53accbae69c27fbb26498"
     },
     {
-      "final": "6fa6bb44ba115e42998c8541a08b0726",
-      "full": "8095a7d811290e521b398cb39d1d8304",
+      "final": "63f0e7d8159e535dcaea7e44883c07d1",
+      "full": "0b7f2a3182b07a0ec47f4d68a4567ef8",
       "id": "breakwater-run/tier3/seed9",
       "result": "finished",
       "ticks": 13209,
-      "window": "87101b82cf8ced2d1e513033c48708a1"
+      "window": "06f8e0885edea20ce93ff8dee9ca9966"
     },
     {
-      "final": "4b4c5d1ba081b4bd62644418e7576729",
-      "full": "b743c3a9a657de7e815c1fd4f89793a3",
+      "final": "4422f00677035f260d84d2349fa50718",
+      "full": "663d314823034973f9582f9810ad94a8",
       "id": "stress/seed8",
       "result": "finished",
       "ticks": 13436,
-      "window": "d226d96638c76f42b13f76d6ee8b24ec"
+      "window": "6de8e15e6feca388a18eca20bd34121c"
     },
     {
-      "final": "afbd349a7b2a908adf1dfef7039da63e",
-      "full": "0019916b74c284b450e87ff3e8138112",
+      "final": "3fc492343c920c25e16b76c2c07564d2",
+      "full": "5b38977d90f43b74958665426d47f0ea",
       "id": "handover/slag-row/tier3/seed5",
       "result": "busted",
       "ticks": 13956,
-      "window": "500e317cc6073cc22782fe14bd803f72"
+      "window": "7d90f6d80b72b2f08843b022f4222ef2"
     }
   ]
 }

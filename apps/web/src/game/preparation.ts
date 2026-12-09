@@ -87,8 +87,16 @@ export const createPreparation = ({
   };
 
   const finishWhenReady = async (current: Job, compiling: Compiling) => {
-    await compiling.ready;
-    finish(current, ready);
+    try {
+      await compiling.ready;
+      finish(current, ready);
+    } catch (error) {
+      finish(current, {
+        cause: errorOf(error),
+        kind: "failed",
+        stage: "compile",
+      });
+    }
   };
 
   const prepare = async (): Promise<PrepareOutcome> => {

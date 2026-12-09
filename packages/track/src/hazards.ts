@@ -321,7 +321,7 @@ const snapTo = (
 
 export const placeHazards = (road: Road): HazardPlacement[] => {
   const rate = road.plan.hazardsPerKilometre;
-  if (rate <= 0) {
+  if (!Number.isFinite(rate) || rate <= 0) {
     return [];
   }
   const region = regions[road.plan.region];

@@ -30,6 +30,7 @@ export interface RoomRun extends RaceRun {
   readonly holdSeconds: number;
   readonly me: RiderId;
   readonly names: GuestNames;
+  readonly raceId: string;
   readonly roomId: string;
   readonly riderColours: ReadonlyMap<RiderId, number>;
   readonly confirmed: RaceView;
@@ -87,6 +88,7 @@ export const createRoomRun = (
     names,
     pace: seat.pace,
     pressed: latency.pressed,
+    raceId,
     report: () => {
       client.settle();
       return {

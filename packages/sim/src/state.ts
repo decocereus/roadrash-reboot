@@ -7,6 +7,7 @@ import type { WalkKind } from "@racer/track/walk-sites";
 
 export const TICK_RATE = 60;
 export const TICK_SECONDS = 1 / TICK_RATE;
+export const PACE_SLEW_PER_SECOND = 0.1;
 export const GRAVITY = 9.81;
 export const BIKE_HALF_LENGTH = 1;
 export const BIKE_HALF_WIDTH = 0.38;
@@ -484,18 +485,10 @@ export interface RaceSetup {
   readonly gridOrder: GridOrder;
 }
 
-export interface PilotHistory {
-  readonly braked: Float64Array;
-  readonly courseTravelled: Float64Array;
-  readonly coursePush: Float64Array;
-  readonly courseLimit: Float64Array;
-}
-
 export interface RaceState {
   tick: number;
   dice: number;
   hazardDice: number;
-  readonly pilot: PilotHistory;
   readonly police: PoliceRules;
   readonly pacing: PacingRules;
   readonly hitDamage: number;
@@ -642,5 +635,6 @@ export const steerFor = (
   const limit = Math.max(1, lateralSpeedLimit(bike, speed));
   const lean = settledLean(bike, curvature, speed);
   const swing = lateralSpeed - lean;
-  return swing / (limit - Math.sign(swing) * lean);
+  const room = limit - Math.sign(swing) * lean;
+  return room > 0 ? swing / room : Math.sign(swing);
 };

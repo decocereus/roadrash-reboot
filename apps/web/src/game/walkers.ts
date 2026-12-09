@@ -277,6 +277,14 @@ export const createWalkerMarks = (
 
   return {
     dispose() {
+      for (const { mesh } of bodies) {
+        mesh.geometry.setIndex(null);
+        for (const name of Object.keys(mesh.geometry.attributes)) {
+          if (name !== "walkerFrame" && name !== "walkerOutfit") {
+            mesh.geometry.deleteAttribute(name);
+          }
+        }
+      }
       group.removeFromParent();
       disposeTree(group);
     },

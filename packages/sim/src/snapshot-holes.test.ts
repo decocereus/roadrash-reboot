@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 
+import { track } from "./race-fixtures.ts";
+import { createRace, defaultSetup, emptyFrame, stepRace } from "./race.ts";
 import {
   floatAt,
   recordAt,
@@ -8,6 +10,9 @@ import {
   textAt,
 } from "./snapshot-members.ts";
 import type { Fields } from "./snapshot-members.ts";
+import { setupDigest } from "./snapshot-setup.ts";
+import { restoreInto, snapshotCapacity, writeSnapshot } from "./snapshot.ts";
+import { PLAYER_RIDER, riderIdAt, riderOf } from "./state.ts";
 
 interface Seeded {
   seed: number;
@@ -79,5 +84,68 @@ describe("the snapshot schema", () => {
       run: samplesAt("run"),
     } satisfies Fields<Sampled, Sampled>;
     expect(Object.keys(written)).toStrictEqual(["run"]);
+  });
+
+  it("leaves the destination race untouched when a snapshot holds an invalid flag or out-of-range rider ref", () => {
+    const setup = defaultSetup(track, 5);
+    const piloted = {
+      ...setup,
+      player: { ...setup.player, controller: "pilot" as const },
+    };
+    const source = createRace(piloted);
+    const target = createRace(piloted);
+    for (let tick = 0; tick < 30; tick += 1) {
+      stepRace(source, track, emptyFrame);
+    }
+    const digest = setupDigest(source, track);
+    const before = new DataView(new ArrayBuffer(snapshotCapacity(target)));
+    writeSnapshot(target, digest, before);
+
+    const quiet = createRace(piloted);
+    const marked = createRace(piloted);
+    const first = riderOf(marked.riders, PLAYER_RIDER);
+    const second = riderOf(marked.riders, riderIdAt(1));
+    if (!(first && second)) {
+      throw new Error("The race has no riders.");
+    }
+    first.chase = second.id;
+    first.airborne = true;
+
+    const plainBuf = new DataView(new ArrayBuffer(snapshotCapacity(quiet)));
+    writeSnapshot(quiet, digest, plainBuf);
+    const markedBuf = new DataView(new ArrayBuffer(snapshotCapacity(marked)));
+    writeSnapshot(marked, digest, markedBuf);
+    const plainBytes = new Uint8Array(plainBuf.buffer);
+    const markedBytes = new Uint8Array(markedBuf.buffer);
+    const diffs = [...plainBytes].flatMap((byte, at) =>
+      byte === markedBytes[at] ? [] : [at]
+    );
+    const flagOffset = diffs.find(
+      (at) => markedBytes[at] === 1 && plainBytes[at] === 0
+    );
+    if (flagOffset === undefined) {
+      throw new Error("Could not locate airborne flag byte.");
+    }
+    const badFlag = new Uint8Array(markedBytes);
+    badFlag[flagOffset] = 2;
+    expect(() => {
+      restoreInto(target, digest, new DataView(badFlag.buffer), track);
+    }).toThrow("flag must be 0 or 1");
+
+    const badRef = new Uint8Array(plainBytes);
+    const refAt = diffs.find((at) => at !== flagOffset);
+    if (refAt === undefined) {
+      throw new Error("Could not locate chase riderRef byte.");
+    }
+    new DataView(badRef.buffer).setFloat64(refAt - 7, 999, true);
+    expect(() => {
+      restoreInto(target, digest, new DataView(badRef.buffer), track);
+    }).toThrow("slot 999");
+
+    const after = new DataView(new ArrayBuffer(snapshotCapacity(target)));
+    writeSnapshot(target, digest, after);
+    expect([...new Uint8Array(after.buffer)]).toStrictEqual([
+      ...new Uint8Array(before.buffer),
+    ]);
   });
 });

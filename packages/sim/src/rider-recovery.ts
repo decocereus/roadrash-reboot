@@ -266,15 +266,19 @@ const atTheBike = (rider: RiderState): boolean =>
   hypot2(rider.s - rider.bodyS, rider.x - rider.bodyX) < MOUNT_REACH;
 
 interface Stride {
-  readonly along: number;
-  readonly across: number;
+  across: number;
+  along: number;
 }
+
+const scratchStride: Stride = { across: 0, along: 0 };
 
 const towardBike = (rider: RiderState): Stride => {
   const gapS = rider.s - rider.bodyS;
   const gapX = rider.x - rider.bodyX;
   const distance = Math.max(1e-6, hypot2(gapS, gapX));
-  return { across: gapX / distance, along: gapS / distance };
+  scratchStride.across = gapX / distance;
+  scratchStride.along = gapS / distance;
+  return scratchStride;
 };
 
 const releaseHeldInput = (rider: RiderState, input: RiderInput): void => {
@@ -287,15 +291,14 @@ const strideOf = (rider: RiderState, input: RiderInput): Stride => {
   if (rider.runningToBike) {
     return towardBike(rider);
   }
-  return {
-    across: clamp(rider.staleSteer ? 0 : input.steer, -1, 1),
-    along: clamp(
-      (rider.staleThrottle ? 0 : input.throttle) -
-        (rider.staleBrake ? 0 : input.brake),
-      -1,
-      1
-    ),
-  };
+  scratchStride.across = clamp(rider.staleSteer ? 0 : input.steer, -1, 1);
+  scratchStride.along = clamp(
+    (rider.staleThrottle ? 0 : input.throttle) -
+      (rider.staleBrake ? 0 : input.brake),
+    -1,
+    1
+  );
+  return scratchStride;
 };
 
 const run = (
@@ -377,7 +380,9 @@ export const stepOffBike = (
   input: RiderInput
 ): void => {
   releaseHeldInput(rider, input);
-  rider.runningToBike ||= input.remount;
+  if (rider.mode !== "busted" && rider.mode !== "wrecked") {
+    rider.runningToBike ||= input.remount;
+  }
   if (
     rider.mode === "thrown" ||
     rider.mode === "lying" ||

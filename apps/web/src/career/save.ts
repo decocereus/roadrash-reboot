@@ -9,7 +9,6 @@ import * as Effect from "effect/Effect";
 import * as Result from "effect/Result";
 
 import type { RaceReport } from "./flow.ts";
-import type { SaveStorageFailed } from "./save-storage-error.ts";
 import {
   acquireStorage,
   backUpItem,
@@ -18,7 +17,11 @@ import {
   removeItem,
   writeItem,
 } from "./save-storage.ts";
-import type { SaveLocks, SaveStorage } from "./save-storage.ts";
+import type {
+  SaveLocks,
+  SaveStorage,
+  SaveStorageFailed,
+} from "./save-storage.ts";
 
 export const SAVE_KEY = "rushline.career";
 export const BACKUP_KEY = "rushline.career.backup";
@@ -249,6 +252,10 @@ export interface CareerPage {
     type: "pagehide" | "pageshow",
     listener: (event: Pick<PageTransitionEvent, "persisted">) => void
   ) => void;
+  readonly removeEventListener?: (
+    type: "pagehide" | "pageshow",
+    listener: (event: Pick<PageTransitionEvent, "persisted">) => void
+  ) => void;
   readonly location: Pick<Location, "reload">;
 }
 
@@ -301,17 +308,22 @@ export const holdCareer = (
       )
     )
   );
+  const onPageShow = ({
+    persisted,
+  }: Pick<PageTransitionEvent, "persisted">) => {
+    if (persisted) {
+      page.location.reload();
+    }
+  };
   const release = () => {
+    page.removeEventListener?.("pagehide", release);
+    page.removeEventListener?.("pageshow", onPageShow);
     hold = { status: "released" };
     changed(elsewhere);
     fiber.interruptUnsafe();
   };
   page.addEventListener("pagehide", release);
-  page.addEventListener("pageshow", ({ persisted }) => {
-    if (persisted) {
-      page.location.reload();
-    }
-  });
+  page.addEventListener("pageshow", onPageShow);
   return {
     commit(career) {
       if (hold.status === "held") {

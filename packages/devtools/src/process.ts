@@ -33,15 +33,19 @@ export interface ListedProcess {
   readonly command: string;
 }
 
+const isPermissionDenied = Schema.is(
+  Schema.Struct({ code: Schema.Literal("EPERM") })
+);
+
 export const alive = (pid: number | null): boolean => {
-  if (pid === null) {
+  if (pid === null || !Number.isInteger(pid) || pid === 0 || pid === -1) {
     return false;
   }
   try {
     process.kill(pid, 0);
     return true;
-  } catch {
-    return false;
+  } catch (error) {
+    return isPermissionDenied(error);
   }
 };
 

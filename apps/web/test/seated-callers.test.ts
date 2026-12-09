@@ -38,7 +38,6 @@ const silentTags: TagLayer = {
   dispose: vi.fn<() => void>(),
   name: () => silentTag,
   prompt: () => silentTag,
-  reveal: vi.fn<() => void>(),
 };
 const silentSpeech: BarSpeech = {
   ambient: vi.fn<() => void>(),

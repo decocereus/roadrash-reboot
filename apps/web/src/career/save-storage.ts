@@ -1,6 +1,21 @@
 import * as Effect from "effect/Effect";
+import * as Schema from "effect/Schema";
+import { TaggedError as TaggedErrorClass } from "effect/Schema";
 
-import { SaveStorageFailed } from "./save-storage-error.ts";
+export class SaveStorageFailed extends TaggedErrorClass<SaveStorageFailed>()(
+  "SaveStorageFailed",
+  {
+    cause: Schema.Defect(),
+    operation: Schema.Literals([
+      "lock",
+      "acquire",
+      "read",
+      "write",
+      "backup",
+      "remove",
+    ]),
+  }
+) {}
 
 export interface SaveStorage {
   readonly getItem: (key: string) => string | null;
@@ -34,11 +49,18 @@ export const holdLock = (
           name,
           { signal: AbortSignal.any([signal, waited]) },
           async () => {
+            if (signal.aborted) {
+              return;
+            }
             granted(true);
             const released = Promise.withResolvers<null>();
-            signal.addEventListener("abort", () => {
-              released.resolve(null);
-            });
+            signal.addEventListener(
+              "abort",
+              () => {
+                released.resolve(null);
+              },
+              { once: true }
+            );
             await released.promise;
           }
         );

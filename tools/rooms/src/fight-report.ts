@@ -231,6 +231,12 @@ const victimScreen = (
   const shown = after.filter((frame) => frame.drawn[attacker]?.pose === kind);
   const staminas = after.map((frame) => frame.confirmed[victim]?.stamina ?? 0);
   const before = staminas.at(0) ?? 0;
+  let lowest = before;
+  for (const stamina of staminas) {
+    if (stamina < lowest) {
+      lowest = stamina;
+    }
+  }
   return {
     knockedOff: after.some(
       (frame) => frame.predicted[victim]?.mode !== "riding"
@@ -238,7 +244,7 @@ const victimScreen = (
     landed: after.find(
       (frame) => (frame.confirmed[victim]?.stamina ?? before) < before
     ),
-    lost: before - Math.min(before, ...staminas),
+    lost: before - lowest,
     shown,
     strikeOut: shown.find(
       (frame) => (frame.drawn[attacker]?.reach ?? 0) >= FULL_REACH

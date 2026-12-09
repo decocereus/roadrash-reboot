@@ -1,5 +1,5 @@
-import { riderPalette } from "@racer/sim/palette";
-import type { RiderBlocks } from "@racer/sim/palette";
+import { riderPalette } from "@racer/content/palette";
+import type { RiderBlocks } from "@racer/content/palette";
 import type { RiderView } from "@racer/sim/race-view";
 import * as THREE from "three";
 

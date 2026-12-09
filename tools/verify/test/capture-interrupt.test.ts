@@ -1,5 +1,4 @@
-import type { Session } from "@racer/devtools/cdp";
-import type { CommandParams } from "@racer/devtools/cdp-protocol";
+import type { CommandParams, Session } from "@racer/devtools/cdp";
 import { CleanupOutcomes } from "@racer/devtools/cleanup";
 import type * as Cause from "effect/Cause";
 import * as Deferred from "effect/Deferred";

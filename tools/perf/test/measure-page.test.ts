@@ -1,6 +1,5 @@
-import { BrowserError } from "@racer/devtools/browser-error";
-import type { Session } from "@racer/devtools/cdp";
-import type { CdpError } from "@racer/devtools/cdp-error";
+import type { CdpError, Session } from "@racer/devtools/cdp";
+import { BrowserError } from "@racer/devtools/chrome";
 import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";

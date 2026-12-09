@@ -145,9 +145,14 @@ export const stopMoving = (rider: LobbyRider): void => {
 };
 
 const SPAWN_SPACING = 0.9;
+const SPAWN_COLUMNS = 8;
 
 export const stepAsideAtSpawn = (rider: LobbyRider, slot: number): void => {
-  rider.x = SPAWN.x + slot * SPAWN_SPACING;
+  const row = Math.floor(slot / SPAWN_COLUMNS);
+  const column = slot % SPAWN_COLUMNS;
+  rider.x = SPAWN.x + column * SPAWN_SPACING;
+  rider.z = SPAWN.z + row * SPAWN_SPACING;
+  settleOnFloor(rider, FOOT.radius, [], OTHER_RADIUS);
 };
 
 const CENTIMETRES = 100;
@@ -337,6 +342,9 @@ const readWish = (
     return false;
   }
   const size = hypot2(wish.x, wish.z);
+  if (size === 0) {
+    return false;
+  }
   wish.x /= size;
   wish.z /= size;
   return true;

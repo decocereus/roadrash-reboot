@@ -35,7 +35,7 @@ import { fieldFor, practiceSetup, roadsFor, setupFor } from "./field.ts";
 import { preRaceLine, rivalLines } from "./lines.ts";
 import { outcomeOf, recordTick } from "./outcome.ts";
 import type { RaceRules } from "./rules.ts";
-import { quitRace, resumeCareer } from "./settle.ts";
+import { resumeCareer, settleRace } from "./settle.ts";
 import { newCareer } from "./state.ts";
 import type { CareerState } from "./state.ts";
 import { tiers, roadList } from "./tables.ts";
@@ -488,7 +488,7 @@ describe("memory", () => {
       );
     }
     const outcome = outcomeOf(race.state, race.setup, race.log);
-    const { career } = quitRace(race.career, outcome);
+    const { career } = settleRace(race.career, outcome);
     const incidents = outcome.incidents.find(
       (incident) => incident.rival === "dee-santangelo"
     );

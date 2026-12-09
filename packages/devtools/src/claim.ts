@@ -122,20 +122,22 @@ const awaitClaim = <Stuck extends YieldableError>(
   label: string,
   stuck: (holder: ClaimBody) => Stuck
 ) =>
-  Effect.gen(function* untilTaken() {
-    let outcome = yield* takeClaim(file, label);
-    for (
-      let attempt = 0;
-      outcome.kind === "held" && attempt < CLAIM_ATTEMPTS;
-      attempt += 1
-    ) {
-      yield* Effect.sleep(CLAIM_POLL_MS);
-      outcome = yield* takeClaim(file, label);
-    }
-    if (outcome.kind === "held") {
-      yield* stuck(outcome.holder);
-    }
-  });
+  Effect.uninterruptibleMask((restore) =>
+    Effect.gen(function* untilTaken() {
+      let outcome = yield* takeClaim(file, label);
+      for (
+        let attempt = 0;
+        outcome.kind === "held" && attempt < CLAIM_ATTEMPTS;
+        attempt += 1
+      ) {
+        yield* restore(Effect.sleep(CLAIM_POLL_MS));
+        outcome = yield* takeClaim(file, label);
+      }
+      if (outcome.kind === "held") {
+        yield* stuck(outcome.holder);
+      }
+    })
+  );
 
 export const underClaim = <A, E, R, Stuck extends YieldableError>(
   file: string,

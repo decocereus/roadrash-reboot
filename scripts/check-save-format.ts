@@ -207,7 +207,12 @@ const versionProblems = (
   entries: ReadonlyMap<number, Entry>,
   anchors: Anchors
 ): readonly string[] => {
-  const highest = Math.max(...entries.keys());
+  let highest = Number.NEGATIVE_INFINITY;
+  for (const key of entries.keys()) {
+    if (key > highest) {
+      highest = key;
+    }
+  }
   return [
     ...(version === highest
       ? []

@@ -14,7 +14,13 @@ import {
   TICK_AT,
 } from "./snapshot-format.ts";
 import { hashBytes } from "./snapshot-hash.ts";
-import { bytesOf, putRecord, takeRecord } from "./snapshot-members.ts";
+import {
+  bytesOf,
+  checkRecord,
+  copyRecord,
+  putRecord,
+  takeRecord,
+} from "./snapshot-members.ts";
 import { setupDigest } from "./snapshot-setup.ts";
 import type { RaceSetup, RaceState } from "./state.ts";
 
@@ -65,7 +71,7 @@ const checkHeader = (
     );
   }
   const length = from.getUint32(LENGTH_WORD_AT, true);
-  if (from.byteLength < length) {
+  if (length < HEADER_BYTES || from.byteLength < length) {
     refuse(
       `This snapshot is ${length} bytes and the buffer holds ${from.byteLength}.`
     );
@@ -92,14 +98,16 @@ export const restoreInto = (
   track: Track
 ): void => {
   const length = checkHeader(state, digest, from);
-  state.tick = from.getFloat64(TICK_AT, true);
   cursor.byte = HEADER_BYTES;
-  takeRecord(from, raceSchema, state);
+  checkRecord(from, raceSchema, length, state.riders.length, state);
   if (cursor.byte !== length) {
     refuse(
       `This snapshot is ${length} bytes and the race read ${cursor.byte}.`
     );
   }
+  state.tick = from.getFloat64(TICK_AT, true);
+  cursor.byte = HEADER_BYTES;
+  takeRecord(from, raceSchema, state);
   seatCars(state.cars, track);
 };
 
@@ -110,6 +118,19 @@ export const restoreSnapshot = (
   const state = createRace(setup);
   restoreInto(state, setupDigest(state, setup.track), from, setup.track);
   return state;
+};
+
+export const copyRaceState = (from: RaceState, into: RaceState): void => {
+  into.tick = from.tick;
+  copyRecord(raceSchema, from, into);
+  const { cars } = from;
+  for (let index = 0; index < cars.length; index += 1) {
+    const source = cars[index];
+    const target = into.cars[index];
+    if (source && target) {
+      target.x = source.x;
+    }
+  }
 };
 
 export const hashRace = (

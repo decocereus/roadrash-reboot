@@ -65,15 +65,66 @@ const segmentOf = (node: FunctionNode): string => {
   return "?";
 };
 
+const allocatingMethods = new Set([
+  "concat",
+  "filter",
+  "flat",
+  "flatMap",
+  "map",
+  "slice",
+  "splice",
+  "split",
+  "toReversed",
+  "toSorted",
+  "toSpliced",
+]);
+
+const allocatingObjectStatics = new Set([
+  "entries",
+  "fromEntries",
+  "keys",
+  "values",
+]);
+
 const describeKind = {
   array: "an array literal",
   closure: "a function",
+  collection: "a new collection from an allocating method",
   instance: "an instance with `new`",
   object: "an object literal",
   rest: "a rest container",
   spread: "a spread copy",
   view: "a typed-array view with `subarray`",
 } as const;
+
+const isAllocatingCall = (callee: ESTree.Node): boolean => {
+  if (callee.type === "Identifier") {
+    return callee.name === "structuredClone";
+  }
+  if (
+    callee.type !== "MemberExpression" ||
+    callee.computed ||
+    callee.property.type !== "Identifier"
+  ) {
+    return false;
+  }
+  const method = callee.property.name;
+  if (allocatingMethods.has(method)) {
+    return true;
+  }
+  if (callee.object.type === "Identifier") {
+    if (callee.object.name === "Array" && method === "from") {
+      return true;
+    }
+    if (
+      callee.object.name === "Object" &&
+      allocatingObjectStatics.has(method)
+    ) {
+      return true;
+    }
+  }
+  return false;
+};
 
 type Kind = keyof typeof describeKind;
 
@@ -125,6 +176,8 @@ export const noHotAllocationRule = defineRule({
       CallExpression(node) {
         if (calleeName(node.callee) === "subarray") {
           report(node, "view");
+        } else if (isAllocatingCall(node.callee)) {
+          report(node, "collection");
         }
       },
       FunctionDeclaration: enter,

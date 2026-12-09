@@ -506,7 +506,15 @@ const snapshotObservations = (
   scale: number
 ): readonly Observation[] => {
   const runs = snapshotRuns(lane);
-  const bytes = runs.map((run) => Math.max(...run.bytes));
+  const bytes = runs.map((run) => {
+    let largest = Number.NEGATIVE_INFINITY;
+    for (const value of run.bytes) {
+      if (value > largest) {
+        largest = value;
+      }
+    }
+    return largest;
+  });
   return [
     ...snapshotMetrics.map((spec) =>
       snapshotTiming(spec, scenario.id, environment, runs.map(spec.of), scale)

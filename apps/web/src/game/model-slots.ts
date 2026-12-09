@@ -141,8 +141,16 @@ export const paintPrimitives = (
       }
     }
   }
+  const mergedCel = cel.length > 0 ? mergeGeometries(cel) : null;
+  for (const part of cel) {
+    part.dispose();
+  }
+  const mergedGlow = glow.length > 0 ? mergeGeometries(glow) : null;
+  for (const part of glow) {
+    part.dispose();
+  }
   return {
-    cel: cel.length > 0 ? mergeGeometries(cel) : null,
-    glow: glow.length > 0 ? mergeGeometries(glow) : null,
+    cel: mergedCel,
+    glow: mergedGlow,
   };
 };

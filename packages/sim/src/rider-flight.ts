@@ -43,7 +43,7 @@ export const landingSlipOf = (
   Math.max(1, lateralSpeedLimit(bike, speed));
 
 export const swayOf = (rider: RiderState): number =>
-  rider.wobble * sin(rider.wobble * WOBBLE_TURNS);
+  rider.wobble === 0 ? 0 : rider.wobble * sin(rider.wobble * WOBBLE_TURNS);
 
 const SLOW_LEAN = 0.2;
 const FULL_LEAN_SPEED = 120 / 3.6;
@@ -123,7 +123,8 @@ export const stepFlight = (
   if (flight.air > 0) {
     return false;
   }
-  const share = clamp(fromAir / (fromAir - flight.air), 0, 1);
+  const deltaAir = fromAir - flight.air;
+  const share = deltaAir === 0 ? 0 : clamp(fromAir / deltaAir, 0, 1);
   const s = fromS + (flight.s - fromS) * share;
   touchdown.s = s;
   touchdown.x = fromX + (flight.x - fromX) * share;

@@ -368,30 +368,39 @@ export const createPipeline = (
       lap?.("matrices");
       renderer.shadowMap.needsUpdate = true;
       uniformValue(line, "range", THREE.Vector2).set(camera.near, camera.far);
-      scene.overrideMaterial = normalMaterial;
-      scene.background = null;
-      scene.fog = null;
-      seesFx(camera, false);
       renderer.getClearColor(clearColour);
       const clearAlpha = renderer.getClearAlpha();
-      renderer.setRenderTarget(normalTarget);
-      renderer.setClearColor(FACING_CAMERA, 1);
-      renderer.clear();
-      renderer.render(scene, camera);
-      renderer.setClearColor(clearColour, clearAlpha);
-      lap?.("normal");
-      scene.overrideMaterial = null;
-      scene.background = background;
-      scene.fog = fog;
-      seesFx(camera, true);
-      renderer.setRenderTarget(sceneTarget);
-      if (sceneTarget.depthTexture) {
-        copyDepth(renderer, normalTarget, sceneTarget);
+      try {
+        scene.overrideMaterial = normalMaterial;
+        scene.background = null;
+        scene.fog = null;
+        seesFx(camera, false);
+        renderer.setRenderTarget(normalTarget);
+        renderer.setClearColor(FACING_CAMERA, 1);
+        renderer.clear();
+        renderer.render(scene, camera);
+        renderer.setClearColor(clearColour, clearAlpha);
+        lap?.("normal");
+        scene.overrideMaterial = null;
+        scene.background = background;
+        scene.fog = fog;
+        seesFx(camera, true);
         renderer.setRenderTarget(sceneTarget);
-        renderer.autoClearDepth = false;
+        if (sceneTarget.depthTexture) {
+          copyDepth(renderer, normalTarget, sceneTarget);
+          renderer.setRenderTarget(sceneTarget);
+          renderer.autoClearDepth = false;
+        }
+        renderer.render(scene, camera);
+        renderer.autoClearDepth = true;
+      } finally {
+        scene.overrideMaterial = null;
+        scene.background = background;
+        scene.fog = fog;
+        seesFx(camera, true);
+        renderer.setClearColor(clearColour, clearAlpha);
+        renderer.autoClearDepth = true;
       }
-      renderer.render(scene, camera);
-      renderer.autoClearDepth = true;
       lap?.("main");
       line.render(renderer, inkTarget, sceneTarget, 0, false);
       lap?.("line");

@@ -143,25 +143,33 @@ export const stepReport = (facts: StepFacts) => {
   const catchUps = sumOf(
     pairs.map(({ after, before }) => after.catchUpWakes - before.catchUpWakes)
   );
-  const tickShare = Math.min(
-    ...pairs.map(
-      ({ after, before }) =>
-        (after.tick - before.tick) / (seconds * TICKS_PER_SECOND)
-    )
-  );
-  const behindAtEnd = Math.max(
-    ...second.statuses.map((status) => status.lagTicks)
-  );
-  const missedShare = Math.max(
-    0,
-    ...second.statuses.flatMap((status) =>
-      status.seats.map((seat) => seat.missed / Math.max(1, status.tick))
-    )
-  );
+  let tickShare = Number.POSITIVE_INFINITY;
+  for (const { after, before } of pairs) {
+    tickShare = Math.min(
+      tickShare,
+      (after.tick - before.tick) / (seconds * TICKS_PER_SECOND)
+    );
+  }
+  let behindAtEnd = Number.NEGATIVE_INFINITY;
+  let missedShare = 0;
+  let worstBehindTicks = Number.NEGATIVE_INFINITY;
+  for (const status of second.statuses) {
+    behindAtEnd = Math.max(behindAtEnd, status.lagTicks);
+    worstBehindTicks = Math.max(worstBehindTicks, status.worstBehindTicks);
+    for (const seat of status.seats) {
+      missedShare = Math.max(
+        missedShare,
+        seat.missed / Math.max(1, status.tick)
+      );
+    }
+  }
   const gaps = gapQuantiles(clients);
-  const clientLoopP99Ms = Math.max(
-    ...clients.map((client) => client.loopP99Ms)
-  );
+  let clientLoopP99Ms = Number.NEGATIVE_INFINITY;
+  let worstRttMs = Number.NEGATIVE_INFINITY;
+  for (const client of clients) {
+    clientLoopP99Ms = Math.max(clientLoopP99Ms, client.loopP99Ms);
+    worstRttMs = Math.max(worstRttMs, client.worstRttMs);
+  }
   const lost = sumOf(clients.map((client) => client.lost));
   const refused = sumOf(clients.map((client) => client.refused));
   const otherCores = otherCoresBetween(
@@ -214,10 +222,8 @@ export const stepReport = (facts: StepFacts) => {
     server: serverOf(facts, ticks, seconds),
     tickShare,
     ticksBehindAtEnd: behindAtEnd,
-    worstBehindTicks: Math.max(
-      ...second.statuses.map((status) => status.worstBehindTicks)
-    ),
-    worstRttMs: Math.max(...clients.map((client) => client.worstRttMs)),
+    worstBehindTicks,
+    worstRttMs,
   };
 };
 

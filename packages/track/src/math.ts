@@ -22,7 +22,7 @@ export const sin = (x: number): number => {
   if (ix >= NON_FINITE_WORD) {
     return Number.NaN;
   }
-  const quadrant = quadrantOf(quarterTurns(x, remainder));
+  const quadrant = quadrantOf(quarterTurns(x, ix, remainder));
   const { hi, lo } = remainder;
   switch (quadrant) {
     case 0: {
@@ -48,7 +48,7 @@ export const cos = (x: number): number => {
   if (ix >= NON_FINITE_WORD) {
     return Number.NaN;
   }
-  const quadrant = quadrantOf(quarterTurns(x, remainder));
+  const quadrant = quadrantOf(quarterTurns(x, ix, remainder));
   const { hi, lo } = remainder;
   switch (quadrant) {
     case 0: {

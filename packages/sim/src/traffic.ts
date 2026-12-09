@@ -1,11 +1,18 @@
-import { openLanesAt } from "@racer/track/districts";
+import { trafficPaints } from "@racer/content/palette";
 import type { LaneCentres } from "@racer/track/districts";
 import type { Random } from "@racer/track/random";
 import type { Track } from "@racer/track/track";
 
 import { carrierAt, inJumpZone, jumpZoneFrom, jumpZoneTo } from "./carrier.ts";
-import { narrows, seatCar, seatCars, seatOf } from "./lane-seats.ts";
-import { trafficPaints } from "./palette.ts";
+import {
+  headingOf,
+  laneAcross,
+  narrows,
+  queueOf,
+  seatCar,
+  seatCars,
+  seatOf,
+} from "./lane-seats.ts";
 import { blocksCars } from "./pedestrians.ts";
 import { isSignalled, mainLightOf, signalPhaseAt } from "./signals.ts";
 import {
@@ -36,7 +43,6 @@ const SLOW_CRUISE = 23;
 const FAVOURED_LANE_SHARE = 0.8;
 const FAVOURED_OF_THREE_SHARE = 0.6;
 const MIDDLE_OF_THREE_SHARE = 0.3;
-const MERGE_SIGHT = 100;
 const MERGE_ROOM = 5;
 const MERGE_EASE = 8;
 export const STOP_SHORT = 1;
@@ -144,15 +150,17 @@ const convoysOf = (
 const overlapOf = (
   convoy: readonly TrafficCar[],
   carriers: readonly TrafficCar[]
-): number =>
-  Math.max(
-    0,
-    ...convoy.flatMap((car) =>
-      carriers
-        .filter((carrier) => inJumpZone(car, car.s, car.x, carrier))
-        .map((carrier) => car.s + car.halfLength - jumpZoneFrom(carrier))
-    )
-  );
+): number => {
+  let worst = 0;
+  for (const car of convoy) {
+    for (const carrier of carriers) {
+      if (inJumpZone(car, car.s, car.x, carrier)) {
+        worst = Math.max(worst, car.s + car.halfLength - jumpZoneFrom(carrier));
+      }
+    }
+  }
+  return worst;
+};
 
 const blocksStart = (s: number, clearTo: number): boolean =>
   s > CLEAR_START_FROM && s < clearTo;
@@ -323,109 +331,75 @@ const gapToRider = (car: TrafficCar, rider: RiderState): number => {
   return nearest - car.halfLength - BIKE_HALF_LENGTH;
 };
 
-interface Lane {
-  direction: number;
-  count: number;
-  longest: number;
-  readonly order: number[];
-  readonly along: number[];
-}
+const isDownOnTheRoad = ({ mode }: RiderState): boolean =>
+  mode === "thrown" ||
+  mode === "lying" ||
+  mode === "running" ||
+  mode === "wrecked";
 
-const isDownOnTheRoad = (rider: RiderState): boolean =>
-  rider.mode === "thrown" ||
-  rider.mode === "lying" ||
-  rider.mode === "running" ||
-  rider.mode === "wrecked";
+const MAX_LANE_BUCKETS = 8;
 
-interface Flow {
-  readonly facingDown: boolean[];
-  readonly heading: number[];
-  readonly merging: boolean[];
-  readonly queue: number[];
-  readonly lastS: number[];
-  readonly lastSpeed: number[];
-  readonly target: number[];
-  readonly lane: Lane;
-}
-
-const trafficFlow: Flow = {
-  facingDown: [],
-  heading: [],
-  lane: { along: [], count: 0, direction: 1, longest: 0, order: [] },
-  lastS: [],
-  lastSpeed: [],
-  merging: [],
-  queue: [],
-  target: [],
-};
-
-const laneAcross = (track: Track, x: number): number =>
-  Math.min(
-    track.sameWayLanes.length - 1,
-    Math.floor(Math.abs(x) / track.plan.laneWidth)
-  );
-
-const queueOf = (track: Track, car: TrafficCar, occupied: number): number =>
-  Math.min(
-    openLanesAt(track, car.s) - 1,
-    openLanesAt(track, car.s + Math.sign(car.cruiseSpeed) * MERGE_SIGHT) - 1,
-    occupied
-  );
-
-const headingOf = (track: Track, car: TrafficCar, occupied: number): number =>
-  car.x === car.home
-    ? occupied
-    : Math.max(
-        occupied,
-        laneAcross(
-          track,
-          seatOf(
-            car.home,
-            track,
-            car.s + Math.sign(car.cruiseSpeed) * MERGE_SIGHT
-          )
-        )
-      );
+const facingDown: boolean[] = [];
+const merging: boolean[] = [];
+const lastS: number[] = [];
+const lastSpeed: number[] = [];
+const target: number[] = [];
+const bucketCars: readonly number[][] = Array.from(
+  { length: MAX_LANE_BUCKETS },
+  () => []
+);
+const bucketCounts = new Int32Array(MAX_LANE_BUCKETS);
+const activeWalkers: number[] = [];
+const redCrossings: number[] = [];
+const laneAlong: number[] = [];
+const laneOrder: number[] = [];
+const lane = { count: 0, direction: 1, longest: 0 };
+let activeWalkerCount = 0;
+let redCrossingCount = 0;
 
 const gatherLane = (
   cars: readonly TrafficCar[],
-  flow: Flow,
   direction: number,
   laneIndex: number
 ): void => {
-  const { heading, lane, lastS, queue } = flow;
-  const { along, order } = lane;
   lane.direction = direction;
   lane.count = 0;
   lane.longest = 0;
-  for (let index = 0; index < cars.length; index += 1) {
+  const key = (direction > 0 ? 0 : 4) + laneIndex;
+  const bucket = bucketCars[key];
+  const total = bucketCounts[key] ?? 0;
+  if (!bucket || total === 0) {
+    return;
+  }
+  let count = 0;
+  let longest = 0;
+  for (let slot = 0; slot < total; slot += 1) {
+    const index = bucket[slot] ?? -1;
     const car = cars[index];
-    if (
-      car &&
-      Math.sign(car.cruiseSpeed) === direction &&
-      (queue[index] ?? 0) <= laneIndex &&
-      laneIndex <= (heading[index] ?? 0)
-    ) {
+    if (car) {
       const carAlong = (lastS[index] ?? 0) * direction;
-      let place = lane.count;
-      while (place > 0 && (along[place - 1] ?? 0) > carAlong) {
-        order[place] = order[place - 1] ?? -1;
-        along[place] = along[place - 1] ?? 0;
+      let place = count;
+      while (place > 0 && (laneAlong[place - 1] ?? 0) > carAlong) {
+        laneOrder[place] = laneOrder[place - 1] ?? -1;
+        laneAlong[place] = laneAlong[place - 1] ?? 0;
         place -= 1;
       }
-      order[place] = index;
-      along[place] = carAlong;
-      lane.count += 1;
-      lane.longest = Math.max(lane.longest, car.halfLength);
+      laneOrder[place] = index;
+      laneAlong[place] = carAlong;
+      count += 1;
+      if (car.halfLength > longest) {
+        longest = car.halfLength;
+      }
     }
   }
+  lane.count = count;
+  lane.longest = longest;
 };
 
-const followLane = (cars: readonly TrafficCar[], flow: Flow): void => {
-  const { lane, lastS, lastSpeed, merging, target } = flow;
-  const { count, direction, longest, order } = lane;
+const followLane = (cars: readonly TrafficCar[]): void => {
+  const { count, direction, longest } = lane;
   for (let place = 0; place < count; place += 1) {
-    const index = order[place] ?? -1;
+    const index = laneOrder[place] ?? -1;
     const car = cars[index];
     if (!car) {
       continue;
@@ -437,7 +411,7 @@ const followLane = (cars: readonly TrafficCar[], flow: Flow): void => {
     const sight = Math.max(reach, stoppingRoom + QUEUE_GAP);
     let targetSpeed = Math.abs(car.cruiseSpeed);
     for (let ahead = place + 1; ahead < count; ahead += 1) {
-      const otherIndex = order[ahead] ?? -1;
+      const otherIndex = laneOrder[ahead] ?? -1;
       const other = cars[otherIndex];
       if (!other) {
         continue;
@@ -467,13 +441,12 @@ const followLane = (cars: readonly TrafficCar[], flow: Flow): void => {
   }
 };
 
-const firstPast = (lane: Lane, point: number): number => {
-  const { along } = lane;
+const firstPast = (point: number): number => {
   let low = 0;
   let high = lane.count;
   while (low < high) {
     const middle = Math.floor((low + high) / 2);
-    if ((along[middle] ?? 0) <= point) {
+    if ((laneAlong[middle] ?? 0) <= point) {
       low = middle + 1;
     } else {
       high = middle;
@@ -482,47 +455,43 @@ const firstPast = (lane: Lane, point: number): number => {
   return low;
 };
 
-const stopAtLights = (
-  track: Track,
-  cars: readonly TrafficCar[],
-  flow: Flow,
-  tick: number
-): void => {
-  const { lane, lastSpeed, target } = flow;
-  const { along, direction, order } = lane;
-  for (const crossing of track.crossings) {
-    if (
-      isSignalled(crossing) &&
-      mainLightOf(signalPhaseAt(crossing, tick)) !== "green"
+const stopAtLights = (track: Track, cars: readonly TrafficCar[]): void => {
+  if (redCrossingCount === 0) {
+    return;
+  }
+  const { direction } = lane;
+  for (let slot = 0; slot < redCrossingCount; slot += 1) {
+    const crossing = track.crossings[redCrossings[slot] ?? -1];
+    if (!crossing) {
+      continue;
+    }
+    const line = direction * crossing.s - crossing.stopGap - STOP_SHORT;
+    let limit = line;
+    let queued = false;
+    for (
+      let place = firstPast(line) - 1;
+      place >= 0 && (laneAlong[place] ?? line) > line - STOP_SIGHT;
+      place -= 1
     ) {
-      const line = direction * crossing.s - crossing.stopGap - STOP_SHORT;
-      let limit = line;
-      let queued = false;
-      for (
-        let place = firstPast(lane, line) - 1;
-        place >= 0 && (along[place] ?? line) > line - STOP_SIGHT;
-        place -= 1
-      ) {
-        const index = order[place] ?? -1;
-        const car = cars[index];
-        if (car) {
-          const carAlong = along[place] ?? line;
-          const room = limit - carAlong - car.halfLength;
-          const speed = lastSpeed[index] ?? 0;
-          if (room + STOP_SHORT >= (speed * speed) / (2 * BRAKING)) {
-            const stopping = Math.sqrt(2 * BRAKING * Math.max(0, room));
-            target[index] = Math.min(
-              queued ? Math.abs(car.cruiseSpeed) : (target[index] ?? 0),
-              stopping
-            );
-            limit = Math.min(
-              limit - 2 * car.halfLength - QUEUE_GAP,
-              carAlong - car.halfLength - QUEUE_GAP
-            );
-            queued = true;
-          } else {
-            queued = false;
-          }
+      const index = laneOrder[place] ?? -1;
+      const car = cars[index];
+      if (car) {
+        const carAlong = laneAlong[place] ?? line;
+        const room = limit - carAlong - car.halfLength;
+        const speed = lastSpeed[index] ?? 0;
+        if (room + STOP_SHORT >= (speed * speed) / (2 * BRAKING)) {
+          const stopping = Math.sqrt(2 * BRAKING * Math.max(0, room));
+          target[index] = Math.min(
+            queued ? Math.abs(car.cruiseSpeed) : (target[index] ?? 0),
+            stopping
+          );
+          limit = Math.min(
+            limit - 2 * car.halfLength - QUEUE_GAP,
+            carAlong - car.halfLength - QUEUE_GAP
+          );
+          queued = true;
+        } else {
+          queued = false;
         }
       }
     }
@@ -531,23 +500,21 @@ const stopAtLights = (
 
 const yieldTo = (
   cars: readonly TrafficCar[],
-  flow: Flow,
   rider: RiderState,
   point: number
 ): void => {
-  const { facingDown, lane, lastSpeed, target } = flow;
-  const { along, count, direction, longest, order } = lane;
+  const { count, direction, longest } = lane;
   const down = isDownOnTheRoad(rider);
   const riderSpeed =
     rider.mode === "riding" ? Math.max(0, rider.speed * direction) : 0;
   const reach = point * direction;
   const sight = LOOK_AHEAD + longest + BIKE_HALF_LENGTH;
   for (
-    let place = firstPast(lane, reach - sight);
-    place < count && (along[place] ?? reach) < reach;
+    let place = firstPast(reach - sight);
+    place < count && (laneAlong[place] ?? reach) < reach;
     place += 1
   ) {
-    const index = order[place] ?? -1;
+    const index = laneOrder[place] ?? -1;
     const car = cars[index];
     const speed = lastSpeed[index] ?? 0;
     if (car && riderSpeed <= speed) {
@@ -580,26 +547,28 @@ export const walkerComesInto = (
 
 const yieldToWalker = (
   cars: readonly TrafficCar[],
-  flow: Flow,
   pedestrian: Pedestrian
 ): void => {
-  const { lane, lastSpeed, target } = flow;
-  const { along, count, direction, longest, order } = lane;
+  const { count, direction, longest } = lane;
   const reach = pedestrian.s * direction;
   for (
-    let place = firstPast(lane, reach - LOOK_AHEAD - longest);
-    place < count && (along[place] ?? reach) < reach + longest;
+    let place = firstPast(reach - LOOK_AHEAD - longest);
+    place < count;
     place += 1
   ) {
-    const index = order[place] ?? -1;
+    const s = laneAlong[place] ?? reach;
+    if (s >= reach + longest) {
+      break;
+    }
+    const index = laneOrder[place] ?? -1;
     const car = cars[index];
     const speed = lastSpeed[index] ?? 0;
     if (
       car &&
-      (along[place] ?? reach) - car.halfLength < reach &&
+      s - car.halfLength < reach &&
       walkerComesInto(pedestrian, speed, car.x, car.halfWidth + WALKER_MARGIN)
     ) {
-      const gap = reach - (along[place] ?? reach) - car.halfLength;
+      const gap = reach - s - car.halfLength;
       if (gap < LOOK_AHEAD && gap < (speed * speed) / (2 * BRAKING) + 8) {
         target[index] = 0;
       }
@@ -608,52 +577,95 @@ const yieldToWalker = (
 };
 
 const readCars = (cars: readonly TrafficCar[], track: Track): void => {
-  const { facingDown, heading, lastS, lastSpeed, merging, queue, target } =
-    trafficFlow;
+  bucketCounts.fill(0);
   const offHomeCounts = narrows(track);
   const { laneWidth } = track.plan;
   for (let index = 0; index < cars.length; index += 1) {
     const car = cars[index];
     if (car) {
       const inLane = laneAcross(track, car.x);
-      const lane = queueOf(track, car, inLane);
-      heading[index] = headingOf(track, car, inLane);
-      queue[index] = lane;
+      const lowLane = offHomeCounts ? queueOf(track, car, inLane) : inLane;
+      const highLane = offHomeCounts ? headingOf(track, car, inLane) : inLane;
       merging[index] =
         offHomeCounts &&
         (car.x !== car.home ||
-          lane < Math.floor(Math.abs(car.home) / laneWidth));
+          lowLane < Math.floor(Math.abs(car.home) / laneWidth));
       lastS[index] = car.s;
       lastSpeed[index] = Math.abs(car.speed);
       target[index] = Math.abs(car.cruiseSpeed);
       facingDown[index] = false;
+      const direction = Math.sign(car.cruiseSpeed);
+      if (direction === 1 || direction === -1) {
+        const base = direction > 0 ? 0 : 4;
+        for (let slot = lowLane; slot <= highLane; slot += 1) {
+          const key = base + slot;
+          const bucket = bucketCars[key];
+          if (bucket) {
+            const count = bucketCounts[key] ?? 0;
+            bucket[count] = index;
+            bucketCounts[key] = count + 1;
+          }
+        }
+      }
     }
   }
 };
 
+const collectRoadLife = (
+  { pedestrians, tick }: RaceState,
+  { crossings }: Track
+): void => {
+  let red = 0;
+  for (let i = 0; i < crossings.length; i += 1) {
+    const crossing = crossings[i];
+    if (
+      crossing &&
+      isSignalled(crossing) &&
+      mainLightOf(signalPhaseAt(crossing, tick)) !== "green"
+    ) {
+      redCrossings[red] = i;
+      red += 1;
+    }
+  }
+  redCrossingCount = red;
+  let walkers = 0;
+  for (let i = 0; i < pedestrians.length; i += 1) {
+    const walker = pedestrians[i];
+    if (walker && blocksCars(walker)) {
+      activeWalkers[walkers] = i;
+      walkers += 1;
+    }
+  }
+  activeWalkerCount = walkers;
+};
+
 export const stepTraffic = (state: RaceState, track: Track): void => {
-  const { cars, riders } = state;
-  const { facingDown, lastSpeed, target } = trafficFlow;
+  const { cars, pedestrians, riders } = state;
   const moveAcross = narrows(track);
   readCars(cars, track);
+  collectRoadLife(state, track);
   for (const direction of directions) {
     for (
       let laneIndex = 0;
       laneIndex < track.sameWayLanes.length;
       laneIndex += 1
     ) {
-      gatherLane(cars, trafficFlow, direction, laneIndex);
-      followLane(cars, trafficFlow);
-      stopAtLights(track, cars, trafficFlow, state.tick);
-      for (const pedestrian of state.pedestrians) {
-        if (blocksCars(pedestrian)) {
-          yieldToWalker(cars, trafficFlow, pedestrian);
+      gatherLane(cars, direction, laneIndex);
+      if (lane.count === 0) {
+        continue;
+      }
+      followLane(cars);
+      stopAtLights(track, cars);
+      for (let slot = 0; slot < activeWalkerCount; slot += 1) {
+        const pedestrian = pedestrians[activeWalkers[slot] ?? -1];
+        if (pedestrian) {
+          yieldToWalker(cars, pedestrian);
         }
       }
       for (const rider of riders) {
-        yieldTo(cars, trafficFlow, rider, rider.s);
+        yieldTo(cars, rider, rider.s);
         if (rider.bodyS !== rider.s) {
-          yieldTo(cars, trafficFlow, rider, rider.bodyS);
+          yieldTo(cars, rider, rider.bodyS);
         }
       }
     }

@@ -5,12 +5,13 @@ import type { Track } from "@racer/track/track";
 import { ridgeRoad } from "@racer/track/tracks/ridge-road";
 import { describe, expect, it } from "vitest";
 
-import { streetBike } from "./bikes.ts";
+import { bikes, streetBike } from "./bikes.ts";
 import { topSpeedOf } from "./engine.ts";
 import {
   HERMITS_BEND_FROM,
   HERMITS_BEND_TO,
   KMH,
+  alone,
   field,
   frameOf,
   placedAt,
@@ -432,5 +433,27 @@ describe("the pilot plans its speed along the road", () => {
       ]
     );
     expect(kindsOf(run.events)).not.toContain("crash");
+  });
+
+  it("the pilot lifts for the Saddle on the fastest bike and lands without crashing", () => {
+    const state = alone(quietTrack, bikes["ostra-nera-1000"]);
+    const rider = player(state);
+    rider.s = 1900;
+    rider.speed = 70;
+    rider.gear = 6;
+    rider.controller = "pilot";
+    const events: RaceEvent[] = [];
+    let launchSpeed = 0;
+    for (let tick = 0; tick < 12 * TICK_RATE; tick += 1) {
+      stepRace(state, quietTrack, frameOf(state));
+      if (rider.airborne && launchSpeed === 0) {
+        launchSpeed = rider.speed;
+      }
+      events.push(...state.events);
+    }
+    expect(events.some((event) => event.kind === "crash")).toBeFalsy();
+    expect(events.some((event) => event.kind === "land")).toBeTruthy();
+    expect(launchSpeed * KMH).toBeGreaterThan(170);
+    expect(launchSpeed * KMH).toBeLessThan(205);
   });
 });

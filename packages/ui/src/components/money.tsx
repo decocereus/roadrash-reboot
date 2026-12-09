@@ -3,8 +3,10 @@ import type { ComponentProps } from "react";
 
 type MoneyKind = "flow" | "balance" | "plain";
 
+const dollarFormat = new Intl.NumberFormat("en-US");
+
 const formatMoney = (amount: number, kind: MoneyKind = "plain"): string => {
-  const dollars = `$${Math.abs(amount).toLocaleString("en-US")}`;
+  const dollars = `$${dollarFormat.format(Math.abs(amount))}`;
   if (amount < 0) {
     return `− ${dollars}`;
   }

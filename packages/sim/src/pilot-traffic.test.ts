@@ -13,7 +13,7 @@ import {
   effectsOf,
   field,
   frameOf,
-  hazardFreeRoad,
+  straight,
   pilotAt,
   pilotFrom,
   placedAt,
@@ -203,7 +203,7 @@ describe("road hazards", () => {
   });
 
   it("the pilot never dodges a rock into the back of a slow truck", () => {
-    expect(downed(pilotBehindTruck(hazardFreeRoad).events)).toStrictEqual([]);
+    expect(downed(pilotBehindTruck(straight).events)).toStrictEqual([]);
     const withRock = pilotBehindTruck(
       roadWith(placedAt("rock", 1000, 0, "centre"))
     );
@@ -218,7 +218,7 @@ describe("road hazards", () => {
     (kind, id) => {
       const nearTruck = { ...closingOnTruck, truckS: 960 };
       expect(
-        downed(pilotBehindTruck(hazardFreeRoad, nearTruck).events)
+        downed(pilotBehindTruck(straight, nearTruck).events)
       ).toStrictEqual([]);
       const run = pilotBehindTruck(
         roadWith(placedAt(kind, 970, -1.8, id)),
@@ -251,9 +251,9 @@ describe("road hazards", () => {
   it.each(escapes)(
     "the pilot escaping a truck past %s stays up, as it does on a clear road",
     (_, closing, hazard) => {
-      expect(
-        downed(pilotBehindTruck(hazardFreeRoad, closing).events)
-      ).toStrictEqual([]);
+      expect(downed(pilotBehindTruck(straight, closing).events)).toStrictEqual(
+        []
+      );
       expect(
         downed(pilotBehindTruck(roadWith(hazard), closing).events)
       ).toStrictEqual([]);
@@ -263,7 +263,7 @@ describe("road hazards", () => {
   it.each(escapes)(
     "a pursuing cop escaping a truck past %s stays up, as it does on a clear road",
     (_, closing, hazard) => {
-      expect(downed(copBehindTruck(hazardFreeRoad, closing))).toStrictEqual([]);
+      expect(downed(copBehindTruck(straight, closing))).toStrictEqual([]);
       expect(downed(copBehindTruck(roadWith(hazard), closing))).toStrictEqual(
         []
       );
@@ -271,7 +271,7 @@ describe("road hazards", () => {
   );
 
   it("a pursuing cop never dodges a rock into the back of a slow truck", () => {
-    expect(downed(copBehindTruck(hazardFreeRoad))).toStrictEqual([]);
+    expect(downed(copBehindTruck(straight))).toStrictEqual([]);
     expect(
       downed(copBehindTruck(roadWith(placedAt("rock", 1000, 0, "centre"))))
     ).toStrictEqual([]);
@@ -306,6 +306,6 @@ describe("road hazards", () => {
   });
 
   it("a pilot looking at a hazard leaves the dice for jumps and fights untouched", () => {
-    expect(diceAfterPiloting(boulder)).toBe(diceAfterPiloting(hazardFreeRoad));
+    expect(diceAfterPiloting(boulder)).toBe(diceAfterPiloting(straight));
   });
 });

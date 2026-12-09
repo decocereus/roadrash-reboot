@@ -309,14 +309,14 @@ export const GarageStepper = ({
         (event.code === "ArrowLeft" || event.code === "ArrowRight") &&
         !keptByControl(event.target, event.code)
       ) {
-        step(STEP_KEYS[event.code]);
+        onPick(steppedPick(career, pick, STEP_KEYS[event.code]));
       }
     };
     globalThis.addEventListener("keydown", onKey);
     return () => {
       globalThis.removeEventListener("keydown", onKey);
     };
-  });
+  }, [career, onPick, pick]);
   return (
     <Pager
       className="absolute bottom-16 left-6"

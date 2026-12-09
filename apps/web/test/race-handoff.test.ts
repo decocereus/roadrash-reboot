@@ -59,77 +59,197 @@ const soloDoor = (...kinds: readonly SoloDoorEvent["kind"][]) =>
 const room = (...events: readonly RoomEvent<Ride>[]) =>
   walk(stepRoom<Ride>, FIRST_ROOM, events);
 
-const sequences = <Item>(
-  items: readonly Item[],
-  length: number
-): readonly (readonly Item[])[] =>
-  length === 0
-    ? [[]]
-    : sequences(items, length - 1).flatMap((head) =>
-        items.map((item) => [...head, item])
-      );
+interface SoloProbe {
+  readonly closed: boolean;
+  readonly door: boolean;
+  readonly ready: boolean;
+  readonly built: boolean;
+  readonly slack: number;
+  readonly started: boolean;
+  readonly state: SoloDoorHandoff<Ride>;
+}
 
-const countOf = (items: readonly string[], item: string): number =>
-  items.filter((each) => each === item).length;
+const soloProbeKey = (probe: SoloProbe): string =>
+  `${probe.state.kind}:${Number(probe.ready)}${Number(probe.built)}${Number(probe.door)}${Number(probe.closed)}${Number(probe.started)}:${probe.slack}`;
 
-const upToEffect = <Event>(
-  events: readonly Event[],
-  run: (prefix: readonly Event[]) => readonly string[],
-  effect: string
-): readonly Event[] =>
-  events.slice(
-    0,
-    events.findIndex((_, end) =>
-      run(events.slice(0, end + 1)).includes(effect)
-    ) + 1
-  );
-
-const soloDoorRulesHold = (
-  events: readonly SoloDoorEvent["kind"][]
-): boolean => {
-  const { effects } = soloDoor(...events);
-  const toStart = upToEffect(
-    events,
-    (prefix) => soloDoor(...prefix).effects,
-    "start"
-  );
-  const startRules =
-    !effects.includes("start") ||
-    (toStart.includes("gameReady") &&
-      toStart.includes("built") &&
-      toStart.includes("doorElapsed") &&
-      !toStart.includes("closed"));
-  return (
-    countOf(effects, "start") < 2 &&
-    countOf(effects, "prepare") <= 1 + countOf(events, "retry") &&
-    startRules
-  );
+const checkSoloEdge = (
+  current: SoloProbe,
+  kind: SoloDoorEvent["kind"],
+  bad: string[]
+): SoloProbe => {
+  const { effect, state } = stepSoloDoor(current.state, { kind });
+  const ready = current.ready || kind === "gameReady";
+  const built = current.built || kind === "built";
+  const door = current.door || kind === "doorElapsed";
+  const closed = current.closed || kind === "closed";
+  const slack =
+    current.slack +
+    (kind === "retry" ? 1 : 0) -
+    (effect?.kind === "prepare" ? 1 : 0);
+  if (slack < 0) {
+    bad.push(`extra prepare from ${current.state.kind} on ${kind}`);
+  }
+  if (effect?.kind === "start") {
+    if (current.started) {
+      bad.push(`second start from ${current.state.kind} on ${kind}`);
+    }
+    if (!(ready && built && door && !closed)) {
+      bad.push(`premature start from ${current.state.kind} on ${kind}`);
+    }
+  }
+  return {
+    built,
+    closed,
+    door,
+    ready,
+    slack: Math.min(2, Math.max(0, slack)),
+    started: current.started || effect?.kind === "start",
+    state,
+  };
 };
 
-const roomRulesHold = (events: readonly RoomEvent<Ride>[]): boolean => {
-  const { effects } = room(...events);
-  const reported = effects.includes("reportLoaded");
-  const started = effects.includes("start");
-  const kindsUpTo = (effect: string): readonly string[] =>
-    upToEffect(events, (prefix) => room(...prefix).effects, effect).map(
-      (event) => event.kind
-    );
-  const toReport = kindsUpTo("reportLoaded");
-  const toStart = kindsUpTo("start");
-  return (
-    countOf(effects, "prepare") < 2 &&
-    countOf(effects, "reportLoaded") < 2 &&
-    countOf(effects, "start") < 2 &&
-    !(effects.includes("leave") && (reported || started)) &&
-    (!reported ||
-      (toReport.includes("raceBegun") &&
-        toReport.includes("built") &&
-        toReport.includes("doorElapsed"))) &&
-    (!started ||
-      (effects.indexOf("reportLoaded") < effects.indexOf("start") &&
-        toStart.at(-1) === "roomRacing"))
-  );
+const soloDoorViolations = (): readonly string[] => {
+  const kinds = [...soloDoorSignals, ...preparedRaces];
+  const initial: SoloProbe = {
+    built: false,
+    closed: false,
+    door: false,
+    ready: false,
+    slack: 1,
+    started: false,
+    state: FIRST_SOLO_DOOR,
+  };
+  const seen = new Set<string>([soloProbeKey(initial)]);
+  const queue: SoloProbe[] = [initial];
+  const bad: string[] = [];
+  for (const current of queue) {
+    for (const kind of kinds) {
+      const next = checkSoloEdge(current, kind, bad);
+      const key = soloProbeKey(next);
+      if (!seen.has(key)) {
+        seen.add(key);
+        queue.push(next);
+      }
+    }
+  }
+  return bad;
 };
+
+interface RoomProbe {
+  readonly begun: boolean;
+  readonly built: boolean;
+  readonly door: boolean;
+  readonly left: boolean;
+  readonly prepared: boolean;
+  readonly reported: boolean;
+  readonly started: boolean;
+  readonly state: RoomHandoff<Ride>;
+}
+
+const roomProbeKey = (probe: RoomProbe): string =>
+  `${probe.state.kind}:${Number(probe.begun)}${Number(probe.built)}${Number(probe.door)}${Number(probe.prepared)}${Number(probe.reported)}${Number(probe.started)}${Number(probe.left)}`;
+
+const recordRoomErrors = (
+  current: RoomProbe,
+  next: RoomProbe,
+  eventKind: RoomEvent<Ride>["kind"],
+  effectKind: string | undefined,
+  bad: string[]
+): void => {
+  if (effectKind === "prepare" && current.prepared) {
+    bad.push(`second prepare from ${current.state.kind} on ${eventKind}`);
+  }
+  if (
+    effectKind === "reportLoaded" &&
+    (current.reported || !(next.begun && next.built && next.door))
+  ) {
+    bad.push(`bad reportLoaded from ${current.state.kind} on ${eventKind}`);
+  }
+  if (
+    effectKind === "start" &&
+    (current.started || !current.reported || eventKind !== "roomRacing")
+  ) {
+    bad.push(`bad start from ${current.state.kind} on ${eventKind}`);
+  }
+  if (next.left && (next.reported || next.started)) {
+    bad.push(`left and reported/started on ${eventKind}`);
+  }
+};
+
+const checkRoomEdge = (
+  current: RoomProbe,
+  event: RoomEvent<Ride>,
+  bad: string[]
+): RoomProbe => {
+  const { effect, state } = stepRoom(current.state, event);
+  const next: RoomProbe = {
+    begun: current.begun || event.kind === "raceBegun",
+    built: current.built || event.kind === "built",
+    door: current.door || event.kind === "doorElapsed",
+    left: current.left || effect?.kind === "leave",
+    prepared: current.prepared || effect?.kind === "prepare",
+    reported: current.reported || effect?.kind === "reportLoaded",
+    started: current.started || effect?.kind === "start",
+    state,
+  };
+  recordRoomErrors(current, next, event.kind, effect?.kind, bad);
+  return next;
+};
+
+const roomViolations = (): readonly string[] => {
+  const events: readonly RoomEvent<Ride>[] = [
+    BEGUN,
+    ...[...roomSignals, ...preparedRaces].map((kind) => ({ kind })),
+  ];
+  const initial: RoomProbe = {
+    begun: false,
+    built: false,
+    door: false,
+    left: false,
+    prepared: false,
+    reported: false,
+    started: false,
+    state: FIRST_ROOM,
+  };
+  const seen = new Set<string>([roomProbeKey(initial)]);
+  const queue: RoomProbe[] = [initial];
+  const bad: string[] = [];
+  for (const current of queue) {
+    for (const event of events) {
+      const next = checkRoomEdge(current, event, bad);
+      const key = roomProbeKey(next);
+      if (!seen.has(key)) {
+        seen.add(key);
+        queue.push(next);
+      }
+    }
+  }
+  return bad;
+};
+
+describe("the race a preparation leaves", () => {
+  it("keeps the race once built, drops it before build, and leaves cancelled undecided", () => {
+    expect([
+      preparedRace(failedAt("dress")),
+      preparedRace(failedAt("build")),
+      preparedRace(failedAt("compile")),
+      preparedRace(failedAt("warm")),
+      preparedRace({ kind: "ready" }),
+      preparedRace({ kind: "timedOut" }),
+      preparedRace({ kind: "lost" }),
+      preparedRace({ kind: "cancelled" }),
+    ]).toStrictEqual([
+      "missing",
+      "missing",
+      "built",
+      "built",
+      "built",
+      "built",
+      "built",
+      "cancelled",
+    ]);
+  });
+});
 
 describe("a solo race at the door", () => {
   it("waits for the game before it prepares", () => {
@@ -230,11 +350,8 @@ describe("a solo race at the door", () => {
     ).toStrictEqual(["prepare"]);
   });
 
-  it("keeps the rules in every order of its events", () => {
-    const kinds = [...soloDoorSignals, ...preparedRaces];
-    expect(
-      sequences(kinds, 6).filter((events) => !soloDoorRulesHold(events))
-    ).toStrictEqual([]);
+  it("keeps the rules in every reachable order of its events", () => {
+    expect(soloDoorViolations()).toStrictEqual([]);
   });
 });
 
@@ -350,14 +467,8 @@ describe("a room's handoff", () => {
     ).toStrictEqual(["prepare"]);
   });
 
-  it("keeps the rules in every order of its events", () => {
-    const events: readonly RoomEvent<Ride>[] = [
-      BEGUN,
-      ...[...roomSignals, ...preparedRaces].map((kind) => ({ kind })),
-    ];
-    expect(
-      sequences(events, 6).filter((run) => !roomRulesHold(run))
-    ).toStrictEqual([]);
+  it("keeps the rules in every reachable order of its events", () => {
+    expect(roomViolations()).toStrictEqual([]);
   });
 });
 

@@ -13,7 +13,7 @@ import { createShading } from "../src/game/cel.ts";
 import { paletteOf } from "../src/game/figure-rig.ts";
 import type { SeatFit } from "../src/game/figure-seating.ts";
 import { lookOf } from "../src/game/looks.ts";
-import { createRiderFigure, unfitted } from "../src/game/rider-figure.ts";
+import { fitSeat } from "../src/game/rider-figure.ts";
 import { artFile } from "./art-files.ts";
 import pullArt from "./pull-art.ts";
 
@@ -72,14 +72,10 @@ const riders = await Promise.all(
 
 const fits = Object.fromEntries(
   riders.map(({ asset, url }) => {
-    const figure = createRiderFigure(asset, shading, paletteOf(0), unfitted);
+    const raw = fitSeat(asset, shading, paletteOf(0), bikes);
     const byModel = Object.fromEntries(
-      bikes.map(({ deck, fit, model }) => [
-        model,
-        fitPlaced(figure.fitSeat(fit, deck)),
-      ])
+      Object.entries(raw).map(([model, fit]) => [model, fitPlaced(fit)])
     );
-    figure.dispose();
     return [url, byModel];
   })
 );

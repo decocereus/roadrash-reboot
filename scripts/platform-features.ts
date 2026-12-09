@@ -113,6 +113,7 @@ export const platformFeatures: readonly FeatureEntry[] = [
     id: "renderer-core",
     kind: "platform",
     owns: [
+      "apps/web/src/game/canvas-host.ts",
       "apps/web/src/game/game.ts",
       "apps/web/src/game/frame-loop.ts",
       "apps/web/src/game/fixed-tick.ts",

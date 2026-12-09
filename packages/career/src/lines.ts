@@ -1,13 +1,7 @@
-import { celebrityRiders } from "@racer/content/celebrities";
 import { ordinaryRiders } from "@racer/content/riders";
 import { byId } from "@racer/content/rows";
 import { isCelebrity } from "@racer/sim/cast";
-import type {
-  CelebrityRivalId,
-  OfficerId,
-  OrdinaryRivalId,
-  RivalId,
-} from "@racer/sim/cast";
+import type { OfficerId, OrdinaryRivalId, RivalId } from "@racer/sim/cast";
 
 import type { CareerRaceSetup } from "./field.ts";
 import { holdsItAgainstPlayer, memoryStrength } from "./memory.ts";
@@ -24,11 +18,6 @@ export interface RivalLines {
 export const rivalLines: Readonly<Record<OrdinaryRivalId, RivalLines>> = byId(
   ordinaryRiders,
   ({ lines }) => lines
-);
-
-const celebrityBios: Readonly<Record<CelebrityRivalId, string>> = byId(
-  celebrityRiders,
-  ({ bio }) => bio
 );
 
 export const officerLines = {
@@ -49,10 +38,10 @@ export interface RivalLine {
   readonly text: string;
 }
 
-const tauntFrom = (career: CareerState, rival: RivalId): RivalLine => {
-  if (isCelebrity(rival)) {
-    return { rival, text: celebrityBios[rival] };
-  }
+const isOrdinary = (rival: RivalId): rival is OrdinaryRivalId =>
+  !isCelebrity(rival);
+
+const tauntFrom = (career: CareerState, rival: OrdinaryRivalId): RivalLine => {
   const lines = rivalLines[rival];
   return {
     rival,
@@ -66,7 +55,7 @@ export const preRaceLine = (
   career: CareerState,
   setup: CareerRaceSetup
 ): RivalLine | null => {
-  const speakers = setup.field.filter((rival) => !isCelebrity(rival));
+  const speakers = setup.field.filter(isOrdinary);
   const [speaker] = speakers.toSorted((left, right) => {
     const strength =
       memoryStrength(career.memory[right]) -
@@ -93,7 +82,8 @@ export const resultLine = (outcome: RaceOutcome): RivalLine | null => {
     return null;
   }
   const beaten =
-    spot === 0 || neighbour.fate === "busted" || neighbour.fate === "wrecked";
+    outcome.result === "finished" &&
+    (spot === 0 || neighbour.fate === "busted" || neighbour.fate === "wrecked");
   const lines = rivalLines[neighbour.racer];
   return {
     rival: neighbour.racer,

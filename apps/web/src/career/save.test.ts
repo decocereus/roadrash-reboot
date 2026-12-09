@@ -7,8 +7,11 @@ import type { CareerState } from "@racer/career/state";
 import { repairBill } from "@racer/career/tables";
 import { describe, expect, it, onTestFinished } from "vitest";
 
-import type { SaveStorageFailed } from "./save-storage-error.ts";
-import type { SaveLocks, SaveStorage } from "./save-storage.ts";
+import type {
+  SaveLocks,
+  SaveStorage,
+  SaveStorageFailed,
+} from "./save-storage.ts";
 import {
   BACKUP_KEY,
   careerSeedFrom,

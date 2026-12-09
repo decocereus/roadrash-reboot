@@ -1,6 +1,11 @@
 import * as Effect from "effect/Effect";
+import * as Schema from "effect/Schema";
+import { TaggedError as TaggedErrorClass } from "effect/Schema";
 
-import { ArtReadFailed } from "./art-read-failed.ts";
+class ArtReadFailed extends TaggedErrorClass<ArtReadFailed>()("ArtReadFailed", {
+  cause: Schema.Defect(),
+  key: Schema.String,
+}) {}
 
 const IMMUTABLE = "public, max-age=31536000, immutable";
 

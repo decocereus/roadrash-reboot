@@ -11,9 +11,11 @@ import type { RacePlan } from "./game/hud.ts";
 import type { Step } from "./race-handoff.ts";
 import type { RulesLoad } from "./rules/load.ts";
 
-const rejoinChoices = ["try", "no", "taken", "flooded"] as const;
-
-export type RejoinChoice = (typeof rejoinChoices)[number];
+export type RejoinChoice =
+  | "try"
+  | "taken"
+  | "flooded"
+  | { readonly kind: "skip"; readonly raceId: string };
 
 export interface RoomVisit {
   readonly roomId: string;
@@ -325,10 +327,15 @@ const enteringFrom = (
 const entering = (
   view: View,
   event: Extract<NavigationEvent, { kind: "entered" }>
-): NavigationStep =>
-  view.screen === "boot"
-    ? enteringFrom(view, event)
-    : careerFor(view, event.save);
+): NavigationStep => {
+  if (view.screen === "boot") {
+    return enteringFrom(view, event);
+  }
+  if (event.save.status === "elsewhere" && roomAddressOf(view) === null) {
+    return to(elsewhere);
+  }
+  return careerFor(view, event.save);
+};
 
 const homeFrom = (save: SaveState): NavigationStep => {
   switch (save.status) {

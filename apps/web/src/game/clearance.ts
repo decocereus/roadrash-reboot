@@ -103,8 +103,14 @@ const gapTo = (extent: Extent, eye: THREE.Vector3): number =>
     Math.max(0, extent.bottom - eye.y, eye.y - extent.top)
   );
 
-const reaches = (unit: Unit, eye: THREE.Vector3): boolean =>
-  unit.extents.some((extent) => gapTo(extent, eye) <= CLEARANCE);
+const reaches = (unit: Unit, eye: THREE.Vector3): boolean => {
+  for (const extent of unit.extents) {
+    if (gapTo(extent, eye) <= CLEARANCE) {
+      return true;
+    }
+  }
+  return false;
+};
 
 const cellOf = (metres: number): number => Math.floor(metres / CELL);
 

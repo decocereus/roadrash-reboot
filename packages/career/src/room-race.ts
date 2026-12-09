@@ -1,11 +1,11 @@
 import type { BikeId } from "@racer/sim/bikes";
 import { firstRacers, roomSetup } from "@racer/sim/room";
+import { rosterOf } from "@racer/sim/state";
 import type { RiderId } from "@racer/sim/state";
 import { trackFor } from "@racer/track/roads";
 
 import { practiceSetup } from "./field.ts";
 import type { CareerRaceSetup, PracticeRace } from "./field.ts";
-import { createRaceLog } from "./outcome.ts";
 import { launchRules } from "./rules.ts";
 import type { RaceRules } from "./rules.ts";
 import type { RacerId } from "./state.ts";
@@ -106,10 +106,18 @@ export const byGuest = <Value>(
   values: readonly Value[]
 ): ReadonlyMap<RacerId, Value> => {
   const humans = firstRacers(setup, values.length);
-  return new Map(
-    createRaceLog(setup, me).entrants.flatMap((entrant) => {
-      const value = values[humans.indexOf(entrant.rider)];
-      return value === undefined ? [] : [[entrant.rival, value] as const];
-    })
-  );
+  const { player, rivals } = rosterOf(setup);
+  const map = new Map<RacerId, Value>();
+  for (let slot = 0; slot < setup.field.length; slot += 1) {
+    const rival = setup.field[slot];
+    const seat = rivals[slot];
+    if (rival !== undefined && seat !== undefined) {
+      const rider = seat === me ? player : seat;
+      const value = values[humans.indexOf(rider)];
+      if (value !== undefined) {
+        map.set(rival, value);
+      }
+    }
+  }
+  return map;
 };

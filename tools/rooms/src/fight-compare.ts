@@ -33,8 +33,18 @@ const decodeReport = Schema.decodeUnknownEffect(
   Schema.fromJsonString(NetworkReportSchema)
 );
 
-const worstOf = (values: readonly number[]): number | null =>
-  values.length === 0 ? null : Math.max(...values);
+const worstOf = (values: readonly number[]): number | null => {
+  if (values.length === 0) {
+    return null;
+  }
+  let worst = Number.NEGATIVE_INFINITY;
+  for (const value of values) {
+    if (value > worst) {
+      worst = value;
+    }
+  }
+  return worst;
+};
 
 const medianOf = (values: readonly number[]): number | null => {
   const sorted = values.toSorted((left, right) => left - right);

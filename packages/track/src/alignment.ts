@@ -173,11 +173,31 @@ const PIECE_TERMS = [
   "easedClimb",
 ] as const satisfies readonly (keyof TrackPiece)[];
 
-const checkAlignment = ({ leadInLength, name, pieces }: Alignment): void => {
+const checkAlignment = ({
+  leadInLength,
+  name,
+  pieces,
+  runoffLength,
+  start,
+}: Alignment): void => {
   if (!(Number.isInteger(leadInLength) && leadInLength >= 0)) {
     throw new Error(
       `${name} has a lead-in of ${leadInLength} m, and it must be a whole number of metres from 0 up.`
     );
+  }
+  if (!(Number.isFinite(runoffLength) && runoffLength >= 0)) {
+    throw new Error(
+      `${name} has a runoff of ${runoffLength} m, and it must be a finite distance from 0 up.`
+    );
+  }
+  if (
+    !(
+      Number.isFinite(start.x) &&
+      Number.isFinite(start.z) &&
+      Number.isFinite(start.heading)
+    )
+  ) {
+    throw new Error(`${name} has a non-finite start pose.`);
   }
   for (const [index, piece] of pieces.entries()) {
     if (!(Number.isFinite(piece.length) && piece.length > 0)) {

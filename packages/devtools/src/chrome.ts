@@ -4,8 +4,8 @@ import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as HttpClient from "effect/http/HttpClient";
 import * as Schema from "effect/Schema";
+import { TaggedError as TaggedErrorClass } from "effect/Schema";
 
-import { BrowserError } from "./browser-error.ts";
 import { CurrentHost } from "./browser-host.ts";
 import type {
   BrowserHost,
@@ -16,6 +16,17 @@ import type {
 import { connect } from "./cdp.ts";
 import { released } from "./cleanup.ts";
 import { ToolProcesses } from "./process.ts";
+
+export class BrowserError extends TaggedErrorClass<BrowserError>()(
+  "BrowserError",
+  {
+    browser: Schema.optionalKey(Schema.String),
+    cause: Schema.optionalKey(Schema.Defect()),
+    message: Schema.String,
+    operation: Schema.String,
+    port: Schema.optionalKey(Schema.Number),
+  }
+) {}
 
 const STARTUP_ATTEMPTS = 150;
 const STARTUP_POLL_MS = 100;

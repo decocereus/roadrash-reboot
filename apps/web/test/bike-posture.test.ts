@@ -2,7 +2,6 @@ import * as THREE from "three";
 import { describe, expect, it } from "vitest";
 
 import { modelUrls } from "../src/assets/model-urls.ts";
-import { assetParsers } from "../src/game/assets.ts";
 import { bikeModelIds } from "../src/game/bike-models.ts";
 import type { BikeModelId } from "../src/game/bike-models.ts";
 import { createShading } from "../src/game/cel.ts";
@@ -10,7 +9,7 @@ import { paletteOf } from "../src/game/figure-rig.ts";
 import { lookOf } from "../src/game/looks.ts";
 import { createRiderFigure } from "../src/game/rider-figure.ts";
 import type { Stance } from "../src/game/rider-figure.ts";
-import { artFile } from "./art-files.ts";
+import { pinnedBike, pinnedRider } from "./pinned-assets.ts";
 import { bodyOf, seatedStance } from "./seated-contacts.ts";
 
 const SETTLED = 1;
@@ -31,12 +30,10 @@ const shading = createShading(lookOf("salt-coast"));
 const [referenceRider] = modelUrls.figures;
 
 const measured = async (model: BikeModelId, stance: Partial<Stance>) => {
-  const url = modelUrls.bikes[model];
-  const { value: bike } = await assetParsers.bike(model)(artFile(url), url);
-  const { value } = await assetParsers.rider(
-    artFile(referenceRider),
-    referenceRider
-  );
+  const [bike, value] = await Promise.all([
+    pinnedBike(model),
+    pinnedRider(referenceRider),
+  ]);
   const figure = createRiderFigure(value, shading, paletteOf(0));
   figure.mount(new THREE.Object3D(), bike.fit, 0);
   for (let step = 0; step < SETTLE_STEPS; step += 1) {

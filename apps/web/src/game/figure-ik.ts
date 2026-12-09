@@ -117,8 +117,11 @@ export const swingGirdle = (grip: Grip, limit: number) => {
   const [shoulder] = bones;
   hinge
     .subVectors(shoulder.at, girdle.at)
-    .cross(bent.subVectors(grip.at, girdle.at))
-    .normalize();
+    .cross(bent.subVectors(grip.at, girdle.at));
+  if (hinge.lengthSq() <= 1e-12) {
+    return;
+  }
+  hinge.normalize();
   const angle = swingInto(
     shoulder.at,
     girdle.at,
@@ -195,22 +198,26 @@ export const reachFor = (grip: Grip, target: THREE.Vector3 = grip.at) => {
     interiorAngle(upperLength, lowerLength, span) -
     interiorAngle(upperLength, lowerLength, upper.at.distanceTo(end.at));
   shin.subVectors(end.at, lower.at);
-  hinge.subVectors(lower.at, upper.at).cross(shin).normalize();
-  const angle =
-    Math.abs(spanAfter(opening, lower.at, upper.at) - span) <=
-    Math.abs(spanAfter(-opening, lower.at, upper.at) - span)
-      ? opening
-      : -opening;
-  turnAbout(bones, 1, lower.at, spin.setFromAxisAngle(hinge, angle));
-  turnAbout(
-    bones,
-    0,
-    upper.at,
-    spin.setFromUnitVectors(
-      arm.subVectors(end.at, upper.at).normalize(),
-      toward.subVectors(target, upper.at).normalize()
-    )
-  );
+  hinge.subVectors(lower.at, upper.at).cross(shin);
+  if (hinge.lengthSq() > 1e-12) {
+    hinge.normalize();
+    const angle =
+      Math.abs(spanAfter(opening, lower.at, upper.at) - span) <=
+      Math.abs(spanAfter(-opening, lower.at, upper.at) - span)
+        ? opening
+        : -opening;
+    turnAbout(bones, 1, lower.at, spin.setFromAxisAngle(hinge, angle));
+  }
+  arm.subVectors(end.at, upper.at);
+  toward.subVectors(target, upper.at);
+  if (arm.lengthSq() > 1e-12 && toward.lengthSq() > 1e-12) {
+    turnAbout(
+      bones,
+      0,
+      upper.at,
+      spin.setFromUnitVectors(arm.normalize(), toward.normalize())
+    );
+  }
   end.turn.copy(grip.facing);
 };
 

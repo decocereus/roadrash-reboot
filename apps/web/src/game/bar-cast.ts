@@ -1,7 +1,7 @@
+import { riderBlocks } from "@racer/content/palette";
+import type { RiderBlocks } from "@racer/content/palette";
 import { carryPush, shoveRider } from "@racer/sim/lobby";
 import { GARAGE_PLINTH, PLINTH } from "@racer/sim/lobby-floor";
-import { riderBlocks } from "@racer/sim/palette";
-import type { RiderBlocks } from "@racer/sim/palette";
 import * as THREE from "three";
 
 import { poseOf } from "./assets.ts";

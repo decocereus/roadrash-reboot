@@ -27,6 +27,7 @@ export const roomRunStub = (
     names: new Map(),
     pace: () => 1,
     pressed: never("hears a key"),
+    raceId: "race-stub",
     report: never("reports"),
     reportNow: never("reports"),
     riderColours: new Map(),

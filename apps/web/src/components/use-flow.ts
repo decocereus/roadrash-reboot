@@ -1,6 +1,6 @@
 import type { PracticePick } from "@racer/career/field";
 import type { RaceRules } from "@racer/career/rules";
-import { quitRace, settleRace, startRace } from "@racer/career/settle";
+import { settleRace, startRace } from "@racer/career/settle";
 import type { Settlement } from "@racer/career/settle";
 import type { CareerState } from "@racer/career/state";
 import type { RoadId } from "@racer/career/tables";
@@ -540,7 +540,7 @@ export const useFlow = (): Flow => {
         kind: "raceSettled",
         report:
           plan.mode === "career" && career && outcome
-            ? settle(quitRace(career, outcome))
+            ? settle(settleRace(career, outcome))
             : null,
         result: "quit",
       });

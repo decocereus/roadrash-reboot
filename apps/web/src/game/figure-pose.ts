@@ -230,6 +230,9 @@ export interface Planter {
     lean: number,
     speed: number
   ) => void;
+}
+
+export interface SeatPlanter extends Planter {
   readonly settle: (
     pose: number[],
     lift: THREE.Vector3,
@@ -342,11 +345,7 @@ const gripOf = (limb: Limb, stretch: number): Grip => ({
 
 export type BodyPart = "chest" | "forearms";
 
-export const planterOf = (
-  rig: Rig,
-  seated: readonly number[],
-  bodyPointsOf: () => Readonly<Record<BodyPart, readonly ChestPoint[]>>
-): Planter => {
+const planterCoreOf = (rig: Rig, seated: readonly number[]) => {
   const chain = chainOf(rig, ["hand_l", "hand_r", "foot_l", "foot_r", "head"]);
   const jointNamed = (name: string): Joint => {
     const index = rig.bones.indexOf(boneNamed(rig.skeleton, name));
@@ -381,6 +380,103 @@ export const planterOf = (
     right: limbOf("thigh_r", "calf_r", "foot_r", null),
   };
   const reachingArms = [arms.left, arms.right];
+  const seat = new THREE.Vector3();
+  const every = [...reachingArms, legs.left, legs.right];
+  const byContact = {
+    foot_l: legs.left,
+    foot_r: legs.right,
+    hand_l: arms.left,
+    hand_r: arms.right,
+  } satisfies Record<ContactName, Grip>;
+  const without = (free: Grip) => every.filter((grip) => grip !== free);
+  const held = {
+    all: { left: every, right: every },
+    freeArm: { left: without(arms.left), right: without(arms.right) },
+    freeLeg: { left: without(legs.left), right: without(legs.right) },
+    none: { left: [], right: [] },
+  } satisfies Record<Planted, Sided<readonly Grip[]>>;
+  const planter: Planter = {
+    plant(pose, lift, stance, side, lean, speed) {
+      const grips = sideOf(held[plantedIn(stance)], side);
+      if (grips.length === 0) {
+        return;
+      }
+      placeChain(chain, pose, lift);
+      for (const grip of grips) {
+        swingGirdle(grip, GIRDLE_SWING);
+      }
+      leanToward(torso, above, PITCH_FORWARD, grips, TORSO_LEAN);
+      writeLocal(chain, pose, torso);
+      const inside = lean < 0 ? legs.left : legs.right;
+      const foot = footDown(lean, speed);
+      const knee = kneeOut(lean, speed);
+      for (const grip of grips) {
+        if (grip === inside && foot > 0) {
+          footTarget.set(
+            grip.at.x + Math.sign(grip.at.x) * FOOT_SIDE * foot,
+            grip.at.y - FOOT_DROP * foot,
+            grip.at.z - FOOT_FORWARD * foot
+          );
+          reachFor(grip, footTarget);
+        } else {
+          reachFor(grip);
+        }
+        if (grip === inside && knee > 0) {
+          swingKneeOut(grip, KNEE_FORWARD, KNEE_SWING * knee);
+        }
+        const { bones, girdle } = grip.limb;
+        if (girdle) {
+          writeLocal(chain, pose, girdle);
+        }
+        for (const joint of bones) {
+          writeLocal(chain, pose, joint);
+        }
+      }
+    },
+    seatOn(fit, contacts, seatedOn, hip) {
+      placeChain(chain, seatedOn, origin);
+      for (const name of contactNames) {
+        const grip = byContact[name];
+        grip.facing.copy(grip.limb.bones[2].turn);
+        grip.at
+          .copy(contacts[name])
+          .applyQuaternion(grip.facing)
+          .negate()
+          .add(fit[name])
+          .sub(fit.seat);
+      }
+      leanToward(torso, above, PITCH_FORWARD, reachingArms, TORSO_LEAN);
+      let slide = 0;
+      for (const arm of reachingArms) {
+        reaching.subVectors(arm.at, arm.limb.bones[0].at);
+        const room = arm.reach ** 2 - reaching.x ** 2 - reaching.y ** 2;
+        if (room > 0) {
+          slide = Math.max(slide, -reaching.z - Math.sqrt(room));
+        }
+      }
+      hip.copy(fit.seat);
+      hip.z -= slide;
+      for (const grip of every) {
+        grip.at.z += slide;
+      }
+      seat.copy(hip);
+    },
+  };
+  return { above, chain, planter, reachingArms, seat, torso };
+};
+
+export const planterOf = (rig: Rig, seated: readonly number[]): Planter =>
+  planterCoreOf(rig, seated).planter;
+
+export const seatPlanterOf = (
+  rig: Rig,
+  seated: readonly number[],
+  bodyPointsOf: () => Readonly<Record<BodyPart, readonly ChestPoint[]>>
+): SeatPlanter => {
+  const { above, chain, planter, reachingArms, seat, torso } = planterCoreOf(
+    rig,
+    seated
+  );
   const onChain = (points: readonly ChestPoint[]) =>
     points.flatMap(({ give, pulls }) => {
       const held = pulls.flatMap(({ at, bone, weight }) => {
@@ -420,7 +516,6 @@ export const planterOf = (
     }
     return chestAt;
   };
-  const seat = new THREE.Vector3();
   const placedAt = (pose: readonly number[], lift: THREE.Vector3) => {
     placeChain(chain, pose, lift);
     for (const arm of reachingArms) {
@@ -448,58 +543,8 @@ export const planterOf = (
     }
     return back < 0 || !lie || down === Infinity ? back : down;
   };
-  const every = [...reachingArms, legs.left, legs.right];
-  const byContact = {
-    foot_l: legs.left,
-    foot_r: legs.right,
-    hand_l: arms.left,
-    hand_r: arms.right,
-  } satisfies Record<ContactName, Grip>;
-  const without = (free: Grip) => every.filter((grip) => grip !== free);
-  const held = {
-    all: { left: every, right: every },
-    freeArm: { left: without(arms.left), right: without(arms.right) },
-    freeLeg: { left: without(legs.left), right: without(legs.right) },
-    none: { left: [], right: [] },
-  } satisfies Record<Planted, Sided<readonly Grip[]>>;
   return {
-    plant(pose, lift, stance, side, lean, speed) {
-      const grips = sideOf(held[plantedIn(stance)], side);
-      if (grips.length === 0) {
-        return;
-      }
-      placeChain(chain, pose, lift);
-      for (const grip of grips) {
-        swingGirdle(grip, GIRDLE_SWING);
-      }
-      leanToward(torso, above, PITCH_FORWARD, grips, TORSO_LEAN);
-      writeLocal(chain, pose, torso);
-      const inside = lean < 0 ? legs.left : legs.right;
-      const foot = footDown(lean, speed);
-      const knee = kneeOut(lean, speed);
-      for (const grip of grips) {
-        if (grip === inside && foot > 0) {
-          footTarget.set(
-            grip.at.x + Math.sign(grip.at.x) * FOOT_SIDE * foot,
-            grip.at.y - FOOT_DROP * foot,
-            grip.at.z - FOOT_FORWARD * foot
-          );
-          reachFor(grip, footTarget);
-        } else {
-          reachFor(grip);
-        }
-        if (grip === inside && knee > 0) {
-          swingKneeOut(grip, KNEE_FORWARD, KNEE_SWING * knee);
-        }
-        const { bones, girdle } = grip.limb;
-        if (girdle) {
-          writeLocal(chain, pose, girdle);
-        }
-        for (const joint of bones) {
-          writeLocal(chain, pose, joint);
-        }
-      }
-    },
+    ...planter,
     reachShortOf(pose, lift) {
       placedAt(pose, lift);
       let short = -Infinity;
@@ -510,34 +555,6 @@ export const planterOf = (
         );
       }
       return short;
-    },
-    seatOn(fit, contacts, seatedOn, hip) {
-      placeChain(chain, seatedOn, origin);
-      for (const name of contactNames) {
-        const grip = byContact[name];
-        grip.facing.copy(grip.limb.bones[2].turn);
-        grip.at
-          .copy(contacts[name])
-          .applyQuaternion(grip.facing)
-          .negate()
-          .add(fit[name])
-          .sub(fit.seat);
-      }
-      leanToward(torso, above, PITCH_FORWARD, reachingArms, TORSO_LEAN);
-      let slide = 0;
-      for (const arm of reachingArms) {
-        reaching.subVectors(arm.at, arm.limb.bones[0].at);
-        const room = arm.reach ** 2 - reaching.x ** 2 - reaching.y ** 2;
-        if (room > 0) {
-          slide = Math.max(slide, -reaching.z - Math.sqrt(room));
-        }
-      }
-      hip.copy(fit.seat);
-      hip.z -= slide;
-      for (const grip of every) {
-        grip.at.z += slide;
-      }
-      seat.copy(hip);
     },
     settle(pose, lift, lie, deck) {
       for (let pass = 0; pass < SETTLE_PASSES; pass += 1) {

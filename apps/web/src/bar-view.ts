@@ -1,4 +1,4 @@
-import { riderBlocks } from "@racer/sim/palette";
+import { riderBlocks } from "@racer/content/palette";
 
 const barSpots = ["garage"] as const;
 export type BarSpot = (typeof barSpots)[number];

@@ -1,5 +1,6 @@
 import { celebrityRiders } from "@racer/content/celebrities";
 import type { CelebrityRider } from "@racer/content/celebrities";
+import { POLICE_COLOURS } from "@racer/content/palette";
 import { ordinaryRiders } from "@racer/content/riders";
 import type { OrdinaryRider } from "@racer/content/riders";
 import { byId, idsOf } from "@racer/content/rows";
@@ -11,7 +12,6 @@ import { bikes } from "./bikes.ts";
 import type { BikeId } from "./bikes.ts";
 import { difficulties } from "./difficulty.ts";
 import type { Tier } from "./difficulty.ts";
-import { POLICE_COLOURS } from "./palette.ts";
 import type { OfficerProfile, RivalSetup, WeaponKind } from "./state.ts";
 
 export type { RegionId } from "@racer/track/regions";
