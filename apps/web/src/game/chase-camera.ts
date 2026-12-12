@@ -13,8 +13,6 @@ const SPEED_SHAKE = 0.035;
 const TUCK_DROP = 0.24;
 const TUCK_FOLLOW = 4;
 const HORIZON_DOWN_FRAME = 0.34;
-const RIDER_BASE_DOWN_FRAME = 0.685;
-const RIDER_HEIGHT_IN_FRAME = 0.27;
 const RIDER_TOP = 1.85;
 const REAR_WHEEL_BEHIND = 0.75;
 const SIDEWAYS_FOLLOW = 0.75;
@@ -33,13 +31,11 @@ interface Rig {
   readonly height: number;
 }
 
-const frameRig = (): Rig => {
+const frameRig = (base: number, height: number): Rig => {
   const span = 2 * Math.tan(THREE.MathUtils.degToRad(FIELD_OF_VIEW) / 2);
   const pitch = Math.atan(span * (0.5 - HORIZON_DOWN_FRAME));
-  const toBase = pitch + Math.atan(span * (RIDER_BASE_DOWN_FRAME - 0.5));
-  const toTop =
-    pitch +
-    Math.atan(span * (RIDER_BASE_DOWN_FRAME - RIDER_HEIGHT_IN_FRAME - 0.5));
+  const toBase = pitch + Math.atan(span * (base - 0.5));
+  const toTop = pitch + Math.atan(span * (base - height - 0.5));
   const distance =
     (RIDER_TOP + REAR_WHEEL_BEHIND * Math.tan(toBase)) /
     (Math.tan(toBase) - Math.tan(toTop));
@@ -51,6 +47,7 @@ const frameRig = (): Rig => {
 };
 
 export interface Subject {
+  seated: boolean;
   s: number;
   x: number;
   air: number;
@@ -73,7 +70,9 @@ const smoothstep = (edge0: number, edge1: number, value: number): number => {
 };
 
 export const createChaseCamera = (): ChaseCamera => {
-  const rig = frameRig();
+  const riding = frameRig(0.715, 0.345);
+  const dismounted = frameRig(0.685, 0.27);
+  let { distance } = riding;
   const camera = new THREE.PerspectiveCamera(FIELD_OF_VIEW, 1, 0.3, 6000);
   camera.rotation.order = "YXZ";
   const point: TrackPoint = { heading: 0, slope: 0, x: 0, y: 0, z: 0 };
@@ -115,6 +114,8 @@ export const createChaseCamera = (): ChaseCamera => {
     },
     update(track, subject, seconds) {
       const follow = settled ? Math.min(1, seconds * 12) : 1;
+      const rig = subject.seated ? riding : dismounted;
+      distance += (rig.distance - distance) * follow;
       sideways += (subject.x * SIDEWAYS_FOLLOW - sideways) * follow;
       tuck += (subject.tuck - tuck) * Math.min(1, seconds * TUCK_FOLLOW);
       const wantedHeight =
@@ -135,10 +136,9 @@ export const createChaseCamera = (): ChaseCamera => {
       }
 
       placeOnGround(track, subject.s, sideways, point);
-      const backX = point.x - Math.sin(point.heading) * rig.distance;
-      const backZ = point.z + Math.cos(point.heading) * rig.distance;
-      const floor =
-        heightAt(track, subject.s - rig.distance) + GROUND_CLEARANCE;
+      const backX = point.x - Math.sin(point.heading) * distance;
+      const backZ = point.z + Math.cos(point.heading) * distance;
+      const floor = heightAt(track, subject.s - distance) + GROUND_CLEARANCE;
       shake = Math.max(0, shake - seconds * 2.4);
       settleDip(seconds);
       const buffet = smoothstep(

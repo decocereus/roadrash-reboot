@@ -65,15 +65,27 @@ const drawn = (object: THREE.Object3D): boolean =>
 const rideTo = (
   world: World,
   track: Track,
-  subject: { readonly s: number; readonly x: number; readonly air?: number }
+  subject: {
+    readonly s: number;
+    readonly x: number;
+    readonly air?: number;
+    readonly seated?: boolean;
+  }
 ): THREE.Vector3 => {
   const chase = createChaseCamera();
   chase.update(
     track,
-    { air: subject.air ?? 0, s: subject.s, speed: 20, tuck: 0, x: subject.x },
+    {
+      air: subject.air ?? 0,
+      s: subject.s,
+      seated: subject.seated ?? true,
+      speed: 20,
+      tuck: 0,
+      x: subject.x,
+    },
     1 / 60
   );
-  world.follow(chase.camera, subject.s);
+  world.follow(chase.camera, subject.s, subject.seated);
   return chase.camera.position.clone();
 };
 
@@ -127,6 +139,28 @@ const standing = ({ mesh, vertices }: Post): boolean => {
 describe("the roadside clears the chase camera", () => {
   stubCanvases();
 
+  it("frames a full-height rider above the speedometer at rest and at speed", () => {
+    const track = trackFor("breakwater-run");
+    for (const speed of [0, 40, 75]) {
+      const chase = createChaseCamera();
+      chase.resize(1512, 773);
+      chase.update(
+        track,
+        { air: 0, s: 20, seated: true, speed, tuck: 0, x: 0 },
+        1
+      );
+      chase.camera.updateMatrixWorld();
+      const helmet = footOf(track, 20, 0);
+      helmet.y += 1.85;
+      const tyre = footOf(track, 19.25, 0);
+      const top = (1 - helmet.project(chase.camera).y) / 2;
+      const base = (1 - tyre.project(chase.camera).y) / 2;
+      expect(base).toBeLessThan(0.73);
+      expect(base - top).toBeGreaterThan(0.28);
+      expect(top).toBeGreaterThan(0.34);
+    }
+  });
+
   it("hides the chevron, board and post together, on either side of the road, while a rider running wide puts the camera at it, and puts both back once the camera has passed", () => {
     const track = trackFor("slag-row");
     const world = createWorld(track, fakeWorldAssets());
@@ -166,7 +200,7 @@ describe("the roadside clears the chase camera", () => {
     const across = instancesAt(world, footOf(track, 701.0156, -10.1369));
     expect([pine.length, across.length]).toStrictEqual([3, 3]);
 
-    const eye = rideTo(world, track, { s: 704.88, x: 7.7559 });
+    const eye = rideTo(world, track, { s: 704.88, seated: false, x: 7.7559 });
     expect(horizontal(eye, foot)).toBeGreaterThan(4.5);
     expect([...hidden(pine), ...intact(across)]).toStrictEqual([
       true,
@@ -178,6 +212,26 @@ describe("the roadside clears the chase camera", () => {
     ]);
 
     rideTo(world, track, { s: 730, x: 2 });
+    expect(intact(pine)).toStrictEqual([true, true, true]);
+    world.dispose();
+  });
+
+  it("clears the sightline to a fallen rider, then restores the pine when the camera closes in", () => {
+    const track = trackFor("ridge-road");
+    const world = createWorld(track, fakeWorldAssets());
+    const foot = footOf(track, 700.3308, 8.5107);
+    const pine = instancesAt(world, foot);
+    const chase = createChaseCamera();
+    const s = 702.5;
+    chase.update(
+      track,
+      { air: 0, s, seated: false, speed: 0, tuck: 0, x: 7.7559 },
+      1
+    );
+    expect(horizontal(chase.camera.position, foot)).toBeGreaterThan(6);
+    world.follow(chase.camera, s, false);
+    expect(hidden(pine)).toStrictEqual([true, true, true]);
+    world.follow(chase.camera, s, true);
     expect(intact(pine)).toStrictEqual([true, true, true]);
     world.dispose();
   });
@@ -346,7 +400,11 @@ describe("the roadside clears the chase camera", () => {
         chase.camera.updateProjectionMatrix();
         for (let s = 30; s < track.length - 30; s += 2) {
           const x = side * (roadHalfWidthAt(track, s) - 1);
-          chase.update(track, { air: 0, s, speed: 40, tuck: 0, x }, 1 / 60);
+          chase.update(
+            track,
+            { air: 0, s, seated: true, speed: 40, tuck: 0, x },
+            1 / 60
+          );
           world.follow(chase.camera, s);
           chase.camera.updateMatrixWorld();
           view.setFromProjectionMatrix(

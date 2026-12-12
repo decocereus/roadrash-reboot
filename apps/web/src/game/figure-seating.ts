@@ -66,6 +66,52 @@ export interface SeatFit {
   readonly slide: readonly number[];
 }
 
+const SEAT_SCALE = 1_000_000;
+
+const packedHang = ({ share, spine }: Hung) => [share, ...spine];
+
+export const packSeat = (fit: SeatFit) =>
+  [
+    fit.elbowsIn,
+    ...fit.rest,
+    ...fit.tuck,
+    ...fit.slide,
+    ...packedHang(fit.hang.left),
+    ...packedHang(fit.hang.right),
+    ...packedHang(fit.tuckedHang.left),
+    ...packedHang(fit.tuckedHang.right),
+  ].map((value) => Math.round(value * SEAT_SCALE));
+
+export const unpackSeat = (row: readonly number[]): SeatFit => {
+  let offset = 0;
+  const read = () => {
+    const value = row[offset];
+    offset += 1;
+    if (value === undefined) {
+      throw new Error("Incomplete seat fit. Run pnpm seating.");
+    }
+    return value / SEAT_SCALE;
+  };
+  const spine = () => [read(), read(), read(), read()];
+  const hang = () => ({ share: read(), spine: spine() });
+  const elbowsIn = read();
+  const rest = spine();
+  const tuck = spine();
+  const slide = [read(), read(), read()];
+  const left = hang();
+  const right = hang();
+  const tuckedLeft = hang();
+  const tuckedRight = hang();
+  return {
+    elbowsIn,
+    hang: { left, right },
+    rest,
+    slide,
+    tuck,
+    tuckedHang: { left: tuckedLeft, right: tuckedRight },
+  };
+};
+
 export interface Seating {
   readonly riding: Riding;
   readonly tuckSlide: THREE.Vector3;

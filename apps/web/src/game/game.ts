@@ -499,7 +499,7 @@ const startGame = (
       pickFarRiders(cast.views, stage.me, chase.camera, canvas.clientHeight);
     }
     frame.profiler?.lap("camera");
-    stage.world.follow(chase.camera, cast.subject.s);
+    stage.world.follow(chase.camera, cast.subject.s, cast.subject.seated);
     stage.world.showRoadLife(stage.race.view, cast.subject.s);
     light();
     frame.profiler?.lap("world");

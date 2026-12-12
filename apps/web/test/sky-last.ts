@@ -98,7 +98,11 @@ export const run = async (): Promise<Frame[]> => {
     for (const share of shares) {
       const s = track.length * share;
       for (let step = 0; step < SETTLE_FRAMES; step += 1) {
-        chase.update(track, { air: 0, s, speed: 20, tuck: 0, x: 0 }, 1 / 60);
+        chase.update(
+          track,
+          { air: 0, s, seated: true, speed: 20, tuck: 0, x: 0 },
+          1 / 60
+        );
       }
       world.follow(chase.camera, s);
       for (const hour of hours) {

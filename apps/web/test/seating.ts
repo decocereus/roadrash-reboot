@@ -11,6 +11,7 @@ import { BIKE_TURN } from "../src/game/bike-fit.ts";
 import { bikeModelIds } from "../src/game/bike-models.ts";
 import { createShading } from "../src/game/cel.ts";
 import { paletteOf } from "../src/game/figure-rig.ts";
+import { packSeat, unpackSeat } from "../src/game/figure-seating.ts";
 import type { SeatFit } from "../src/game/figure-seating.ts";
 import { lookOf } from "../src/game/looks.ts";
 import { fitSeat } from "../src/game/rider-figure.ts";
@@ -74,7 +75,16 @@ const fits = Object.fromEntries(
   riders.map(({ asset, url }) => {
     const raw = fitSeat(asset, shading, paletteOf(0), bikes);
     const byModel = Object.fromEntries(
-      Object.entries(raw).map(([model, fit]) => [model, fitPlaced(fit)])
+      Object.entries(raw).map(([model, fit]) => {
+        const rounded = fitPlaced(fit);
+        const packed = packSeat(rounded);
+        if (!isDeepStrictEqual(unpackSeat(packed), rounded)) {
+          throw new Error(
+            `The stored pose differs from the solver on ${model}.`
+          );
+        }
+        return [model, packed];
+      })
     );
     return [url, byModel];
   })

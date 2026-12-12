@@ -7,7 +7,7 @@ import { describe, expect, it } from "vitest";
 
 import { createBikes } from "../src/game/actors.ts";
 import type { Assets, ModelParts } from "../src/game/assets.ts";
-import { bikeModelFor, bikeModelIds } from "../src/game/bike-models.ts";
+import { bikeLookFor, bikeModelIds } from "../src/game/bike-models.ts";
 import { createShading } from "../src/game/cel.ts";
 import type { Shading } from "../src/game/cel.ts";
 import { disposeTree } from "../src/game/dispose.ts";
@@ -234,8 +234,7 @@ describe("bike models", () => {
       assets,
       shading,
       field.map((bikeId) => ({
-        model: bikeModelFor(bikeId),
-        paint: 0,
+        ...bikeLookFor(bikeId),
         police: false,
       }))
     );

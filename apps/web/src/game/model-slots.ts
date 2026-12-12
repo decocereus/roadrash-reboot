@@ -15,7 +15,7 @@ type SlotPolicy =
 
 const slotPolicies = {
   accent: { gloss: 0.6, kind: "painted" },
-  armour: { colour: "#231d30", gloss: 0, kind: "fixed" },
+  armour: { colour: "#343444", gloss: 0.25, kind: "fixed" },
   atlas: { colour: "#ffffff", gloss: 0, kind: "fixed" },
   body: { gloss: 1, kind: "painted" },
   boot: { colour: "#15121c", gloss: 0, kind: "fixed" },
@@ -28,13 +28,13 @@ const slotPolicies = {
   light_head: { colour: "#fff7d6", kind: "lamp", strength: 1.5 },
   light_ind: { colour: "#ff9a1f", kind: "lamp", strength: 1.6 },
   light_tail: { colour: RED, kind: "lamp", strength: 2.4 },
-  metal: { colour: "#8f93ad", gloss: 0.5, kind: "fixed" },
+  metal: { colour: "#9da6b6", gloss: 0.8, kind: "fixed" },
   plate: { colour: "#ece6d8", gloss: 0, kind: "fixed" },
   seat: { colour: "#17141f", gloss: 0, kind: "fixed" },
   stall_cel: { glows: false, kind: "authored" },
   stall_glow: { glows: true, kind: "authored" },
-  suit: { gloss: 0, kind: "painted" },
-  suit2: { gloss: 0, kind: "painted" },
+  suit: { gloss: 0.12, kind: "painted" },
+  suit2: { gloss: 0.2, kind: "painted" },
   tyre: { colour: "#17141f", gloss: 0, kind: "fixed" },
   visor: { colour: "#0f1c33", gloss: 1, kind: "fixed" },
 } as const satisfies Record<string, SlotPolicy>;
