@@ -1,3 +1,4 @@
+import { PLAYER_COLOURS } from "@racer/content/palette";
 import type { RaceRun } from "@racer/sim/race-run";
 import type { RiderView } from "@racer/sim/race-view";
 import { clamp, riderOf, TICK_RATE } from "@racer/sim/state";
@@ -9,7 +10,7 @@ import { createBikes, poseOnTrack, reachOf } from "./actors.ts";
 import type { Bikes, Reach } from "./actors.ts";
 import type { Assets } from "./assets.ts";
 import type { BikeFit } from "./bike-fit.ts";
-import { bikeModelFor } from "./bike-models.ts";
+import { bikeLookFor } from "./bike-models.ts";
 import type { Shading } from "./cel.ts";
 import type { Subject } from "./chase-camera.ts";
 import { crossCarPose } from "./cross-car-pose.ts";
@@ -181,7 +182,7 @@ export const createCast = (shading: Shading): Cast => ({
     weapon: "none",
   },
   strike: { pose: "seated", reach: 0, rise: 0 },
-  subject: { air: 0, s: 0, speed: 0, tuck: 0, x: 0 },
+  subject: { air: 0, s: 0, seated: true, speed: 0, tuck: 0, x: 0 },
   views: [],
 });
 
@@ -255,12 +256,14 @@ export const bindCast = ({ assets, cast, stage }: CastParts) => {
       const bikes = createBikes(
         assets,
         shading,
-        riders.map((rider) => ({
-          livery: blocksOf(onto.colours, rider.id)?.livery,
-          model: bikeModelFor(rider.bike.id),
-          paint: rider.profile.paint,
-          police: rider.profile.role === "police",
-        }))
+        riders.map((rider) => {
+          const { model, livery } = bikeLookFor(rider.bike.id);
+          const { paint, role } = rider.profile;
+          const colours =
+            blocksOf(onto.colours, rider.id)?.livery ??
+            (paint === PLAYER_COLOURS ? livery : undefined);
+          return { livery: colours, model, paint, police: role === "police" };
+        })
       );
       owners.push(() => {
         bikes.dispose();
@@ -578,6 +581,7 @@ export const bindCast = ({ assets, cast, stage }: CastParts) => {
 
   const followPlayer = (rider: RiderView) => {
     const onBike = placed.seated || placed.s < placed.bodyS;
+    subject.seated = placed.seated;
     subject.s = onBike ? placed.s : placed.bodyS;
     subject.x = onBike ? placed.x : placed.bodyX;
     subject.air = onBike ? placed.air : Math.min(placed.bodyAir, 2);

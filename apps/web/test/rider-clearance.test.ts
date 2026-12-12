@@ -57,21 +57,6 @@ const riding = seatGrid.map(
     ] as const
 );
 
-const KNOWN_SINKS = [
-  { deepest: 7.4, lean: -0.75, model: "ghost", tuck: 0 },
-  { deepest: 7.2, lean: 0.75, model: "ghost", tuck: 0 },
-  { deepest: 5.6, lean: -1, model: "oni", tuck: 0.25 },
-  { deepest: 5.7, lean: 1, model: "oni", tuck: 0.25 },
-  { deepest: 5.2, lean: -0.75, model: "oni", tuck: 0 },
-] as const satisfies readonly {
-  readonly deepest: number;
-  readonly lean: number;
-  readonly model: BikeModelId;
-  readonly tuck: number;
-}[];
-
-const SINKING_RIDER = "f1eb12f5249bbf0d1a9a01f4388ae4b3";
-
 type Triangle = readonly [THREE.Vector3, THREE.Vector3, THREE.Vector3];
 
 type Axis = 0 | 1 | 2;
@@ -300,7 +285,6 @@ const ridden = async (url: string, model: BikeModelId) => {
     allowed: (at: number) => number
   ) => {
     let over = 0;
-    let deepestIn = 0;
     let where = "";
     eachPoint(stance, bones, (bone, at, point) => {
       const depth = Math.min(
@@ -311,11 +295,10 @@ const ridden = async (url: string, model: BikeModelId) => {
       const allowance = allowed(at);
       if (depth - allowance > over) {
         over = depth - allowance;
-        deepestIn = depth;
         where = `${placeOf(bone, point)} ${millimetres(depth)} in with ${millimetres(allowance)} allowed`;
       }
     });
-    return { deepest: deepestIn, over, where };
+    return { over, where };
   };
   return {
     cloth: clothOf(bodyOf(figure.root)),
@@ -348,28 +331,12 @@ const hiddenArmSink = ({ hand_l: grip }: BikeFit): number => {
 };
 
 interface Sink {
-  readonly deepest: number;
   readonly over: number;
   readonly where: string;
 }
 
 const overRows = (name: string, { over, where }: Sink): string[] =>
   over > 0 ? [`${name}: ${where}`] : [];
-
-const knownSinkMisses = (
-  name: string,
-  pinned: number,
-  { deepest, over, where }: Sink
-): string[] => {
-  if (over <= 0) {
-    return [`${name}: a listed sink now clears; take it off KNOWN_SINKS`];
-  }
-  return deepest * 1000 > pinned
-    ? [
-        `${name}: ${where}, deeper than the ${String(pinned)} mm pinned (${(deepest * 1000).toFixed(3)} mm)`,
-      ]
-    : [];
-};
 
 describe("rider clearance against the bike's own triangles", () => {
   it.each(pairs)(
@@ -378,13 +345,7 @@ describe("rider clearance against the bike's own triangles", () => {
     async (url, model) => {
       const { cloth, deepest, fit, figure } = await ridden(url, model);
       const armSink = hiddenArmSink(fit);
-      const known = url.includes(SINKING_RIDER)
-        ? KNOWN_SINKS.filter((sink) => sink.model === model)
-        : [];
       const sunk = riding.flatMap(([name, stance]) => {
-        const listed = known.find(
-          (sink) => sink.lean === stance.lean && sink.tuck === stance.tuck
-        );
         const torsoSink = deepest(
           stance,
           torso,
@@ -395,10 +356,7 @@ describe("rider clearance against the bike's own triangles", () => {
           arms,
           (at) => armSink + cloth.giveAt(at)
         );
-        const torsoRows = listed
-          ? knownSinkMisses(name, listed.deepest, torsoSink)
-          : overRows(name, torsoSink);
-        return [...torsoRows, ...overRows(name, armsSink)];
+        return [...overRows(name, torsoSink), ...overRows(name, armsSink)];
       });
       figure.dispose();
       expect(sunk).toStrictEqual([]);

@@ -6,7 +6,12 @@ export interface RiderColours {
 }
 
 export const riderPalette: readonly RiderColours[] = [
-  { bike: 0xc8_2f_2f, helmet: 0xf2_c2_30, jacket: 0x34_3d_50 },
+  {
+    bike: 0xe9_f2_f5,
+    helmet: 0xff_c5_28,
+    jacket: 0x42_47_59,
+    trim: 0x1c_dd_f0,
+  },
   {
     bike: 0x15_17_1b,
     helmet: 0x15_17_1b,

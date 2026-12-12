@@ -31,9 +31,9 @@ import {
   turnedFrom,
 } from "./figure-pose.ts";
 import type { RiderPose, Sided, Turn } from "./figure-pose.ts";
-import { posed, PosedSkeleton } from "./figure-rig.ts";
+import { paintGear, posed, PosedSkeleton } from "./figure-rig.ts";
 import type { Rig } from "./figure-rig.ts";
-import { seatFitOn, seatingFrom } from "./figure-seating.ts";
+import { seatFitOn, seatingFrom, unpackSeat } from "./figure-seating.ts";
 import type { Seated, SeatFit, Seating } from "./figure-seating.ts";
 import { weaponMesh } from "./figure-weapons.ts";
 import { createFootLock } from "./foot-lock.ts";
@@ -143,7 +143,7 @@ const seatingsByAsset = new WeakMap<
 >();
 
 const seatTable: Readonly<
-  Record<string, Readonly<Record<BikeModelId, SeatFit>> | undefined>
+  Record<string, Readonly<Record<BikeModelId, readonly number[]>> | undefined>
 > = seatJson;
 
 const perModel = <Each>(of: (model: BikeModelId) => Each) =>
@@ -161,7 +161,7 @@ const tableFit = (url: string, model: BikeModelId): SeatFit => {
       `The seat table has no fit for ${url} on the ${model}; run pnpm seating.`
     );
   }
-  return fit;
+  return unpackSeat(fit);
 };
 
 const slerpPose = (
@@ -203,6 +203,9 @@ const buildRig = (asset: RiderAsset, shading: Shading, palette: Palette) => {
     first.skeleton.boneInverses
   );
   const near = painted.cel;
+  if (asset.atlas === null) {
+    paintGear(near, skeleton, asset.primitives, palette);
+  }
   const body = new THREE.SkinnedMesh(near, shading.figure(asset.atlas));
   body.castShadow = true;
   body.receiveShadow = true;

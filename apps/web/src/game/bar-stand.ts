@@ -1,5 +1,4 @@
 import { bikeDefinitions } from "@racer/content/bikes";
-import { byId } from "@racer/content/rows";
 import { bikeIds } from "@racer/sim/bikes";
 import type { BikeId } from "@racer/sim/bikes";
 import { atTheGarageStand } from "@racer/sim/lobby";
@@ -11,11 +10,10 @@ import type { BarSpot } from "../bar-view.ts";
 import type { BikeRider, Bikes } from "./actors.ts";
 import type { Tag, TagLayer } from "./bar-tags.ts";
 import type { BikeFit } from "./bike-fit.ts";
-import { bikeModelOf } from "./bike-models.ts";
 
 const RESTING_YAW = 2.61;
 const SWAY = 0.22;
-const SHOWN_YAW = RESTING_YAW + 0.75;
+const SHOWN_YAW = RESTING_YAW + 0.83;
 const TURN_PER_PIXEL = 0.012;
 const EASE = 3.6;
 const PROMPT_LIFT = 0.2;
@@ -24,16 +22,12 @@ const TOUR_TURN = 1.4;
 const TAU = Math.PI * 2;
 const FIRST_STAND_BIKE = 1;
 
-const showroomPaint: Readonly<Record<BikeId, number>> = byId(
-  bikeDefinitions,
-  ({ looks }) => looks.showroomPaint
+export const standRiders: readonly BikeRider[] = bikeDefinitions.map(
+  ({ looks }) => ({
+    ...looks,
+    police: false,
+  })
 );
-
-export const standRiders: readonly BikeRider[] = bikeIds.map((bikeId) => ({
-  model: bikeModelOf[bikeId],
-  paint: showroomPaint[bikeId],
-  police: false,
-}));
 
 export const FIRST_WALKER_BIKE = FIRST_STAND_BIKE + standRiders.length;
 

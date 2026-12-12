@@ -279,7 +279,7 @@ export const bindQuality = ({
     applySize();
     chase.resize(canvas.clientWidth, canvas.clientHeight);
     if (halted() && !stage.warming) {
-      stage.world.follow(chase.camera, subject.s);
+      stage.world.follow(chase.camera, subject.s, subject.seated);
       present();
     }
   };

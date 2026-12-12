@@ -3,6 +3,8 @@ import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 
 type Vec = readonly [number, number, number];
 
+type Corner = readonly [number, number, number, string, number];
+
 interface Placed {
   readonly yaw?: number;
   readonly tilt?: number;
@@ -10,6 +12,7 @@ interface Placed {
 }
 
 export interface Kit {
+  readonly facet: (a: Corner, b: Corner, c: Corner, d?: Corner) => void;
   readonly box: (
     centre: Vec,
     size: Vec,
@@ -27,7 +30,7 @@ export interface Kit {
     radii: readonly [number, number],
     height: number,
     colour: string,
-    placed?: Placed & { readonly sides?: number }
+    placed?: Placed & { readonly sides?: number; readonly open?: boolean }
   ) => void;
   readonly ball: (centre: Vec, radius: number, colour: string) => void;
   readonly build: () => THREE.BufferGeometry | null;
@@ -59,6 +62,15 @@ const paintGeometry = (
 
 export const createKit = (): Kit => {
   const parts: THREE.BufferGeometry[] = [];
+  const positions: number[] = [];
+  const colours: number[] = [];
+  const indices: number[] = [];
+  const tint = new THREE.Color();
+  const corner = ([x, y, z, colour, strength]: Corner): void => {
+    positions.push(x, y, z);
+    tint.set(colour).multiplyScalar(strength);
+    colours.push(tint.r, tint.g, tint.b);
+  };
   const matrix = new THREE.Matrix4();
   const place = new THREE.Vector3();
   const turn = new THREE.Quaternion();
@@ -96,6 +108,20 @@ export const createKit = (): Kit => {
       );
     },
     build() {
+      if (indices.length > 0) {
+        const facets = new THREE.BufferGeometry();
+        facets.setAttribute(
+          "position",
+          new THREE.Float32BufferAttribute(positions, 3)
+        );
+        facets.setAttribute(
+          "color",
+          new THREE.Float32BufferAttribute(colours, 3)
+        );
+        facets.setIndex(indices);
+        facets.computeVertexNormals();
+        parts.push(facets);
+      }
       if (parts.length === 0) {
         return null;
       }
@@ -104,6 +130,17 @@ export const createKit = (): Kit => {
         part.dispose();
       }
       return merged;
+    },
+    facet(a, b, c, d) {
+      const start = positions.length / 3;
+      corner(a);
+      corner(b);
+      corner(c);
+      indices.push(start, start + 1, start + 2);
+      if (d) {
+        corner(d);
+        indices.push(start, start + 2, start + 3);
+      }
     },
     panel(centre, [wide, high], colour, placed = {}) {
       parts.push(
@@ -120,7 +157,9 @@ export const createKit = (): Kit => {
         top,
         bottom,
         height,
-        placed.sides ?? DEFAULT_SIDES
+        placed.sides ?? DEFAULT_SIDES,
+        1,
+        placed.open
       );
       parts.push(
         paintGeometry(

@@ -231,7 +231,7 @@ export const createHost = (options: HostOptions = {}): Host => {
         scene: new THREE.Scene(),
       },
     },
-    subject: { air: 0, s: 0, speed: 0, tuck: 0, x: 0 },
+    subject: { air: 0, s: 0, seated: true, speed: 0, tuck: 0, x: 0 },
   });
   bound.resize();
   installFrameLoop({

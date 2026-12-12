@@ -244,7 +244,11 @@ const sunHeightOf = (scene: THREE.Scene | null): number => {
       }
     }
   });
-  return heights[0] ?? Number.NaN;
+  const [height] = heights;
+  if (height === undefined) {
+    throw new Error("The race scene has no sun to measure.");
+  }
+  return height;
 };
 
 const skyProof = async (
@@ -384,7 +388,10 @@ export const run = async () => {
           held.failNextDraw = false;
           throw new Error("The proof failed this draw.");
         }
-        if (scene instanceof THREE.Scene) {
+        if (
+          scene instanceof THREE.Scene &&
+          camera instanceof THREE.PerspectiveCamera
+        ) {
           held.scene = scene;
         }
         draw(scene, camera);

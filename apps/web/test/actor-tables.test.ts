@@ -21,6 +21,7 @@ import { createRiderFigure } from "../src/game/rider-figure.ts";
 import type { Stance } from "../src/game/rider-figure.ts";
 import { everyCaster } from "./every-caster.ts";
 import { pinnedAssets } from "./pinned-assets.ts";
+import { bodyOf } from "./seated-contacts.ts";
 
 const track = trackFor("slag-row");
 const ROLLED = 0.25;
@@ -61,6 +62,40 @@ const boneOf = (root: THREE.Object3D, name: string): THREE.Object3D => {
   }
   return bone;
 };
+
+describe("rider visibility", () => {
+  it("carries the helmet colour across the back of every generic rider", async () => {
+    const assets = await pinnedAssets();
+    const shading = createShading(lookOf(track.plan.region));
+    const palette = paletteOf(0);
+    const gold = new THREE.Color(palette.get("helmet"));
+    for (const asset of assets.figures) {
+      const figure = createRiderFigure(asset, shading, palette);
+      const mesh = bodyOf(figure.root);
+      const position = mesh.geometry.getAttribute("position");
+      const paint = mesh.geometry.getAttribute("color");
+      const sides = new Set<number>();
+      for (let i = 0; i < position.count; i += 1) {
+        const y = position.getY(i);
+        if (y < 0.31 || y > 0.49 || position.getZ(i) > -0.13) {
+          continue;
+        }
+        const colour = new THREE.Color().fromBufferAttribute(paint, i);
+        if (
+          colour.r > gold.r * 0.8 &&
+          colour.g > gold.g * 0.8 &&
+          colour.b < 0.1
+        ) {
+          sides.add(Math.sign(position.getX(i)));
+        }
+      }
+      expect(sides).toContain(-1);
+      expect(sides).toContain(1);
+      figure.dispose();
+    }
+    shading.dispose();
+  });
+});
 
 describe("weapons in a rider's hand", () => {
   it("draws every weapon the race can hand a rider as its own mesh, and warms every one in both hands", async () => {

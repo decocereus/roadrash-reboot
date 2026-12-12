@@ -311,7 +311,7 @@ export interface World {
   readonly clock: SkyClock;
   readonly shadows: ShadowReach;
   light: (tick: number, pinned: number | null) => boolean;
-  follow: (camera: THREE.Camera, s: number) => void;
+  follow: (camera: THREE.Camera, s: number, seated?: boolean) => void;
   showRoadLife: (
     view: Pick<RaceView, "hazards" | "pedestrians" | "tick">,
     s: number
@@ -350,6 +350,7 @@ export const createWorld = (
   scene.add(rig.light, rig.light.target);
   const stretches: Stretch[] = [];
   const clearance = createClearance();
+  const sight = new THREE.Vector3();
 
   const textures = new Set<THREE.Texture>();
   const roadLooks = new Map(
@@ -511,7 +512,7 @@ export const createWorld = (
       shading.dispose();
       rig.light.shadow.map?.dispose();
     },
-    follow(camera, s) {
+    follow(camera, s, seated = true) {
       plain.position.x = camera.position.x;
       plain.position.z = camera.position.z;
       sky.mesh.position.copy(camera.position);
@@ -519,7 +520,13 @@ export const createWorld = (
       const reach = look.fogFar + CHUNK_MARGIN;
       city?.follow(s, reach);
       showWithin(stretches, s - CHUNK_BEHIND, s + reach);
-      clearance.follow(camera.position);
+      if (!seated) {
+        sight
+          .set(0, 0, -4)
+          .applyQuaternion(camera.quaternion)
+          .add(camera.position);
+      }
+      clearance.follow(camera.position, seated ? undefined : sight);
       camera.updateMatrixWorld();
       camera.matrixWorldInverse.copy(camera.matrixWorld).invert();
       rig.follow(camera);

@@ -49,14 +49,13 @@ attribute vec3 instanceTrim;
 const LIVERY_COLOUR = `#include <color_vertex>
 vColor.xyz = mix(mix(vColor.xyz, instancePaint, livery.x), instanceTrim, livery.y);`;
 
-export interface BikeRider {
+export type BikeRider = {
   readonly model: BikeModelId;
-  readonly paint: number;
   readonly police: boolean;
-  readonly livery?:
-    | { readonly bike: number; readonly trim: number }
-    | undefined;
-}
+} & (
+  | { readonly livery: { readonly bike: number; readonly trim: number } }
+  | { readonly paint: number; readonly livery?: undefined }
+);
 
 export interface Reach {
   readonly behind: number;

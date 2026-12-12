@@ -4,6 +4,8 @@ import type { Look } from "./looks.ts";
 import { pick, sheet, textureOf } from "./texture-canvas.ts";
 import type { Lit } from "./texture-canvas.ts";
 
+type Frame = readonly [number, number, number, number];
+
 const SHADE = "rgba(40,10,60,";
 
 const litWindow = (
@@ -11,15 +13,17 @@ const litWindow = (
   glow: CanvasRenderingContext2D,
   random: Random,
   look: Look,
-  frame: readonly [number, number, number, number]
+  frame: Frame
 ): void => {
   const [x, y, width, height] = frame;
   const colour = pick(random, look.litWindows);
   const kind = random();
   paint.fillStyle = colour;
   paint.fillRect(x, y, width, height);
+  glow.globalAlpha = 0.65 + kind * 0.35;
   glow.fillStyle = colour;
   glow.fillRect(x, y, width, height);
+  glow.globalAlpha = 1;
   const dim = (
     left: number,
     top: number,
@@ -46,20 +50,78 @@ const litWindow = (
 const darkWindow = (
   paint: CanvasRenderingContext2D,
   look: Look,
-  frame: readonly [number, number, number, number]
+  reflection: number,
+  frame: Frame
 ): void => {
   const [x, y, width, height] = frame;
   paint.fillStyle = look.dark;
   paint.fillRect(x, y, width, height);
   paint.fillStyle = look.glassTop;
-  paint.globalAlpha = 0.34;
+  paint.globalAlpha = 0.15 + 0.47 * reflection;
+  const skyline = height * (0.12 + reflection * 0.45);
   paint.beginPath();
   paint.moveTo(x, y);
   paint.lineTo(x + width, y);
-  paint.lineTo(x + width, y + height * 0.25);
-  paint.lineTo(x, y + height * 0.7);
+  paint.lineTo(x + width, y + skyline);
+  paint.lineTo(x, y + skyline + height * 0.38);
   paint.fill();
   paint.globalAlpha = 1;
+};
+
+const windowFrame = (
+  paint: CanvasRenderingContext2D,
+  glow: CanvasRenderingContext2D,
+  frame: Frame,
+  ribbon: boolean,
+  lit: boolean,
+  shade: CanvasGradient
+): void => {
+  const [x, y, width, height] = frame;
+  const bottom = y + height;
+  for (const layer of [paint, glow]) {
+    layer.fillStyle = shade;
+    layer.fillRect(x, y, width, height);
+    layer.fillStyle = layer === glow ? "#000" : "#24132f";
+    layer.fillRect(x, y, width, 1.2);
+    layer.fillRect(x, y, 1.4, height);
+    layer.fillRect(x + width / 2 - 0.85, y, 1.7, height);
+    if (!ribbon) {
+      layer.fillRect(x, y + height * 0.36, width, 1.5);
+    }
+  }
+  paint.fillStyle = lit ? "rgba(255,175,82,.74)" : "rgba(255,183,145,.26)";
+  paint.fillRect(x + width, y, 1, height);
+  paint.fillRect(x - 2, bottom + 1, width + 4, 1.3);
+  paint.fillStyle = "rgba(22,9,38,.54)";
+  paint.fillRect(x - 2, bottom + 2.3, width + 4, 1.5);
+  if (lit) {
+    glow.fillStyle = "rgba(255,133,47,.46)";
+    glow.fillRect(x - 1, bottom + 1, width + 2, 1.2);
+    glow.fillRect(x + width, y, 0.8, height);
+  }
+};
+
+const cornice = (
+  paint: CanvasRenderingContext2D,
+  top: number,
+  projecting: boolean
+): void => {
+  const depth = projecting ? 9 : 4;
+  const shade = paint.createLinearGradient(0, top, 0, top + depth);
+  shade.addColorStop(0, "rgba(25,9,41,.55)");
+  shade.addColorStop(1, "rgba(25,9,41,0)");
+  paint.fillStyle = shade;
+  paint.fillRect(0, top, 256, depth);
+  paint.fillStyle = "rgba(29,10,40,.65)";
+  paint.fillRect(0, top + 49.5, 256, 1.7);
+  paint.fillStyle = "rgba(255,181,129,.4)";
+  paint.fillRect(0, top + 48, 256, 1.5);
+  if (projecting) {
+    paint.fillStyle = "rgba(34,13,45,.34)";
+    paint.fillRect(0, top + 44, 256, 2);
+    paint.fillStyle = "rgba(255,209,161,.27)";
+    paint.fillRect(0, top + 46, 256, 2);
+  }
 };
 
 export const facadeTexture = (
@@ -99,35 +161,37 @@ export const facadeTexture = (
   }
   for (let floor = 0; floor < 10; floor += 1) {
     const top = floor * 51.2;
-    paint.fillStyle = `${SHADE}.26)`;
-    paint.fillRect(0, top + 48.6, 256, 2.6);
-    paint.fillStyle = "rgba(255,255,255,.12)";
-    paint.fillRect(0, top + 47.2, 256, 1.4);
+    cornice(paint, top, ribbon ? floor % 2 === 0 : floor % 3 === 0);
+    const y = top + 10;
+    const height = ribbon ? 27 : 31;
+    const shade = paint.createLinearGradient(0, y, 0, y + height);
+    shade.addColorStop(0, "rgba(28,9,35,.58)");
+    shade.addColorStop(0.28, "rgba(28,9,35,.06)");
+    shade.addColorStop(0.68, "rgba(28,9,35,0)");
+    shade.addColorStop(1, "rgba(75,19,36,.31)");
     for (let bay = 0; bay < 8; bay += 1) {
-      const x = ribbon ? bay * 32 + 1 : bay * 32 + 6;
-      const width = ribbon ? 30 : 20;
-      const y = top + 11;
-      const height = ribbon ? 26 : 30;
-      paint.fillStyle = `${SHADE}.55)`;
-      paint.fillRect(x - 1.5, y - 1.5, width + 3, height + 3.5);
-      if (random() < look.litShare) {
-        litWindow(paint, glow, random, look, [x, y, width, height]);
+      const x = ribbon ? bay * 32 + 2 : bay * 32 + 5;
+      const width = ribbon ? 28 : 22;
+      const frame: Frame = [x, y, width, height];
+      paint.fillStyle = "rgba(28,10,38,.74)";
+      paint.fillRect(x - 1.5, y - 1.5, width + 3, height + 3);
+      const exposure = random();
+      const lit = exposure < look.litShare;
+      if (lit) {
+        litWindow(paint, glow, random, look, frame);
       } else {
-        darkWindow(paint, look, [x, y, width, height]);
+        darkWindow(paint, look, exposure, frame);
+        if (!look.wet && exposure > 0.84) {
+          glow.fillStyle = "rgba(255,121,42,.54)";
+          glow.fillRect(
+            exposure > 0.92 ? x : x + width / 2,
+            y,
+            width / 2,
+            height
+          );
+        }
       }
-      paint.fillStyle = "rgba(30,8,46,.75)";
-      glow.fillStyle = "#000";
-      if (ribbon) {
-        paint.fillRect(x + width - 1.2, y, 1.2, height);
-        glow.fillRect(x + width - 1.2, y, 1.2, height);
-      } else {
-        paint.fillRect(x + width / 2 - 0.8, y, 1.6, height);
-        glow.fillRect(x + width / 2 - 0.8, y, 1.6, height);
-        paint.fillRect(x, y + height * 0.38, width, 1.2);
-        glow.fillRect(x, y + height * 0.38, width, 1.2);
-      }
-      paint.fillStyle = "rgba(255,255,255,.2)";
-      paint.fillRect(x - 2.5, y + height + 1.2, width + 5, 1.8);
+      windowFrame(paint, glow, frame, ribbon, lit, shade);
     }
   }
   return {

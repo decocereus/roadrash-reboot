@@ -269,7 +269,7 @@ const openRoom = (
   const bikes = createBikes(assets, shading, [
     {
       livery: riderBlocks[0]?.livery,
-      model: "classic",
+      model: "seraph",
       paint: 0,
       police: false,
     },

@@ -2,8 +2,8 @@
 import math
 import bpy
 import bmesh
-from mathutils import Vector, Matrix
-from common import B, MI, box, tube, lathe, ring_loft, finish, mirror, grip_at, peg_at
+from mathutils import Vector
+from common import B, MI, box, tube, lathe, ring_loft, finish, mirror, grip_at, peg_at, rx
 
 SEAT=[(.00,[(0,.80),(.09,.80),(.122,.775),(.11,.72),(0,.715)]),
       (.20,[(0,.79),(.11,.79),(.143,.765),(.13,.71),(0,.705)]),
@@ -92,44 +92,37 @@ def wheel(name, radius, width, z, style):
         angle = math.radians(-92 + 184 * i / 8)
         profile.append((rim + (radius - rim) * max(0, math.cos(angle)) ** 0.58, width * 0.5 * math.sin(angle)))
     lathe(bm, (0, radius, z), profile, "tyre", steps=48)
-    lathe(bm, (0, radius, z), [(rim + .002, -width*.43), (rim+.002, width*.43),
-          (rim-.018, width*.43), (rim-.025, width*.15), (rim-.025, -width*.15),
-          (rim-.018,-width*.43)], "dark", steps=40, closed=True)
-    for s in (-1, 1):
-        x=s*width*.46
-        lathe(bm, (x,radius,z), [(rim-.009,0),(rim+.002,0)], "accent", steps=48)
-        for i in range(3):
-            start=i*math.tau/3+.15
-            for k in range(4):
-                a=start+k*.075
-                pts=[(x+s*.001,radius+r*math.cos(t),z+r*math.sin(t)) for r,t in [(rim-.025,a),(rim-.014,a),(rim-.014,a+.04),(rim-.025,a+.04)]]
-                plate(bm,pts,"plate",.001)
+    edge = .50 * width
+    lathe(bm, (0, radius, z), [
+        (rim+.001,-edge), (rim+.001,edge), (rim-.008,edge),
+        (rim-.018,width*.42), (rim-.025,width*.15),
+        (rim-.025,-width*.15), (rim-.018,-width*.42), (rim-.008,-edge)
+    ], lambda i: "accent" if i in (1,7) else "dark", steps=40, closed=True)
     if style == "oni":
         for side in (-1,1):
-            x=side*width*.35
+            x=side*width*.30
             for j in range(5):
                 a=j*math.tau/5
                 verts=[(x,radius+r*math.cos(a+t),z+r*math.sin(a+t)) for r,t in [(.043,-.35),(.19,-.25),(.195,.18),(.1,.48)]]
                 plate(bm,verts,"dark",.012)
-                stripe(bm,[verts[1],verts[2]],"accent",.004)
     else:
         spokes=5 if style=="seraph" else 6
         for j in range(spokes):
             for split in (-1,1):
-                a=j*math.tau/spokes
+                a=j*math.tau/spokes + split*.04
                 tube(bm,[(0,radius+.043*math.cos(a),z+.043*math.sin(a)),
-                    (0,radius+.12*math.cos(a+.10),z+.12*math.sin(a+.10)),
+                    (0,radius+.12*math.cos(a+.10+split*.035),z+.12*math.sin(a+.10+split*.035)),
                     (0,radius+.197*math.cos(a+split*.13),z+.197*math.sin(a+split*.13))],
                     [(.009,.018)],"metal" if style=="seraph" else "accent",n=5,up=(1,0,0))
-    lathe(bm,(0,radius,z),[(0,-width*.55),(.046,-width*.55),(.046,width*.55),(0,width*.55)],"metal",steps=16)
-    for side in ([-1,1] if name=="wheel_f" else [1]):
+    lathe(bm,(0,radius,z),[(0,-width*.62),(.046,-width*.62),(.046,width*.62),(0,width*.62)],"metal",steps=16)
+    for side in ([-1,1] if name=="wheel_f" else [-1]):
         x=side*(width*.55+.008)
         outer=.153 if name=="wheel_f" else .115
         lathe(bm,(x,radius,z),[(outer-.034,-.002),(outer,-.002),(outer,.002),(outer-.034,.002)],"metal",steps=40,closed=True)
         for j in range(10):
             a=j*math.tau/10
             p=(x,radius+(outer-.017)*math.cos(a),z+(outer-.017)*math.sin(a))
-            lathe(bm,p,[(0,side*.003),(.004,side*.003)],"dark",steps=5)
+            lathe(bm,p,[(.004,side*.0017),(.004,side*.0035),(0,side*.0035)],"dark",steps=5)
         for j in range(5):
             a=j*math.tau/5
             tube(bm,[(x,radius+.04*math.cos(a),z+.04*math.sin(a)),
@@ -150,6 +143,97 @@ def risers(style):
     return finish("risers",bm,angle=35)
 
 
+def chassis(bm,style):
+    mirrored(bm, [(.071,.606,-.725),(.084,.589,-.574),(.105,.384,-.628),
+                  (.108,.392,-.659),(.085,.552,-.669)], "body", .014)
+    for y in (.707, .927):
+        box(bm, (0,y,fork_z(y)), (.276,.026,.073), "dark", rx(-22))
+    box(bm, (0,.955,-.491), (.138,.067,.032), "dark", rx(-31))
+    box(bm, (0,.962,-.477), (.114,.039,.005), "accent", rx(-31))
+
+    # Forward-canted cylinders with cooling fins and two stepped side covers.
+    box(bm, (0,.435,-.066), (.262,.208,.264), "dark", rx(-8))
+    box(bm, (0,.558,-.209), (.259,.248,.179), "tyre", rx(-27))
+    box(bm, (0,.667,-.263), (.304,.071,.210), "dark", rx(-27))
+    for i in range(5):
+        box(bm, (0,.520+i*.023,-.190-i*.012),
+            (.298-i*.003,.009,.197), "metal", rx(-27))
+    lathe(bm, (0,.416,-.041), [(0,-.157),(.098,-.157),(.114,-.130),
+          (.114,.130),(.098,.157),(0,.157)], "dark", steps=18)
+    lathe(bm, (0,.403,.092), [(0,-.114),(.082,-.114),(.091,-.090),
+          (.091,.090),(.082,.114),(0,.114)], "dark", steps=12)
+    tube(bm, [(0,.414,.328),(0,.700,.227)], [.028], "metal", n=8)
+    for i in range(6):
+        y = .474 + .027*i
+        z = .307 - .0095*i
+        tube(bm, [(0,y,z),(0,y+.013,z-.0046)], [.048], "dark", n=8)
+    for side in (-1, 1):
+        for y, z, radius, steps in [(.416,-.041,.086,16),(.402,-.184,.045,10)]:
+            lathe(bm, (0,y,z), [(0,side*.125),(radius,side*.125),(radius,side*.162),
+                  (radius*.88,side*.170),(radius*.76,side*.170),(radius*.73,side*.167),
+                  (0,side*.167)], lambda i: "metal" if i in (2,3) else "dark", steps=steps)
+        for i in range(6):
+            a = (i+.5)*math.tau/6
+            tube(bm, [(side*x,.416+.094*math.cos(a),-.041+.094*math.sin(a))
+                      for x in (.152,.162)], [.006], "plate", n=5)
+
+        # Every diagonal shares an endpoint with a rail or the swingarm pivot.
+        head = (side*.112,.799,-.408)
+        knee = (side*.174,.638,.072)
+        pivot = (side*.143,.393,.134)
+        brace = (side*.158,.574,-.109)
+        rear = (side*.126,.721,.427)
+        stay = (side*.135,.550,.274)
+        for start, stop, radius in [
+            (head,knee,.018), (knee,rear,.016), (knee,pivot,.017),
+            (head,brace,.013), (brace,pivot,.016), (brace,knee,.012),
+            (rear,pivot,.014), (knee,stay,.011),
+        ]:
+            tube(bm, [start,stop], [radius], "metal", n=6)
+        for x,y,z in (knee,pivot,brace):
+            tube(bm, [(x+side*dx,y,z) for dx in (-.022,.021)], [.024], "metal", n=8)
+            tube(bm, [(x+side*dx,y,z) for dx in (.018,.025)], [.013], "tyre", n=6)
+        tube(bm, [(side*.123,.393,.134),(side*.131,.382,.354),
+                  (side*.131,.306,.691)], [(.030,.051),(.029,.074),(.024,.033)],
+             "metal", n=6)
+        tube(bm, [(side*.105,.306,.690),(side*.163,.306,.690)], [.021], "dark", n=8)
+        tube(bm, [(side*.131,.395,.137),(side*.163,.337,.200)], [.017], "metal", n=5)
+        tube(bm, [(side*.076,.569,-.295),(side*.077,.472,-.343),
+                  (side*.066,.345,-.327),(side*.052,.256,-.207),
+                  (side*.041,.207,-.016)], [.022], "metal", n=7)
+
+    tube(bm, [(-.130,.401,.340),(.130,.401,.340)], [.037], "dark", n=8)
+    # Chain on the right, rear disk on the left.
+    lathe(bm, (.109,.306,.69), [(.052,-.004),(.094,-.004),(.094,.004),(.052,.004)],
+          "dark", steps=18, closed=True)
+    for i in range(5):
+        a = i*math.tau/5
+        tube(bm, [(.109,.306+r*math.cos(a),.690+r*math.sin(a))
+                  for r in (.023,.067)], [(.004,.010)], "dark", n=4, up=(1,0,0))
+    for direction in (-1, 1):
+        tube(bm, [(.114,.306+direction*.094,.690),(.114,.365+direction*.047,.135)],
+             [(.005,.007)], "gold", n=4)
+    tube(bm, [(0,.207,-.048),(-.096,.197,.081),(-.177,.198,.150)],
+         [.053,.040,.032], "metal", n=8)
+    if style == "oni":
+        for lift in (0, .130):
+            tube(bm,[(-.16,.20+lift*.08,.145),(-.190,.245+lift,.34),(-.229,.385+lift,.671)],[.026,.054,.058],"dark",n=10)
+            tube(bm,[(-.228,.382+lift,.663),(-.231,.403+lift,.711)],[.059,.053],"metal",n=10)
+            tube(bm,[(-.230,.399+lift,.704),(-.232,.407+lift,.716)],[.042],"tyre",n=10)
+        return
+    if style == "seraph":
+        tube(bm,[(-.16,.20,.14),(-.18,.205,.236),(-.195,.242,.380)],[.03,(.081,.051),(.073,.047)],"metal",n=6)
+        tube(bm,[(-.192,.239,.373),(-.197,.246,.389)],[(.061,.036)],"tyre",n=6)
+        return
+    tube(bm, [(-.166,.197,.135),(-.185,.207,.206),(-.199,.275,.389),
+              (-.201,.286,.414)], [.035,.054,.063,.051], "dark", n=8)
+    tube(bm, [(-.198,.272,.383),(-.201,.286,.418),(-.202,.289,.426)],
+         [.064,.055,.048], "metal", n=8)
+    tube(bm, [(-.202,.287,.422),(-.203,.291,.431)], [.039], "tyre", n=8)
+    plate(bm, [(-.245,.243,.217),(-.258,.313,.375),(-.259,.266,.394),
+               (-.236,.196,.206)], "metal", .014)
+
+
 def mechanics(style):
     bm=bmesh.new()
     for s in (-1,1):
@@ -158,34 +242,13 @@ def mechanics(style):
         bar=grip(style);clamp=bar[0][1]+.002
         tube(bm,[(s*.105,clamp,fork_z(clamp)),(s*.19,clamp,(fork_z(clamp)+bar[0][2])/2),mirror(bar[0],s)],[.013],"dark",n=8)
         tube(bm,[mirror(p,s) for p in bar],[.021],"seat",n=10)
-        tube(bm,[(s*.25,bar[0][1]-.025,bar[0][2]-.035),(s*.36,bar[1][1]-.04,bar[1][2]-.035)],[.006],"metal",n=6)
-        for y in (.70,.94):
-            box(bm,(0,y,-.52+(y-.7)*.43),(.28,.025,.075),"dark")
-        tube(bm,[(s*.13,.39,.13),(s*.13,.306,.69)],[ (.043,.025)],"metal",n=6)
-        tube(bm,[(s*.13,.67,.14),(s*.13,.40,.52)],[.018],"metal",n=8)
-        tube(bm,[(s*.09,.78,-.38),(s*.16,.52,-.06),(s*.115,.66,.30),(s*.09,.78,-.38)],
-             [.021],"accent" if style=="oni" else "metal",n=6,cap=False)
+        tube(bm,[mirror(bar[0],s),(s*.25,bar[0][1]-.025,bar[0][2]-.035),(s*.36,bar[1][1]-.04,bar[1][2]-.035)],[.006],"metal",n=6)
         rest=peg(style)
         tube(bm,[mirror(p,s) for p in rest],[PEG_RADIUS],"metal",n=8)
-        box(bm,(s*.14,.30,-.60),(.055,.105,.07),"gold")
-    lathe(bm,(0,.41,.05),[(0,-.155),(.115,-.155),(.118,-.14),(.118,.14),(.115,.155),(0,.155)],"dark",steps=20)
-    for s in (-1,1):
-        lathe(bm,(s*.16,.41,.05),[(0,0),(.083,0),(.083,s*.007),(0,s*.007)],"metal",steps=20)
-        for i in range(6):
-            a=i*math.tau/6
-            lathe(bm,(s*.17,.41+.093*math.cos(a),.05+.093*math.sin(a)),[(0,0),(.005,0)],"plate",steps=6)
-    box(bm,(0,.57,-.18),(.25,.22,.24),"dark")
-    for x in (-.09,-.03,.03,.09):
-        tube(bm,[(x,.52,-.31),(x,.28,-.35),(x,.20,-.1),(x,.23,.25)],[.018],"gold",n=6,cap=False)
-    tube(bm,[(-.10,.24,.16),(-.22,.30,.38),(-.25,.47,.78)],[(.035,.035),(.055,.07),(.06,.075)],"dark",n=8)
-    tube(bm,[(-.25,.47,.78),(-.255,.49,.82)],[(.05,.063)],"metal",n=8,cap=False)
-    tube(bm,[(-.25,.471,.785),(-.255,.492,.824)],[(.035,.045)],"tyre",n=8)
-    for j in range(7):
-        y=.42+j*.032;z=.34-j*.018
-        tube(bm,[(.035,y,z),(-.035,y+.012,z+.008)],[.008],"accent",n=6)
-    box(bm,(0,.99,-.49),(.14,.06,.025),"dark")
-    box(bm,(0,.995,-.474),(.117,.038,.004),"accent")
-    return finish("mechanical_kit",bm,angle=35,bevel=.0015)
+        box(bm,(s*.092,.335,-.566),(.052,.095,.058),"gold")
+        tube(bm,[(s*.105,.355,-.664),(s*.092,.35,-.58)],[.013],"dark",n=6)
+    chassis(bm,style)
+    return finish("mechanical_kit", bm, angle=36)
 
 
 def fender(style):
@@ -195,22 +258,4 @@ def fender(style):
         y=.293+math.sqrt(max(0,.323**2-(z+.69)**2))
         sections.append((z,[(0,y+.016),(.045,y+.012),(.068,y-.01),(.072,y-.052),(0,y-.025)]))
     ring_loft(bm,sections,"body" if style!="oni" else "accent",seg_mat=lambda j:"dark" if j>=3 else ("body" if style!="oni" else "accent"))
-    for s in (-1,1):
-        stripe(bm,[(s*.064,.49,-.97),(s*.071,.59,-.85),(s*.072,.617,-.70)],"accent" if style!="oni" else "dark",.004)
     return finish("fender",bm,bevel=.001)
-
-
-def labels(style):
-    objs=[]
-    for s in (-1,1):
-        for text,size,y,z in [(dict(seraph="01",ghost="02",oni="03")[style],.075,.52,-.22),
-                              (dict(seraph="OSTRA",ghost="KAIRO",oni="VANTA")[style],.021,.45,-.25)]:
-            curve=bpy.data.curves.new("livery","FONT");curve.body=text;curve.size=size;curve.extrude=.0002
-            curve.align_x="CENTER";curve.resolution_u=2
-            ob=bpy.data.objects.new("livery",curve);bpy.context.scene.collection.objects.link(ob)
-            ob.location=B(s*.291,y,z)
-            ob.rotation_euler=Matrix(((0,0,s),(s,0,0),(0,1,0))).to_euler()
-            curve.materials.append(bpy.data.materials["plate" if style!="ghost" else "dark"])
-            bpy.context.view_layer.objects.active=ob;ob.select_set(True);bpy.ops.object.convert(target="MESH");ob.select_set(False)
-            objs.append(ob)
-    return objs

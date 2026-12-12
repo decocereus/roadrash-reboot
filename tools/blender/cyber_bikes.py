@@ -9,18 +9,18 @@ import bmesh
 from mathutils import Vector
 sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
 from common import B, join, fit_points
-from cyber_parts import SEAT, STATIONS, PEG_RADIUS, grip, peg, colours, linear, mechanics, risers, wheel, fender, labels
-from cyber_bodywork import upper, fairings, aero, tank_tail
+from cyber_parts import SEAT, STATIONS, PEG_RADIUS, grip, peg, colours, linear, mechanics, risers, wheel, fender
+from cyber_bodywork import upper, fairings, mirrors, tank_tail
 
 ROOT=Path(__file__).resolve().parents[2]
 OUT=ROOT/'docs/art/cyber-bike-options'
 DESIGNS=[
  dict(id='seraph',name='Ostra Seraph RR',reference='Aprilia RSV4',body='FF294C',accent='22E5FF',number='01',
-      description='Low split nose, widely spaced horizontal lamps, a short wraparound screen and stacked wings.'),
+      description='Double slanted lights, vented fairings and a raised chevron tail.'),
  dict(id='ghost',name='Kairo Ghost R',reference='Yamaha YZF-R1',body='E9F2F5',accent='1CDDF0',number='02',
-      description='Narrow spear nose, vertical lamps, a tall blade screen and upright canards.'),
+      description='Short swept nose, slanted twin lamps, exposed trellis and a split rear light.'),
  dict(id='oni',name='Vanta Oni X',reference='Kawasaki Ninja H2',body='303949',accent='EAFF38',number='03',
-      description='Broad armoured face, one continuous visor light, a low slab screen and a vented jaw.')]
+      description='Wide shoulders, a visor lamp, twin exhausts and a broad light bar.')]
 
 
 def put_in(obj,collection):
@@ -128,44 +128,46 @@ def neutral_front(folder):
     scene.render.engine=engine
 
 
-def build(design):
+def build(design, export_only=False):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     scene=bpy.context.scene;scene.unit_settings.system='METRIC';scene.unit_settings.scale_length=1
     bpy.context.preferences.filepaths.save_version=0
-    parts=[upper(design['id']),fairings(design['id']),aero(design['id']),tank_tail(design['id']),mechanics(design['id']),risers(design['id']),fender(design['id'])]
+    parts=[upper(design['id']),fairings(design['id']),mirrors(design['id']),tank_tail(design['id']),mechanics(design['id']),risers(design['id']),fender(design['id'])]
     for part in parts:
         for modifier in part.modifiers:
             if modifier.type=='BEVEL':modifier.segments=1
     colours(design['body'],design['accent'])
-    parts+=labels(design['id'])
     editable=bpy.data.collections.new('Editable bodywork');scene.collection.children.link(editable)
     for part in parts:
         copy=part.copy();copy.data=part.data.copy();editable.objects.link(copy)
     editable.hide_render=True;editable.hide_viewport=True
     body=join('bike_body',parts)
-    light_mesh=bmesh.new();light_mesh.from_mesh(body.data);light_mesh.normal_update()
-    for face in light_mesh.faces:
-        slot=body.data.materials[face.material_index].name
-        if slot in ('light_head','light_tail'):
-            centre=face.calc_center_median()
-            outward=Vector((1 if centre.x>0 else -1,-1 if slot=='light_head' else 1,0))
-            if face.normal.dot(outward)<0:face.normal_flip()
-    light_mesh.to_mesh(body.data);light_mesh.free();body.data.update()
     objects=[body,wheel('wheel_f',.293,.118,-.69,design['id']),wheel('wheel_r',.306,.18,.69,design['id'])]
     colours(design['body'],design['accent'])
     game=bpy.data.collections.new('Game export');scene.collection.children.link(game)
     counts={}
     for obj in objects:
-        put_in(obj,game);obj.data.calc_loop_triangles();counts[obj.name]=len(obj.data.loop_triangles)
+        put_in(obj,game)
+        mesh=bmesh.new()
+        mesh.from_mesh(obj.data)
+        bmesh.ops.triangulate(mesh,faces=[face for face in mesh.faces if len(face.verts)>4])
+        mesh.to_mesh(obj.data)
+        mesh.free()
+        obj.data.calc_loop_triangles()
+        counts[obj.name]=len(obj.data.loop_triangles)
         assert all(math.isfinite(axis) for v in obj.data.vertices for axis in v.co)
         assert all(t.area>1e-12 for t in obj.data.loop_triangles),obj.name
         obj.select_set(True)
     assert sum(counts.values())<18500,counts
     for empty in fit_points(SEAT,STATIONS[design['id']]['hip_z'],grip(design['id']),peg(design['id']),PEG_RADIUS):
         put_in(empty,game);empty.select_set(True)
-    folder=OUT/design['id'];folder.mkdir(parents=True,exist_ok=True)
+    folder=ROOT/'tools/blender/out' if export_only else OUT/design['id']
+    folder.mkdir(parents=True,exist_ok=True)
     bpy.ops.export_scene.gltf(filepath=str(folder/f"{design['id']}.glb"),use_selection=True,export_apply=True,export_yup=True,export_texcoords=False,export_cameras=False,export_lights=False)
     stats={**design,'triangles':sum(counts.values()),'parts':counts,'glbBytes':(folder/f"{design['id']}.glb").stat().st_size,'textures':0,'wheelbaseMetres':1.38}
+    if export_only:
+        print('BIKE_RESULT',json.dumps(stats),flush=True)
+        return stats
     (folder/'metrics.json').write_text(json.dumps(stats,indent=2)+'\n')
     game.hide_viewport=True
     studio(objects)
@@ -186,9 +188,15 @@ def build(design):
 
 
 if __name__=='__main__':
-    OUT.mkdir(parents=True,exist_ok=True)
-    chosen=sys.argv[sys.argv.index('--')+1:] if '--' in sys.argv else []
+    import argparse
+    parser=argparse.ArgumentParser()
+    parser.add_argument('--export-only',action='store_true')
+    parser.add_argument('bikes',nargs='*')
+    args=parser.parse_args(sys.argv[sys.argv.index('--')+1:] if '--' in sys.argv else [])
+    unknown=set(args.bikes)-{design['id'] for design in DESIGNS}
+    if unknown:parser.error(f"Unknown bikes: {sorted(unknown)}")
     for design in DESIGNS:
-        if not chosen or design['id'] in chosen:build(design)
-    results=[json.loads((OUT/d['id']/'metrics.json').read_text()) for d in DESIGNS if (OUT/d['id']/'metrics.json').exists()]
-    (OUT/'catalogue.json').write_text(json.dumps(results,indent=2)+'\n')
+        if not args.bikes or design['id'] in args.bikes:build(design,args.export_only)
+    if not args.export_only:
+        results=[json.loads((OUT/d['id']/'metrics.json').read_text()) for d in DESIGNS if (OUT/d['id']/'metrics.json').exists()]
+        (OUT/'catalogue.json').write_text(json.dumps(results,indent=2)+'\n')
