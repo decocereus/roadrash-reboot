@@ -28,3 +28,13 @@ const createTrackCache = (): ((roadId: RoadId) => Track) => {
 };
 
 export const trackFor = createTrackCache();
+
+export const madridSprint = (): Track => {
+  const [start, ...rest] = slagRow.pieces;
+  return compileTrack({
+    ...slagRow,
+    carriers: [],
+    name: "Madrid showdown",
+    pieces: [start, ...rest.slice(0, 9)],
+  });
+};

@@ -54,7 +54,7 @@ const ownerOf = (
 };
 
 export const bareCloth = {
-  front: [0.3146],
+  front: [0.3117],
   sleeve: [0.2385, 0.161],
 } as const;
 

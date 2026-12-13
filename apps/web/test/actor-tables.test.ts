@@ -64,6 +64,40 @@ const boneOf = (root: THREE.Object3D, name: string): THREE.Object3D => {
 };
 
 describe("rider visibility", () => {
+  it("keeps the edges between suit panels crisp at both riding distances", async () => {
+    const assets = await pinnedAssets();
+    const shading = createShading(lookOf(track.plan.region));
+    const corner = new THREE.Color();
+    const next = new THREE.Color();
+    for (const asset of assets.figures) {
+      const figure = createRiderFigure(asset, shading, paletteOf(0));
+      const mesh = bodyOf(figure.root);
+      for (const height of [160, 45]) {
+        figure.judgeFar(height);
+        const { index } = mesh.geometry;
+        if (!index) {
+          throw new Error("The rider is missing its triangle indices.");
+        }
+        const colour = mesh.geometry.getAttribute("color");
+        let blended = 0;
+        for (let at = 0; at < index.count; at += 3) {
+          corner.fromBufferAttribute(colour, index.getX(at));
+          if (
+            !next
+              .fromBufferAttribute(colour, index.getX(at + 1))
+              .equals(corner) ||
+            !next.fromBufferAttribute(colour, index.getX(at + 2)).equals(corner)
+          ) {
+            blended += 1;
+          }
+        }
+        expect(blended).toBe(0);
+      }
+      figure.dispose();
+    }
+    shading.dispose();
+  });
+
   it("carries the helmet colour across the back of every generic rider", async () => {
     const assets = await pinnedAssets();
     const shading = createShading(lookOf(track.plan.region));

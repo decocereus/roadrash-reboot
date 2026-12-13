@@ -1,8 +1,8 @@
-import bpy, bmesh, math, sys, os
+import bpy, math, sys, os
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-from common import *
+from common import ARGS, B, MODELS, PREVIEWS, SHOW
 from rider_poses import ON_BIKE, POSE_FRAMES, UNUSED
 import rider as R
 import bike as bike_mod
@@ -10,7 +10,15 @@ from mathutils import Vector, Matrix
 
 X, Y, Z = Vector((1, 0, 0)), Vector((0, 1, 0)), Vector((0, 0, 1))
 SIDES = (("_l", 1), ("_r", -1))
-RIDE = R.RIDE
+RIDE = {
+    "hip": (0, .895, .36),
+    "pelvis": 24,
+    "spine": (10, 12, 10),
+    "neck": -22,
+    "head": -26,
+    "wrist": (.3, .99, -.31),
+    "ankle": (.235, .53, .37),
+}
 
 
 class Poser:
@@ -363,30 +371,26 @@ def bake_body(h):
     for m in list(h.modifiers):
         if m.type != "ARMATURE":
             h.modifiers.remove(m)
+    for group in list(h.vertex_groups):
+        if group.name not in arm_mod.object.data.bones:
+            h.vertex_groups.remove(group)
     arm_mod.show_viewport = True
-    for p in me.polygons:
-        p.use_smooth = True
-    me.set_sharp_from_angle(angle=math.radians(60))
 
 
-def bake_extra(o, bone):
-    dg = bpy.context.evaluated_depsgraph_get()
-    me = bpy.data.meshes.new_from_object(o.evaluated_get(dg))
-    o.modifiers.clear()
-    o.data = me
-    g = o.vertex_groups.new(name=bone)
-    g.add(list(range(len(me.vertices))), 1.0, "REPLACE")
+def bind_plate(o, bone):
+    group = o.vertex_groups.new(name=bone)
+    group.add(list(range(len(o.data.vertices))), 1.0, "REPLACE")
 
 
-def build(macro):
-    h, arm = R.make_human(macro)
-    R.paint_suit(h, arm)
-    bones = arm.data.bones
-    head_c = (arm.matrix_world @ bones["head"].head_local + arm.matrix_world @ bones["head"].tail_local) / 2 + Vector((0, -0.035, 0.012))
-    extras = list(zip([R.helmet(arm, head_c)] + R.armour(arm), ["head", "spine_03", "calf_l", "calf_r"]))
+def build(style):
+    h, arm = R.make_human(CAST[style])
+    R.thicken(h)
     bake_body(h)
+    R.tailor(h, arm)
+    extras = list(R.equipment(arm, style))
     for o, bone in extras:
-        bake_extra(o, bone)
+        if bone is not None:
+            bind_plate(o, bone)
     for o in bpy.context.scene.objects:
         o.select_set(False)
     for o, _ in extras:
@@ -394,6 +398,8 @@ def build(macro):
     h.select_set(True)
     bpy.context.view_layer.objects.active = h
     bpy.ops.object.join()
+    bpy.ops.object.vertex_group_limit_total(group_select_mode="BONE_DEFORM", limit=4)
+    bpy.ops.object.vertex_group_normalize_all(group_select_mode="BONE_DEFORM", lock_active=False)
     h.name = "rider"
     h.data.name = "rider"
     for pb in arm.pose.bones:
@@ -483,8 +489,11 @@ if __name__ == "__main__":
     keys = [a for a in ARGS if a in CAST] or list(CAST)
     os.makedirs(MODELS, exist_ok=True)
     for key_ in keys:
-        bike_objs = bike_mod.build()
-        h, arm = build(CAST[key_])
+        if SHOW:
+            bike_objs = bike_mod.build()
+        else:
+            bpy.ops.wm.read_factory_settings(use_empty=True)
+        h, arm = build(key_)
         store = author(arm)
         key(arm, store)
         if SHOW:

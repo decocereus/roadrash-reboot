@@ -320,6 +320,9 @@ const startGame = (
         toggleMute();
       }
       const race = liveRaceOf(session);
+      if (race) {
+        sound.unlock();
+      }
       if (
         code === MARKER_KEY &&
         race &&
@@ -327,7 +330,12 @@ const startGame = (
       ) {
         say("marked");
       }
-      if (code === "KeyR" && race?.plan.mode === "quick" && !race.plan.room) {
+      if (
+        code === "KeyR" &&
+        race &&
+        race.plan.mode !== "career" &&
+        !race.plan.room
+      ) {
         restart(race);
       }
     },

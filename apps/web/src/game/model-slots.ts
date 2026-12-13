@@ -36,7 +36,7 @@ const slotPolicies = {
   suit: { gloss: 0.12, kind: "painted" },
   suit2: { gloss: 0.2, kind: "painted" },
   tyre: { colour: "#17141f", gloss: 0, kind: "fixed" },
-  visor: { colour: "#0f1c33", gloss: 1, kind: "fixed" },
+  visor: { colour: "#0f1c33", gloss: 0.24, kind: "fixed" },
 } as const satisfies Record<string, SlotPolicy>;
 
 export type Slot = keyof typeof slotPolicies;

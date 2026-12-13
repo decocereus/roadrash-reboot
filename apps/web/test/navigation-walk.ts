@@ -261,6 +261,7 @@ const everyPanel = {
   home,
   invite,
   lobby: roomLobby,
+  madrid: barAt({ kind: "madrid" }),
   over: barAt({ kind: "over" }),
   results: resultsOf(careerResult),
   solo,

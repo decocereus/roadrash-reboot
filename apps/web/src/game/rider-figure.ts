@@ -31,7 +31,7 @@ import {
   turnedFrom,
 } from "./figure-pose.ts";
 import type { RiderPose, Sided, Turn } from "./figure-pose.ts";
-import { paintGear, posed, PosedSkeleton } from "./figure-rig.ts";
+import { posed, PosedSkeleton } from "./figure-rig.ts";
 import type { Rig } from "./figure-rig.ts";
 import { seatFitOn, seatingFrom, unpackSeat } from "./figure-seating.ts";
 import type { Seated, SeatFit, Seating } from "./figure-seating.ts";
@@ -203,9 +203,6 @@ const buildRig = (asset: RiderAsset, shading: Shading, palette: Palette) => {
     first.skeleton.boneInverses
   );
   const near = painted.cel;
-  if (asset.atlas === null) {
-    paintGear(near, skeleton, asset.primitives, palette);
-  }
   const body = new THREE.SkinnedMesh(near, shading.figure(asset.atlas));
   body.castShadow = true;
   body.receiveShadow = true;
