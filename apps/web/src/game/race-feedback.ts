@@ -85,7 +85,7 @@ export const bindFeedback = ({
   };
 
   const quiet = () => {
-    sound.drive(0, 0, 0, false);
+    sound.drive(null, [], false);
   };
 
   const toggleMute = () => {

@@ -396,7 +396,7 @@ export const useFlow = (): Flow => {
         races.ended(outcome.result, { ...factsNow(), place: outcome.place });
         const racer = careerRef.current;
         let report: RaceReport | null = null;
-        if (plan.mode === "quick") {
+        if (plan.mode !== "career") {
           report = quickReport(plan, outcome);
         } else if (racer) {
           report = settle(settleRace(racer, outcome));

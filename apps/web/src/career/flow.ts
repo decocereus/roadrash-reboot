@@ -1,4 +1,6 @@
 import {
+  madrid,
+  madridSetup,
   pickWithin,
   practiceSetup,
   roadsFor,
@@ -81,16 +83,28 @@ export const rideEntry = (
   career: CareerState | null,
   pick: PracticePick,
   seed: number
-): RaceEntry =>
-  mode === "career" && career
+): RaceEntry => {
+  if (mode === "madrid") {
+    return { ...madrid, mode, seed };
+  }
+  return mode === "career" && career
     ? careerEntry(career, roadId)
     : quickEntry(pickWithin({ ...pick, roadId }, career), seed);
+};
 
 export const planFor = (
   rules: RaceRules,
   career: CareerState | null,
   entry: RaceEntry
 ): RacePlan => {
+  if (entry.mode === "madrid") {
+    return {
+      bikeId: madrid.bikeId,
+      mode: entry.mode,
+      rules,
+      setup: madridSetup(entry.seed),
+    };
+  }
   const track = trackFor(entry.roadId);
   return entry.mode === "career" && career
     ? {
@@ -113,7 +127,7 @@ export const quickReport = (
 ): RaceReport => ({
   ledger: null,
   line: plan.room ? null : resultLine(outcome),
-  mode: "quick",
+  mode: plan.mode,
   place: outcome.place,
   result: outcome.result,
   roadId: outcome.roadId,

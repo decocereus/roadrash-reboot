@@ -43,6 +43,7 @@ type Landing =
 export type BarPanel =
   | Landing
   | { readonly kind: "welcome"; readonly next: Landing }
+  | { readonly kind: "madrid" }
   | { readonly kind: "solo" }
   | { readonly kind: "finding" }
   | { readonly kind: "door"; readonly entry: RaceEntry }
@@ -91,7 +92,7 @@ export type NavigationEvent =
   | { readonly kind: "raceRefused" }
   | { readonly kind: "tabbed"; readonly tab: BarTab }
   | { readonly kind: "walkedUp"; readonly spot: BarSpot }
-  | { readonly kind: "picked"; readonly panel: "solo" | "finding" }
+  | { readonly kind: "picked"; readonly panel: "solo" | "finding" | "madrid" }
   | { readonly kind: "joined" }
   | { readonly kind: "doorOpened" }
   | {
@@ -163,6 +164,7 @@ const panelAddressOf = (panel: BarPanel): RoomAddress | null => {
     case "finding":
     case "home":
     case "over":
+    case "madrid":
     case "solo": {
       return null;
     }
@@ -386,7 +388,9 @@ const barLeft = (view: BarView, save: SaveState): NavigationStep => {
       return careerFor(view, save);
     }
     case "door": {
-      return to(barAt({ kind: "solo" }));
+      return to(
+        barAt({ kind: view.panel.entry.mode === "madrid" ? "madrid" : "solo" })
+      );
     }
     case "welcome": {
       return to(view);
@@ -400,6 +404,7 @@ const barLeft = (view: BarView, save: SaveState): NavigationStep => {
     case "invite":
     case "lobby":
     case "over":
+    case "madrid":
     case "solo": {
       return homeFrom(save);
     }
@@ -442,15 +447,18 @@ const joining = (view: View): NavigationStep =>
       }
     : to(view);
 
-const picking = (bar: BarView, panel: "solo" | "finding"): View =>
+const picking = (bar: BarView, panel: "solo" | "finding" | "madrid"): View =>
   bar.panel.kind === "home" || bar.panel.kind === "solo"
     ? barAt({ kind: panel })
     : bar;
 
-const ridesFrom = (panel: BarPanel): boolean => {
+const ridesFrom = (panel: BarPanel, entry: RaceEntry): boolean => {
   switch (panel.kind) {
+    case "madrid": {
+      return entry.mode === "madrid";
+    }
     case "solo": {
-      return true;
+      return entry.mode !== "madrid";
     }
     case "results": {
       return panel.report.room === undefined;
@@ -471,7 +479,7 @@ const ridesFrom = (panel: BarPanel): boolean => {
 };
 
 const riding = (bar: BarView, entry: RaceEntry): View =>
-  ridesFrom(bar.panel) ? barAt({ entry, kind: "door" }) : bar;
+  ridesFrom(bar.panel, entry) ? barAt({ entry, kind: "door" }) : bar;
 
 const nextRace = (bar: BarView): View =>
   bar.panel.kind === "results" && bar.panel.report.room

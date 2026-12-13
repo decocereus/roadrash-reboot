@@ -1,6 +1,8 @@
-const IDLE_HERTZ = 52;
-const REDLINE_HERTZ = 300;
-const SHIFT_SECONDS = 0.12;
+import type { RiderView } from "@racer/sim/race-view";
+
+import { motorControls } from "./motor-controls.ts";
+
+const noTransfers: Transferable[] = [];
 const SIREN_LOW = 660;
 const SIREN_HIGH = 880;
 const SIREN_STEP = 0.28;
@@ -32,10 +34,8 @@ const gainMoved = (from: number, to: number): boolean =>
   Math.abs(to - from) > GAIN_STEP;
 
 interface Glides {
-  readonly engine: Glide;
-  readonly growl: Glide;
-  readonly engineGain: Glide;
-  readonly engineTone: Glide;
+  readonly tyreGain: Glide;
+  readonly tyreTone: Glide;
   readonly windGain: Glide;
   readonly windTone: Glide;
 }
@@ -44,12 +44,10 @@ export interface Sound {
   unlock: () => void;
   setMuted: (muted: boolean) => void;
   drive: (
-    speed: number,
-    throttle: number,
-    revs: number,
-    offRoad: boolean
+    me: RiderView | null,
+    riders: readonly RiderView[],
+    open: boolean
   ) => void;
-  shift: () => void;
   thump: (strength: number) => void;
   crash: () => void;
   swing: () => void;
@@ -63,7 +61,10 @@ export interface Sound {
 export const createSound = (): Sound => {
   let context: AudioContext | undefined;
   let master: GainNode | undefined;
-  let shiftGain: GainNode | undefined;
+  let motors: AudioWorkletNode | undefined;
+  let backup: OscillatorNode | undefined;
+  let backupGain: GainNode | undefined;
+  const controls = motorControls();
   let noise: AudioBuffer | undefined;
   let glides: Glides | undefined;
   let muted = false;
@@ -113,8 +114,36 @@ export const createSound = (): Sound => {
     context = undefined;
     master = undefined;
     noise = undefined;
-    shiftGain = undefined;
+    motors?.port.close();
+    motors?.disconnect();
+    motors = undefined;
+    backup = undefined;
+    backupGain = undefined;
     glides = undefined;
+  };
+
+  const startMotors = async (audio: AudioContext, output: GainNode) => {
+    try {
+      const { default: url } = await import("./motor-worklet.ts?worker&url");
+      await audio.audioWorklet.addModule(url);
+      if (audio === context) {
+        motors = new AudioWorkletNode(audio, "motors", {
+          numberOfInputs: 0,
+          outputChannelCount: [2],
+        });
+        motors.connect(output);
+      }
+    } catch {
+      if (audio !== context) {
+        return;
+      }
+      backup = audio.createOscillator();
+      backup.type = "triangle";
+      backupGain = audio.createGain();
+      backupGain.gain.value = 0;
+      backup.connect(backupGain).connect(output);
+      backup.start();
+    }
   };
 
   const build = () => {
@@ -130,25 +159,13 @@ export const createSound = (): Sound => {
       samples[index] = Math.random() * 2 - 1;
     }
 
-    const engineTone = audio.createBiquadFilter();
-    engineTone.type = "lowpass";
-    engineTone.frequency.value = 600;
-    const engineGain = audio.createGain();
-    engineGain.gain.value = 0.07;
-    shiftGain = audio.createGain();
-    shiftGain.gain.value = 1;
-    const engine = audio.createOscillator();
-    engine.type = "sawtooth";
-    const growl = audio.createOscillator();
-    growl.type = "square";
-    const growlGain = audio.createGain();
-    growlGain.gain.value = 0.5;
-    engine.connect(engineTone);
-    growl.connect(growlGain).connect(engineTone);
-    engineTone.connect(engineGain).connect(shiftGain).connect(master);
-    engine.start();
-    growl.start();
+    void startMotors(audio, master);
 
+    const tyreTone = audio.createBiquadFilter();
+    tyreTone.type = "bandpass";
+    tyreTone.Q.value = 14;
+    const tyreGain = audio.createGain();
+    tyreGain.gain.value = 0;
     const wind = audio.createBufferSource();
     wind.buffer = noise;
     wind.loop = true;
@@ -158,12 +175,11 @@ export const createSound = (): Sound => {
     const windGain = audio.createGain();
     windGain.gain.value = 0;
     wind.connect(windTone).connect(windGain).connect(master);
+    wind.connect(tyreTone).connect(tyreGain).connect(master);
     wind.start();
     glides = {
-      engine: glide(engine.frequency, 0.03, pitchMoved),
-      engineGain: glide(engineGain.gain, 0.06, gainMoved),
-      engineTone: glide(engineTone.frequency, 0.08, pitchMoved),
-      growl: glide(growl.frequency, 0.03, pitchMoved),
+      tyreGain: glide(tyreGain.gain, 0.035, gainMoved),
+      tyreTone: glide(tyreTone.frequency, 0.025, pitchMoved),
       windGain: glide(windGain.gain, 0.15, gainMoved),
       windTone: glide(windTone.frequency, 0.15, pitchMoved),
     };
@@ -177,20 +193,25 @@ export const createSound = (): Sound => {
     dispose() {
       shutDown();
     },
-    drive(speed, throttle, revs, offRoad) {
+    drive(me, riders, open) {
       if (!context || !glides) {
         return;
       }
+      motors?.port.postMessage(controls(me, riders, open), noTransfers);
       const now = context.currentTime;
-      const safeRevs = Math.max(0, revs);
-      const hertz = IDLE_HERTZ + (REDLINE_HERTZ - IDLE_HERTZ) * safeRevs ** 1.1;
-      glides.engine(hertz, now);
-      glides.growl(hertz / 2, now);
-      glides.engineGain(0.06 + throttle * 0.1 + safeRevs * 0.03, now);
-      glides.engineTone(450 + throttle * 1500 + safeRevs * 1200, now);
-      const rush = Math.min(1, speed / RUSH_SPEED);
-      glides.windGain(rush * rush * 0.26 + (offRoad ? 0.12 : 0), now);
-      glides.windTone(offRoad ? 240 : 500 + rush * 1100, now);
+      if (backup && backupGain) {
+        backup.frequency.setTargetAtTime(52 + (me?.revs ?? 0) * 248, now, 0.03);
+        backupGain.gain.setTargetAtTime(me ? 0.12 : 0, now, 0.05);
+      }
+      const rush = Math.min(1, (me?.speed ?? 0) / RUSH_SPEED);
+      const slip = me && !me.airborne && !me.offRoad ? me.slip : 0;
+      glides.tyreGain(slip * Math.min(1, rush * 4) * 1.1, now);
+      glides.tyreTone(880 + rush * 510 + slip * 240, now);
+      glides.windGain(
+        rush * rush * 0.15 + (me?.offRoad === true ? 0.12 : 0),
+        now
+      );
+      glides.windTone(me?.offRoad === true ? 240 : 500 + rush * 1100, now);
     },
     hit() {
       burst(260, 0.16, 0.7, 70);
@@ -203,16 +224,6 @@ export const createSound = (): Sound => {
         context?.currentTime ?? 0,
         0.02
       );
-    },
-    shift() {
-      if (!context || !shiftGain) {
-        return;
-      }
-      const now = context.currentTime;
-      shiftGain.gain.cancelScheduledValues(now);
-      shiftGain.gain.setValueAtTime(0.25, now);
-      shiftGain.gain.linearRampToValueAtTime(1, now + SHIFT_SECONDS);
-      burst(1600, 0.05, 0.18, 700);
     },
     siren() {
       if (!context || !master) {
@@ -248,7 +259,9 @@ export const createSound = (): Sound => {
     },
     unlock() {
       if (context) {
-        void settleQuietly(context.resume());
+        if (context.state === "suspended") {
+          void settleQuietly(context.resume());
+        }
         return;
       }
       try {

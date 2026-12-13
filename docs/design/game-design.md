@@ -112,7 +112,9 @@ The measured field is **15 racers: the player and 14 rivals**, the original's fi
 - The pacing rule in section 9 keeps the field around the player. Without it fifteen riders string out and most of them are dots, which is why the field was eight for a while.
 - Multiplayer races hold up to eight players and AI rivals fill the other seven slots, so career and multiplayer use the same field size, roads, police counts, and balance.
 
-Field selection: the rivals whose home is the road's region always race there. That is three ordinary riders, or four on Slag Row, plus two celebrities on Slag Row, Ridge Road and Breakwater Run. The rest are drawn from the remaining ordinary cast with the race seed.
+Career and single races always include the ordinary riders from the road's region. The race seed fills the remaining slots from the other ordinary riders.
+
+The Madrid prototype opens directly from the Race tab at the Lowside. The player borrows a Sette 750 and starts behind Captain Penaldo and Supreme Leader M'Bossé. Beat both over the first 2.42 km of Slag Row. Traffic stays on and the patrol sits this one out. A rematch draws fresh traffic. The event pays no cash, changes no standings and unlocks no riders.
 
 Juno Kade is the one exception. She does not race at tier 1 ("she doesn't race new meat"), so at tier 1 no draw includes her, and Ridge Road's two home riders are Coach Dale Hutto and Ruth Ann Bixby, who stands in for Juno as the best rider left in the cast. She also keeps her own home road, Salt Coast's Breakwater Run. From level 2 Juno takes her place back, Ridge Road's home riders are Juno and Coach, and the finale's field always includes her.
 
@@ -569,7 +571,7 @@ For launch, six parody celebrities and ordinary riders replace this cast (sectio
 | Kylip Jetner | Kylie Jenner | Breakwater Run, standing in for Mumbai | 0.92 | 0.35 | Nothing |
 | Ranwear Bling | Ranveer Singh | Breakwater Run, standing in for Mumbai | 0.85 | 0.40 | Nothing |
 
-The owner approved the names and bios on November 2, 2026. The bios are `celebrityBios` in `packages/career/src/lines.ts`. Each celebrity is a home rider on one road and is not drawn for any other, and each takes its bikes and aggression from an ordinary rival: Ines, Lyle, Ruth Ann, Wanda, Tristan and Benny, in table order. Skill is set so the top rider of each pair starts as the road's boss; Juno still takes Ridge Road from the tier she races. They have no pre-race or post-race lines. The bar shows the bio on the boss's sticker with an empty stool.
+The owner approved the names and bios on November 2, 2026. The bios are `celebrityBios` in `packages/career/src/lines.ts`. Each celebrity belongs to a city and takes its bikes and aggression from an ordinary rival: Ines, Lyle, Ruth Ann, Wanda, Tristan and Benny, in table order. Skill is set so the top rider of each pair starts as the road's boss; Juno still takes Ridge Road from the tier she races. The Madrid pair trade lines on the invitation. The other four await their own events.
 
 ### Summary
 

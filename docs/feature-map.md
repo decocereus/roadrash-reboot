@@ -508,20 +508,25 @@ Test files: none
 
 ### Engine and race sound
 
-The synthesized engine note that follows the simulation's revs and dips at each upshift, and the race's one-shot sounds, such as swings, hits, crashes and the siren.
+Three engine voices follow the bikes’ revs, throttle and gears. Nearby riders pan across the road. Tyre slip, wind, impacts and the siren share the race mix.
 
 - Id: `audio`
 - Start: `apps/web/src/game/audio.ts`
 - Docs: [docs/architecture/browser-client.md#browser-client](architecture/browser-client.md#browser-client), [docs/design/art-direction.md#audio-direction](design/art-direction.md#audio-direction)
 - Verify: none yet
 - Perf: none yet
-- Owns: `apps/web/src/game/audio.ts`
+- Owns: `apps/web/src/game/audio.ts`, `apps/web/src/game/motor.ts`, `apps/web/src/game/motor-controls.ts`, `apps/web/src/game/motor-worklet.ts`, `apps/web/src/game/motor.test.ts`
 
 Source files:
 
 - `apps/web/src/game/audio.ts`
+- `apps/web/src/game/motor-controls.ts`
+- `apps/web/src/game/motor-worklet.ts`
+- `apps/web/src/game/motor.ts`
 
-Test files: none
+Test files:
+
+- `apps/web/src/game/motor.test.ts`
 
 ### Roads, cities and scenery on screen
 

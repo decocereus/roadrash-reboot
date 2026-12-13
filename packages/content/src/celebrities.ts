@@ -14,7 +14,7 @@ export const celebrityRiders = [
       weapon: "none",
     },
     id: "captain-penaldo",
-    shortName: "Captain Penaldo",
+    shortName: "Penaldo",
     wears: "ronaldo",
   },
   {
@@ -32,7 +32,7 @@ export const celebrityRiders = [
       weapon: "baton",
     },
     id: "supreme-leader-mbosse",
-    shortName: "Supreme Leader M'Bossé",
+    shortName: "M'Bossé",
     wears: "mbappe",
   },
   {

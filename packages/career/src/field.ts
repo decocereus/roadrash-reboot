@@ -8,6 +8,7 @@ import { clamp, PLAYER_RIDER } from "@racer/sim/state";
 import type { RaceSetup, RivalSetup } from "@racer/sim/state";
 import { createRandom } from "@racer/track/random";
 import type { Random } from "@racer/track/random";
+import { madridSprint } from "@racer/track/roads";
 import type { Track } from "@racer/track/track";
 
 import type { RaceRules } from "./rules.ts";
@@ -46,11 +47,11 @@ const castOf = ({
   named === undefined ? ordinaryCast : named.map((id) => rivals[id]);
 
 const homeRiders = (
-  rules: Pick<RaceRules, "celebrities" | "ordinaryCast">,
+  rules: Pick<RaceRules, "ordinaryCast">,
   roadId: RoadId,
   tier: Tier
 ): readonly RivalId[] =>
-  [...castOf(rules), ...(rules.celebrities ? celebrityCast : [])]
+  castOf(rules)
     .filter((rival) => rival.home === roads[roadId].region)
     .map((rival) => (races(rival.id, tier) ? rival.id : CHAMPION_STAND_IN));
 
@@ -71,7 +72,7 @@ const shuffled = <Item>(items: readonly Item[], random: Random): Item[] => {
 const mostHomeRiders = (): number => {
   let most = 0;
   for (const road of roadList) {
-    most = Math.max(most, homeRiders({ celebrities: true }, road.id, 1).length);
+    most = Math.max(most, homeRiders({}, road.id, 1).length);
   }
   return most;
 };
@@ -180,6 +181,32 @@ export interface PracticePick {
   readonly tier: Tier;
   readonly bikeId: BikeId;
 }
+
+export const madrid = {
+  bikeId: "ostra-sette-750",
+  roadId: "slag-row",
+  tier: 2,
+} as const satisfies PracticePick;
+
+export const madridSetup = (seed: number): CareerRaceSetup => {
+  const { bikeId, roadId, tier } = madrid;
+  const { region } = roads[roadId];
+  const guests = celebrityCast.filter((rival) => rival.home === region);
+  return {
+    conditions: difficulties[tier].conditions,
+    field: guests.map(({ id }) => id),
+    gridOrder: "playerLast",
+    pacing: pacingFor(tier),
+    player: { ...defaultPlayer, bike: bikes[bikeId] },
+    police: { ...policeFor(tier, region), count: 0 },
+    raceId: 1,
+    rivals: guests.map((guest) => rivalAt(guest, tier)),
+    roadId,
+    seed,
+    tier,
+    track: madridSprint(),
+  };
+};
 
 export interface PracticeRace extends PracticePick {
   readonly seed: number;

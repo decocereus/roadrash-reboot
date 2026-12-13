@@ -1,5 +1,5 @@
 import { recordedRules } from "@racer/career/bench";
-import { practiceSetup } from "@racer/career/field";
+import { madridSetup, practiceSetup } from "@racer/career/field";
 import { celebrityIds, rivals as castRivals } from "@racer/sim/cast";
 import { createRaceRun } from "@racer/sim/race-run";
 import { PLAYER_RIDER } from "@racer/sim/state";
@@ -8,14 +8,11 @@ import { describe, expect, it } from "vitest";
 
 import { wearingFrom, wornBy } from "../src/game/figure-wear.ts";
 
-const onRoad = (celebrities: boolean, roadId: "ridge-road" | "slag-row") =>
-  practiceSetup(
-    { ...recordedRules, celebrities, fieldSize: 10 },
-    { bikeId: "ostra-sesta-600", roadId, seed: 3, tier: 1 },
-    trackFor(roadId)
-  );
-
-const setup = onRoad(false, "ridge-road");
+const setup = practiceSetup(
+  recordedRules,
+  { bikeId: "ostra-sesta-600", roadId: "ridge-road", seed: 3, tier: 1 },
+  trackFor("ridge-road")
+);
 
 describe("celebrity figures from the play-test flags", () => {
   it("reads ?as and ?against and skips names that are not celebrities", () => {
@@ -52,8 +49,8 @@ describe("celebrity figures from the play-test flags", () => {
     expect(wornBy(wearingFrom(""), setup).size).toBe(0);
   });
 
-  it("dresses the two named celebrities of a Slag Row race as themselves", () => {
-    const slagRow = onRoad(true, "slag-row");
+  it("dresses the two named celebrities of the Madrid showdown as themselves", () => {
+    const slagRow = madridSetup(3);
     const run = createRaceRun(slagRow);
     const worn = wornBy(wearingFrom(""), slagRow);
     const wornByName = run.view.riders.flatMap((rider) => {

@@ -242,16 +242,15 @@ Each race track has three layers (drums and bass; rhythm; lead). The lead layer 
 
 ### Engines
 
-The current synthesised engine is kept and given a character per class by its oscillator mix and pitch range.
+The engines use the firing intervals, resonances and pitch ranges from the Lowside listening study. The rev counter drives the pitch. Opening the throttle adds exhaust pressure. Lifting off after hard acceleration gives a short crackle.
 
-| Class | Character | Idle to redline |
-| --- | --- | --- |
-| Featherweight | Buzzy and thin, a small twin. Square-heavy mix, quick to rev. | 70 to 290 Hz |
-| Middleweight | A smooth four-cylinder whine. Today's sound. | 58 to 235 Hz |
-| Heavyweight | A deep, uneven growl with a second voice a fifth below. Slow to rev, loud on the overrun. | 44 to 190 Hz |
-| Gutter Pup | A rattly single with a random misfire every few seconds and a backfire when the throttle closes. | 62 to 210 Hz |
+| Sound       | Bikes                        | Idle to redline     |
+| ----------- | ---------------------------- | ------------------- |
+| Street twin | Gutter Pup, Wren, Kite       | 1,340 to 11,100 rpm |
+| Inline four | Sesta, Sette, Meridian, Nera | 1,460 to 15,100 rpm |
+| Big twin    | Stoker, Anvil                | 1,070 to 7,700 rpm  |
 
-Rival engines pan and fade by position, so a bike coming up on the left is heard on the left before it is seen. Police engines are Middleweights with a two-tone siren (today's 660 and 880 Hz) that starts when a pursuit starts.
+The closest bike on each side pans and fades by position, so a rider coming up on the left can be heard before they appear. Patrol bikes use the same engine voices as the racers. The two-tone siren starts on pursuit.
 
 ### Hits, crashes, and voices
 

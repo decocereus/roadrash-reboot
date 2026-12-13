@@ -1,3 +1,4 @@
+import { madrid } from "@racer/career/field";
 import type { RoomSeat } from "@racer/rooms/seat-client";
 import { HintStrip, Key } from "@racer/ui/components/hint-strip";
 import { Panel } from "@racer/ui/components/kit-panel";
@@ -33,7 +34,7 @@ import {
   useGarage,
 } from "./screens/garage-panel.tsx";
 import { WelcomeCard } from "./screens/name-card.tsx";
-import { HomePanel, SoloPanel } from "./screens/race-panel.tsx";
+import { HomePanel, MadridPanel, SoloPanel } from "./screens/race-panel.tsx";
 import {
   CareerOver,
   RoomResults,
@@ -165,6 +166,9 @@ const HomeChoices = ({ flow }: { readonly flow: Flow }) => (
         roomId: newRoomId(),
       });
     }}
+    onMadrid={() => {
+      flow.send({ kind: "picked", panel: "madrid" });
+    }}
     onSolo={() => {
       flow.send({ kind: "picked", panel: "solo" });
     }}
@@ -203,6 +207,22 @@ const RaceTab = ({
           </Panel>
           <WelcomeCard onWalkIn={flow.walkIn} start={storedGuestName()} />
         </>
+      );
+    }
+    case "madrid": {
+      return (
+        <Panel aria-label="Madrid showdown" hidden={!shown}>
+          <MadridPanel
+            onBack={flow.leave}
+            onRace={() => {
+              diagnostics().events.track({
+                choice: "single",
+                event: "race_picked",
+              });
+              flow.ride("madrid", madrid.roadId);
+            }}
+          />
+        </Panel>
       );
     }
     case "solo": {
@@ -413,6 +433,7 @@ export const BarHome = ({
     flow.leave,
     view.tab !== "race" ||
       view.panel.kind === "door" ||
+      view.panel.kind === "madrid" ||
       view.panel.kind === "solo" ||
       view.panel.kind === "over"
   );

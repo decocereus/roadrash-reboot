@@ -100,16 +100,10 @@ const quietSound = (seen: Seen) => ({
   drive: () => {
     seen.calls += 1;
   },
-  shift: () => {
-    seen.calls += 1;
-  },
 });
 
 const heardSound = (seen: Seen) => ({
   drive: () => {
-    seen.drives += 1;
-  },
-  shift: () => {
     seen.drives += 1;
   },
 });

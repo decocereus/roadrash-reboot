@@ -33,7 +33,6 @@ export interface FrameLoop {
   clockReset: boolean;
   hudClock: number;
   hudStalled: boolean;
-  lastGear: number;
   last: number;
 }
 
@@ -58,7 +57,6 @@ export const frameLoopOf = (
   hudClock: 0,
   hudStalled: false,
   last: 0,
-  lastGear: 1,
   meter: null,
   meterFlag,
   overlayNoted: null,
@@ -155,7 +153,7 @@ interface LoopParts {
   readonly renderer: FrameRenderer;
   readonly report: () => void;
   readonly skipsVsync: (now: number) => boolean;
-  readonly sound: Pick<Sound, "drive" | "shift">;
+  readonly sound: Pick<Sound, "drive">;
   readonly stage: Pick<Stage, "race">;
   readonly stalled: () => boolean;
   readonly throttleHeard: () => boolean;
@@ -207,15 +205,10 @@ export const installFrameLoop = ({
     frame.profiler?.lap("sim");
     const me = player();
     const riding = me.mode === "riding" && !attracting();
-    if (riding && me.gear > frame.lastGear) {
-      sound.shift();
-    }
-    frame.lastGear = me.gear;
     sound.drive(
-      riding ? me.speed : 0,
-      riding && throttleHeard() ? me.input.throttle : 0,
-      riding ? me.revs : 0,
-      riding && me.offRoad
+      riding ? me : null,
+      stage.race.view.riders,
+      riding && throttleHeard()
     );
     renderer.info.reset();
     frame.profiler?.lap("other");

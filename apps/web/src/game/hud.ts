@@ -8,7 +8,7 @@ import type { RiderId } from "@racer/sim/state";
 import type { PrepareOutcome } from "../prepare-outcome.ts";
 import type { GamePhase } from "./game-session.ts";
 
-export type RaceMode = "career" | "quick";
+export type RaceMode = "career" | "quick" | "madrid";
 
 export interface RacePlan {
   readonly mode: RaceMode;
