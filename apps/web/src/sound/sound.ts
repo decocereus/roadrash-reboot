@@ -30,7 +30,6 @@ export interface Sound {
   readonly hush: () => void;
   readonly toggleMute: () => void;
   readonly muted: () => boolean;
-  readonly desk: () => Desk | null;
 }
 
 interface Unlockable {
@@ -116,7 +115,6 @@ export const createSound = <Context extends Unlockable>({
   settings.subscribe(apply);
 
   return {
-    desk: () => desk,
     hear(view, me) {
       desk?.hear(view, me);
     },

@@ -1,16 +1,4 @@
-const uiCues = [
-  "move",
-  "press",
-  "back",
-  "tab",
-  "refused",
-  "buy",
-  "welcome",
-  "menuOpen",
-  "menuClose",
-] as const;
-
-export type UiCue = (typeof uiCues)[number];
+import { uiCues } from "./ui-cues.ts";
 
 export const cues = [
   ...uiCues,
@@ -42,6 +30,3 @@ export const cues = [
 ] as const;
 
 export type Cue = (typeof cues)[number];
-
-export const uiCueOf = (text: string | undefined): UiCue | null =>
-  uiCues.find((cue) => cue === text) ?? null;

@@ -1,7 +1,7 @@
 import type { NavigationEvent } from "../navigation.ts";
-import { uiCueOf } from "./cues.ts";
-import type { UiCue } from "./cues.ts";
 import { sound } from "./sound.ts";
+import { uiCueOf } from "./ui-cues.ts";
+import type { UiCue } from "./ui-cues.ts";
 
 const ONE_SOUND_MS = 80;
 const MOVE_GAP_MS = 40;
@@ -113,18 +113,15 @@ const refusing = (): void => {
 };
 
 export const bindInterfaceSounds = (root: Document): (() => void) => {
-  root.addEventListener("pointerover", hovering);
-  root.addEventListener("focusin", focusing);
-  root.addEventListener("pointerdown", pressing);
-  root.addEventListener("click", clicking);
-  root.addEventListener("submit", submitting);
-  root.addEventListener("invalid", refusing, { capture: true });
+  const bound = new AbortController();
+  const { signal } = bound;
+  root.addEventListener("pointerover", hovering, { signal });
+  root.addEventListener("focusin", focusing, { signal });
+  root.addEventListener("pointerdown", pressing, { signal });
+  root.addEventListener("click", clicking, { signal });
+  root.addEventListener("submit", submitting, { signal });
+  root.addEventListener("invalid", refusing, { capture: true, signal });
   return () => {
-    root.removeEventListener("invalid", refusing, { capture: true });
-    root.removeEventListener("submit", submitting);
-    root.removeEventListener("pointerover", hovering);
-    root.removeEventListener("focusin", focusing);
-    root.removeEventListener("pointerdown", pressing);
-    root.removeEventListener("click", clicking);
+    bound.abort();
   };
 };

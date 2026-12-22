@@ -109,10 +109,6 @@ export const bindFeedback = ({
     feedback.noticeLeft = NOTICE_SECONDS;
   };
 
-  const quiet = () => {
-    sound.hush();
-  };
-
   const cues = createRaceCues(sound);
   const placeHeard: PlaceHeard = {
     atMs: 0,
@@ -121,10 +117,10 @@ export const bindFeedback = ({
     restores: 0,
     source: stage.race.view,
   };
-  owners.push(quiet);
+  owners.push(sound.hush);
 
-  const toggleMute = () => {
-    sound.toggleMute();
+  const thump = (strength: number) => {
+    sound.play("thump", 0, thumpGain(strength));
   };
 
   const playFrom = (cue: Cue, from: RiderId, gain: number) => {
@@ -170,7 +166,7 @@ export const bindFeedback = ({
       say("wipeout");
     } else if (event.kind === "knockedDown") {
       chase.jolt(0.7);
-      sound.play("thump", 0, thumpGain(0.8));
+      thump(0.8);
     } else if (event.kind === "nearMiss") {
       sound.play("whoosh");
     } else if (event.kind === "land") {
@@ -181,15 +177,15 @@ export const bindFeedback = ({
       }
     } else if (event.kind === "glance" || event.kind === "bump") {
       chase.jolt(0.45);
-      sound.play("thump", 0, thumpGain(0.5));
+      thump(0.5);
     } else if (event.kind === "hazard") {
       chase.jolt(HAZARD_JOLT[event.effect]);
-      sound.play("thump", 0, thumpGain(HAZARD_JOLT[event.effect]));
+      thump(HAZARD_JOLT[event.effect]);
     } else if (event.kind === "attack") {
       sound.play("swing");
     } else if (event.kind === "riderContact") {
       chase.jolt(0.3);
-      sound.play("thump", 0, thumpGain(0.35));
+      thump(0.35);
     } else if (event.kind === "weaponTaken") {
       say("armed", weapons[event.weapon].name);
     } else if (event.kind === "weaponBroken") {
@@ -202,7 +198,7 @@ export const bindFeedback = ({
   const reactToOthers = (event: RaceEvent) => {
     if (event.kind === "riderContact" && event.other === stage.me) {
       chase.jolt(0.3);
-      sound.play("thump", 0, thumpGain(0.35));
+      thump(0.35);
     } else if (event.kind === "weaponTaken" && event.target === stage.me) {
       say("disarmed");
     } else if (event.kind === "pursuit" && event.target === stage.me) {
@@ -279,11 +275,11 @@ export const bindFeedback = ({
 
   return {
     bakeTower,
-    quiet,
+    quiet: sound.hush,
     react,
     report,
     say,
     settled: cues.settled,
-    toggleMute,
+    toggleMute: sound.toggleMute,
   };
 };

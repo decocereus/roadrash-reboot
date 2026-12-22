@@ -70,7 +70,6 @@ export interface Desk {
   readonly hear: (view: RaceView, me: RiderId) => void;
   readonly hush: () => void;
   readonly level: (level: Level) => void;
-  readonly heard: () => ReadonlyMap<Cue, number>;
   readonly stats: () => RenderStats;
 }
 
@@ -438,7 +437,6 @@ export const openDesk = (
     hear(view, me) {
       hearMix(mix, view, me, context.currentTime);
     },
-    heard: () => counts,
     hush() {
       hushMix(mix, context.currentTime);
     },

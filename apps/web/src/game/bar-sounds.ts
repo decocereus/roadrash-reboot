@@ -21,13 +21,6 @@ const stepCue = (steps: number, pace: number): Cue | null => {
   return pace > RUN_PACE ? "runStep" : "walkStep";
 };
 
-const copyInto = (into: Heard, from: Heard): void => {
-  into.away = from.away;
-  into.cue = from.cue;
-  into.x = from.x;
-  into.z = from.z;
-};
-
 interface Heard {
   away: number;
   x: number;
@@ -108,7 +101,7 @@ export const createBarSounds = (sound: Pick<Sound, "play">): BarSounds => {
       }
       let into = second;
       if (away < first.away) {
-        copyInto(second, first);
+        Object.assign(second, first);
         into = first;
       }
       into.away = away;

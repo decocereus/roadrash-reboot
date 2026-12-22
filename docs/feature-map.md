@@ -534,6 +534,7 @@ Source files:
 - `apps/web/src/sound/render.ts`
 - `apps/web/src/sound/sound.ts`
 - `apps/web/src/sound/tap.ts`
+- `apps/web/src/sound/ui-cues.ts`
 - `tools/perf/race-sound.ts`
 - `tools/perf/src/node-race-sound.ts`
 - `tools/perf/src/race-sound-bench.ts`
