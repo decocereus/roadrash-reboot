@@ -25,7 +25,8 @@
         "test/session-transcript.ts",
         "test/shadow-casters.ts",
         "test/sky-last.ts",
-        "test/replay-bundle.ts"
+        "test/replay-bundle.ts",
+        "test/sound-bundle.ts"
       ],
       "ignoreDependencies": ["cloudflare"],
       "project": ["src/**/*.{ts,tsx,css}", "test/**/*.ts"],
@@ -66,6 +67,7 @@
         "lobby.ts",
         "measure.ts",
         "node.ts",
+        "race-sound.ts",
         "record.ts",
         "road-life.ts",
         "room.ts",
@@ -83,6 +85,11 @@
       "typescript": true
     },
     "tools/replay": {
+      "project": ["**/*.ts"],
+      "typescript": true
+    },
+    "tools/sound": {
+      "entry": ["audition.ts"],
       "project": ["**/*.ts"],
       "typescript": true
     },

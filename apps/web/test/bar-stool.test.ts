@@ -3,6 +3,7 @@ import * as THREE from "three";
 import { describe, expect, it, vi } from "vitest";
 
 import { createCast as createBarCast } from "../src/game/bar-cast.ts";
+import type { BarSounds } from "../src/game/bar-sounds.ts";
 import type { BarSpeech } from "../src/game/bar-speech.ts";
 import type { Tag, TagLayer } from "../src/game/bar-tags.ts";
 import { createWalkers } from "../src/game/bar-walker.ts";
@@ -31,6 +32,10 @@ const silentTag: Tag = {
   set: vi.fn<() => void>(),
   show: vi.fn<() => void>(),
 };
+const silentFeet: Pick<BarSounds, "foot"> = {
+  foot: vi.fn<BarSounds["foot"]>(),
+};
+
 const silentTags: TagLayer = {
   bubble: () => silentTag,
   dispose: vi.fn<() => void>(),
@@ -95,7 +100,13 @@ describe("a rider on a bar stool sits upright with their hands on their thighs",
   it("the bar walker sits every rider model on a stool, not in the riding crouch", async () => {
     const assets = await pinnedAssets();
     const parent = new THREE.Group();
-    const walkers = createWalkers(assets, shading, silentTags, parent);
+    const walkers = createWalkers(
+      assets,
+      shading,
+      silentTags,
+      parent,
+      silentFeet
+    );
     const bike = new THREE.Object3D();
     const { fit } = assets.bikes.classic;
     const faults: string[] = [];
@@ -134,7 +145,8 @@ describe("a rider on a bar stool sits upright with their hands on their thighs",
       { bike: parked, fit: () => assets.bikes.ghost.fit },
       { bike: parked, fit: () => assets.bikes.classic.fit },
       Number.MAX_SAFE_INTEGER,
-      true
+      true,
+      silentFeet
     );
     for (let frame = 0; frame < FRAMES; frame += 1) {
       cast.update(SETTLED, frame, camera, 0, SIZE, 1);
@@ -160,7 +172,8 @@ describe("a rider on a bar stool sits upright with their hands on their thighs",
       { bike: parked, fit: () => assets.bikes.ghost.fit },
       { bike: parked, fit: () => assets.bikes.classic.fit },
       Number.MAX_SAFE_INTEGER,
-      true
+      true,
+      silentFeet
     );
     const regular = cast.group.children.findIndex(
       ({ position }) =>

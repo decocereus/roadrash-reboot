@@ -105,6 +105,11 @@ const nodeKinds: readonly MetricKind[] = [
   ...normalisedMetrics.map((metric) =>
     normalisedKind(metric, !unscopedMetrics.has(metric))
   ),
+  {
+    ...absoluteNodeKind("sound.race.p95", recordedRule.headroom),
+    perScenario: false,
+    unit: "ms",
+  },
   roomAllocationKind("room.allocatedBytesPerTick"),
   roomAllocationKind("room.client.allocatedBytesPerTick"),
   roomAllocationKind("room.frame.allocatedBytesPerTick"),

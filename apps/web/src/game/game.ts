@@ -25,8 +25,8 @@ import type * as THREE from "three";
 import { benchOf } from "../career/bench.ts";
 import { diagnostics } from "../diagnostics/hub.ts";
 import type { PrepareOutcome } from "../prepare-outcome.ts";
+import { sound as soundOf } from "../sound/sound.ts";
 import type { AcquiredAssets } from "./assets.ts";
-import { createSound } from "./audio.ts";
 import { createBenchProfile } from "./bench-profile.ts";
 import { createWebGLRenderer, mountCanvasHost } from "./canvas-host.ts";
 import { createChaseCamera } from "./chase-camera.ts";
@@ -180,10 +180,7 @@ const startGame = (
   pipeline.setLook(stage.world.clock.hour);
   stage.world.scene.add(stage.fleet.group);
   const chase = createChaseCamera();
-  const sound = createSound();
-  owners.push(() => {
-    sound.dispose();
-  });
+  const sound = soundOf();
   const cast = createCast(stage.world.shading);
   const feedback = createFeedback();
 
@@ -229,18 +226,21 @@ const startGame = (
     stage,
   });
   owners.push(cancelPreparation);
-  const { bakeTower, quiet, react, report, say, toggleMute } = bindFeedback({
-    chase,
-    drawnSpeed: () => player().speed + (cast.views[stage.me]?.drift.along ?? 0),
-    events,
-    feedback,
-    player,
-    recorder,
-    session: () => session,
-    sound,
-    stage,
-    towerPass,
-  });
+  const { bakeTower, quiet, react, report, say, settled, toggleMute } =
+    bindFeedback({
+      chase,
+      drawnSpeed: () =>
+        player().speed + (cast.views[stage.me]?.drift.along ?? 0),
+      events,
+      feedback,
+      owners,
+      player,
+      recorder,
+      session: () => session,
+      sound,
+      stage,
+      towerPass,
+    });
 
   const clearNoticeAndClock = () => {
     feedback.notice = "";
@@ -278,6 +278,7 @@ const startGame = (
     const over = settledFrom(session, outcome);
     session = over;
     recorder.race("end", stage.race.view.tick);
+    settled(outcome);
     events.onSettle(over.plan, outcome);
     if (over.overLeft <= 0) {
       events.onOver(over.plan, outcome);
@@ -320,9 +321,6 @@ const startGame = (
         toggleMute();
       }
       const race = liveRaceOf(session);
-      if (race) {
-        sound.unlock();
-      }
       if (
         code === MARKER_KEY &&
         race &&
@@ -667,7 +665,6 @@ const startGame = (
   };
 
   const startRace = (next: RacePlan) => {
-    sound.unlock();
     const built = preparationFor(session, next.setup);
     const race = raceOf(session);
     if (built?.kind === "built") {

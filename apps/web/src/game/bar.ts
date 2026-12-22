@@ -7,7 +7,7 @@ import * as THREE from "three";
 import { SOLO_SLOT } from "../bar-view.ts";
 import type { BarCamera, BarSpot } from "../bar-view.ts";
 import { diagnostics } from "../diagnostics/hub.ts";
-import { graphicsCard } from "../diagnostics/player-events.ts";
+import { sound } from "../sound/sound.ts";
 import { createBikes } from "./actors.ts";
 import type { Assets, Decoded } from "./assets.ts";
 import { createBarEye } from "./bar-camera.ts";
@@ -19,6 +19,7 @@ import { barLook, duskLook, nightLook } from "./bar-light.ts";
 import { createMembers } from "./bar-members.ts";
 import type { BarMembers } from "./bar-members.ts";
 import { createOutside } from "./bar-outside.ts";
+import { pinsFrom } from "./bar-pins.ts";
 import { createBarPlayer } from "./bar-player.ts";
 import type { BarCompany, PlayerSlot } from "./bar-player.ts";
 import { createPools } from "./bar-pools.ts";
@@ -31,6 +32,7 @@ import {
   buildShell,
 } from "./bar-room.ts";
 import { countdownPlate, createSignAtlas, signGeometry } from "./bar-signs.ts";
+import { createBarSounds } from "./bar-sounds.ts";
 import { createSpeech } from "./bar-speech.ts";
 import {
   createGarageCorner,
@@ -44,7 +46,7 @@ import { createWebGLRenderer, mountCanvasHost } from "./canvas-host.ts";
 import { createShading } from "./cel.ts";
 import { releaseAll } from "./dispose.ts";
 import { createPipeline } from "./post.ts";
-import { pixelRatioFor, presetFor, presets } from "./presets.ts";
+import { pixelRatioFor } from "./presets.ts";
 import { createProfiler, profileModeOf } from "./profile.ts";
 import type { FrameEnd } from "./profile.ts";
 import { createPuffs } from "./puffs.ts";
@@ -70,37 +72,6 @@ const DOOR_RISE = 4.5;
 const TURN_SECONDS = 14;
 const MS_PER_SECOND = 1000;
 const NO_RACE_YET = "--";
-const MIN_BLOOM_SCALE = 1;
-
-interface Pins {
-  readonly ratio: number | null;
-  readonly riders: number;
-  readonly samples: number;
-  readonly bloom: number;
-  readonly maxPixels: number | null;
-  readonly shadow: number;
-  readonly time: number | null;
-}
-
-const pinsFrom = (search: string): Pins => {
-  const flags = new URLSearchParams(search);
-  const number = (name: string): number | null => {
-    const value = flags.get(name);
-    return value === null ? null : Number(value);
-  };
-  const preset = flags.has("lean") ? presets.lean : presetFor(graphicsCard());
-  const named = flags.get("time");
-  const fixed = named === "night" ? 1 : number("time");
-  return {
-    bloom: number("bloom") ?? Math.max(preset.bloomScale, MIN_BLOOM_SCALE),
-    maxPixels: preset.maxPixels,
-    ratio: number("ratio"),
-    riders: number("riders") ?? riderBlocks.length,
-    samples: number("samples") ?? preset.samples,
-    shadow: number("shadow") ?? preset.shadowMap,
-    time: named === "dusk" ? 0 : fixed,
-  };
-};
 
 export interface BarScene {
   readonly setCamera: (mode: BarCamera) => void;
@@ -307,6 +278,7 @@ const openRoom = (
   owners.push(() => {
     tags.dispose();
   });
+  const sounds = createBarSounds(sound());
   const speech = createSpeech(tags);
   const garage = createGarageCorner(bikes, tags);
   const cast = createCast(
@@ -317,13 +289,14 @@ const openRoom = (
     { bike: heroBike, fit: () => heroFit },
     { bike: garage.mount, fit: garage.fit },
     pins.riders,
-    true
+    true,
+    sounds
   );
   scene.add(cast.group);
   owners.push(() => {
     cast.dispose();
   });
-  const walkers = createWalkers(assets, shading, tags, scene);
+  const walkers = createWalkers(assets, shading, tags, scene, sounds);
   owners.push(() => {
     walkers.dispose();
   });
@@ -359,6 +332,7 @@ const openRoom = (
     puffs,
     rider,
     slot: yourSlot,
+    sounds,
     speech,
     walkUp(spot) {
       if (doorOpenedAt === null) {
@@ -476,6 +450,7 @@ const openRoom = (
   const openDoor = (): void => {
     if (doorOpenedAt === null) {
       doorOpenedAt = clock;
+      sounds.mine("door");
       const spot = doorSpot(members?.mine() ?? 0);
       player.walkTo(spot.x, spot.z);
     }
@@ -513,6 +488,7 @@ const openRoom = (
         firstBike: FIRST_WALKER_BIKE,
         rider,
         seat: next,
+        sounds,
         speech,
         walkers,
       });
@@ -606,6 +582,12 @@ const openRoom = (
     );
 
     eye.aim(seconds, player.view, lift, input.dragging(), garage.isOpen());
+    sounds.listen(
+      player.view.x,
+      player.view.z,
+      camera,
+      members?.mine() ?? SOLO_SLOT
+    );
 
     viewSize.width = canvas.clientWidth;
     viewSize.height = canvas.clientHeight;
@@ -624,6 +606,7 @@ const openRoom = (
       camera,
       viewSize
     );
+    sounds.flush();
     garage.offer(rider, lift, you.walker.head, camera, viewSize);
     speech.update(clock, camera, viewSize);
     shading.aim(camera);

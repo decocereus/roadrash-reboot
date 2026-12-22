@@ -6,7 +6,7 @@ import type * as THREE from "three";
 import type { Diagnostics } from "../diagnostics/hub.ts";
 import type { Recorder } from "../diagnostics/recorder.ts";
 import type { Part } from "../profile-parts.ts";
-import type { Sound } from "./audio.ts";
+import type { Sound } from "../sound/sound.ts";
 import { createFixedTick } from "./fixed-tick.ts";
 import { createFrameMeter, emptySample, wantsFrameMeter } from "./fps-meter.ts";
 import type { FrameMeter, FrameSample } from "./fps-meter.ts";
@@ -153,8 +153,8 @@ interface LoopParts {
   readonly renderer: FrameRenderer;
   readonly report: () => void;
   readonly skipsVsync: (now: number) => boolean;
-  readonly sound: Pick<Sound, "drive">;
-  readonly stage: Pick<Stage, "race">;
+  readonly sound: Pick<Sound, "hear" | "ride">;
+  readonly stage: Pick<Stage, "me" | "race">;
   readonly stalled: () => boolean;
   readonly throttleHeard: () => boolean;
   readonly tick: () => void;
@@ -204,12 +204,16 @@ export const installFrameLoop = ({
     const ticks = advance(seconds);
     frame.profiler?.lap("sim");
     const me = player();
-    const riding = me.mode === "riding" && !attracting();
-    sound.drive(
+    const live = !attracting();
+    const riding = live && me.mode === "riding";
+    sound.ride(
       riding ? me : null,
       stage.race.view.riders,
       riding && throttleHeard()
     );
+    if (live) {
+      sound.hear(stage.race.view, stage.me);
+    }
     renderer.info.reset();
     frame.profiler?.lap("other");
     draw(clamp(frame.accumulator / TICK_SECONDS, 0, 1), seconds);

@@ -3,6 +3,7 @@ import * as THREE from "three";
 import { describe, expect, it, vi } from "vitest";
 
 import { createCast as createBarCast } from "../src/game/bar-cast.ts";
+import type { BarSounds } from "../src/game/bar-sounds.ts";
 import type { BarSpeech } from "../src/game/bar-speech.ts";
 import type { Tag, TagLayer } from "../src/game/bar-tags.ts";
 import { createWalkers } from "../src/game/bar-walker.ts";
@@ -33,6 +34,10 @@ const silentTag: Tag = {
   set: vi.fn<() => void>(),
   show: vi.fn<() => void>(),
 };
+const silentFeet: Pick<BarSounds, "foot"> = {
+  foot: vi.fn<BarSounds["foot"]>(),
+};
+
 const silentTags: TagLayer = {
   bubble: () => silentTag,
   dispose: vi.fn<() => void>(),
@@ -144,7 +149,13 @@ describe("every caller seats its riders on the bike's grips and pegs", () => {
   it("the bar walker puts every build's palms and soles on a parked bike", async () => {
     const assets = await pinnedAssets();
     const parent = new THREE.Group();
-    const walkers = createWalkers(assets, shading, silentTags, parent);
+    const walkers = createWalkers(
+      assets,
+      shading,
+      silentTags,
+      parent,
+      silentFeet
+    );
     const bike = parkedBike(2, -1.5, 0.7);
     const { fit } = assets.bikes.seraph;
     const misses: string[] = [];
@@ -197,7 +208,8 @@ describe("every caller seats its riders on the bike's grips and pegs", () => {
       { bike: hero.bike, fit: () => hero.fit },
       { bike: garage.bike, fit: () => garage.fit },
       Number.MAX_SAFE_INTEGER,
-      false
+      false,
+      silentFeet
     );
     for (let frame = 0; frame < FRAMES; frame += 1) {
       cast.update(SETTLED, frame, camera, 0, SIZE, 1);
@@ -224,7 +236,13 @@ describe("a rider grips the bike the same way whichever way they faced before mo
     for (let slot = 0; slot < BUILDS; slot += 1) {
       const palms = HEADINGS.map((heading) => {
         const parent = new THREE.Group();
-        const walkers = createWalkers(assets, shading, silentTags, parent);
+        const walkers = createWalkers(
+          assets,
+          shading,
+          silentTags,
+          parent,
+          silentFeet
+        );
         const walker = walkers.at(slot);
         const bike = parkedBike(0, 0, heading);
         const view = { heading, lean: 0, mounted: false, pace: 0, x: 0, z: 0 };
@@ -283,7 +301,8 @@ describe("a rider grips the bike the same way whichever way they faced before mo
         { bike: hero, fit: () => ghost.fit },
         { bike: garage, fit: () => garageOn.fit },
         Number.MAX_SAFE_INTEGER,
-        false
+        false,
+        silentFeet
       );
       for (let frame = 0; frame < FRAMES; frame += 1) {
         cast.update(SETTLED, frame, camera, 0, SIZE, 1);

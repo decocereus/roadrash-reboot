@@ -13,6 +13,7 @@ import { poseOnTrack } from "../src/game/actors.ts";
 import { assetParsers } from "../src/game/assets.ts";
 import type { RiderAsset } from "../src/game/assets.ts";
 import { createMembers } from "../src/game/bar-members.ts";
+import type { BarSounds } from "../src/game/bar-sounds.ts";
 import type { BarSpeech } from "../src/game/bar-speech.ts";
 import type { Tag, TagLayer } from "../src/game/bar-tags.ts";
 import { createWalkers } from "../src/game/bar-walker.ts";
@@ -208,6 +209,10 @@ const silentTag: Tag = {
   show: vi.fn<() => void>(),
 };
 
+const silentFeet: Pick<BarSounds, "foot"> = {
+  foot: vi.fn<BarSounds["foot"]>(),
+};
+
 const silentTags: TagLayer = {
   bubble: () => silentTag,
   dispose: vi.fn<() => void>(),
@@ -353,7 +358,13 @@ describe("riders on foot", () => {
   it("re-plants a room member's feet after a 29 cm correction while they stand", async () => {
     const assets = await pinnedAssets();
     const parent = new THREE.Group();
-    const walkers = createWalkers(assets, shading, silentTags, parent);
+    const walkers = createWalkers(
+      assets,
+      shading,
+      silentTags,
+      parent,
+      silentFeet
+    );
     let heard: RoomWalked = {
       heading: 0,
       kind: "walk",
@@ -383,6 +394,7 @@ describe("riders on foot", () => {
         walk: vi.fn<() => void>(),
         walkOf: (id) => (id === heard.member ? heard : undefined),
       },
+      sounds: { near: vi.fn<BarSounds["near"]>() },
       speech: { say: vi.fn<BarSpeech["say"]>() },
       walkers,
     });

@@ -24,7 +24,7 @@ Every TS, TSX, CSS and SQL file under `apps/`, `packages/`, `tools/` and `script
 - [Menus and screens](#menus-and-screens): `menus`
 - [Race HUD and notices](#race-hud-and-notices): `hud`
 - [Chase camera](#chase-camera): `camera`
-- [Engine and race sound](#engine-and-race-sound): `audio`
+- [Sound](#sound): `audio`
 - [Roads, cities and scenery on screen](#roads-cities-and-scenery-on-screen): `world`
 - [Riders, bikes and cars on screen](#riders-bikes-and-cars-on-screen): `riders-on-screen`
 - [Frame rate and quality](#frame-rate-and-quality): `frame-pacing`
@@ -460,7 +460,7 @@ The race state the HUD shows and how often it is published: speed, gear, place, 
 - Docs: [docs/architecture/browser-client.md#browser-client](architecture/browser-client.md#browser-client), [docs/design/screens.md#6-race-hud](design/screens.md#6-race-hud), [docs/design/art-direction.md#hud-style](design/art-direction.md#hud-style), [DESIGN.md#speedometer](../DESIGN.md#speedometer)
 - Verify: [riding-and-fighting.md](../.claude/skills/verify-rushline/features/riding-and-fighting.md), [single-race.md](../.claude/skills/verify-rushline/features/single-race.md)
 - Perf: `timing.stamp.trimmedMean`, `sim.tick.p95`, `room.rollback.p95`
-- Owns: `apps/web/src/game/hud*.ts`, `apps/web/src/game/race-feedback.ts`, `apps/web/src/hud-feed.ts`, `apps/web/src/hud-layout.ts`, `apps/web/test/hud-cadence.test.ts`, `apps/web/test/hud-layout.test.ts`, `apps/web/test/hud-tower-rounding.test.ts`, `apps/web/test/timing-tower.test.ts`, `apps/web/test/tower-drawn.ts`, `apps/web/test/tower-pass-stubs.ts`, `apps/web/test/tower-pass.test.ts`, `apps/web/test/tower-publish-heap.test.ts`, `apps/web/test/tower-publish-heap.ts`, `apps/web/test/tower-ride.ts`, `packages/sim/src/timing*.ts`
+- Owns: `apps/web/src/game/hud*.ts`, `apps/web/src/game/race-feedback.test.ts`, `apps/web/src/game/race-feedback.ts`, `apps/web/src/hud-feed.ts`, `apps/web/src/hud-layout.ts`, `apps/web/test/hud-cadence.test.ts`, `apps/web/test/hud-layout.test.ts`, `apps/web/test/hud-tower-rounding.test.ts`, `apps/web/test/timing-tower.test.ts`, `apps/web/test/tower-drawn.ts`, `apps/web/test/tower-pass-stubs.ts`, `apps/web/test/tower-pass.test.ts`, `apps/web/test/tower-publish-heap.test.ts`, `apps/web/test/tower-publish-heap.ts`, `apps/web/test/tower-ride.ts`, `packages/sim/src/timing*.ts`
 
 Source files:
 
@@ -477,6 +477,7 @@ Source files:
 
 Test files:
 
+- `apps/web/src/game/race-feedback.test.ts`
 - `apps/web/test/hud-cadence.test.ts`
 - `apps/web/test/hud-layout.test.ts`
 - `apps/web/test/hud-tower-rounding.test.ts`
@@ -506,27 +507,52 @@ Source files:
 
 Test files: none
 
-### Engine and race sound
+### Sound
 
-Three engine voices follow the bikes’ revs, throttle and gears. Nearby riders pan across the road. Tyre slip, wind, impacts and the siren share the race mix.
+Every sound in the game from one module: the cue table written as data and rendered into buffers after the first input, the menus' interface sounds, the bar's footsteps, actions and door, the three engine voices for the player and the nearest rider on each side, wind, tyre squeal, four passing voices for the nearest cars, and the race's one-shots, with effects volume and mute in the player's settings. `pnpm sound:audition` renders every cue and engine to WAV and an audition page and fails on clipping or a sound out of range.
 
 - Id: `audio`
-- Start: `apps/web/src/game/audio.ts`
+- Start: `apps/web/src/sound/sound.ts`, `apps/web/src/sound/recipes.ts`, `apps/web/src/sound/desk.ts`
 - Docs: [docs/architecture/browser-client.md#browser-client](architecture/browser-client.md#browser-client), [docs/design/art-direction.md#audio-direction](design/art-direction.md#audio-direction)
-- Verify: none yet
-- Perf: none yet
-- Owns: `apps/web/src/game/audio.ts`, `apps/web/src/game/motor.ts`, `apps/web/src/game/motor-controls.ts`, `apps/web/src/game/motor-worklet.ts`, `apps/web/src/game/motor.test.ts`
+- Verify: [sound.md](../.claude/skills/verify-rushline/features/sound.md)
+- Perf: `sound.race.p95`
+- Owns: `apps/web/src/game/race-cues.ts`, `apps/web/src/sound/**`, `apps/web/test/passing-field.ts`, `apps/web/test/sound-bundle.ts`, `apps/web/test/sound-scenes.ts`, `tools/sound/**`, `tools/perf/race-sound.ts`, `tools/perf/src/node-race-sound.ts`, `tools/perf/src/race-sound-bench.ts`
 
 Source files:
 
-- `apps/web/src/game/audio.ts`
-- `apps/web/src/game/motor-controls.ts`
-- `apps/web/src/game/motor-worklet.ts`
-- `apps/web/src/game/motor.ts`
+- `apps/web/src/game/race-cues.ts`
+- `apps/web/src/sound/cues.ts`
+- `apps/web/src/sound/desk.ts`
+- `apps/web/src/sound/glide.ts`
+- `apps/web/src/sound/interface.ts`
+- `apps/web/src/sound/motor-controls.ts`
+- `apps/web/src/sound/motor-worklet.ts`
+- `apps/web/src/sound/motor.ts`
+- `apps/web/src/sound/passing.ts`
+- `apps/web/src/sound/race-mix.ts`
+- `apps/web/src/sound/recipes.ts`
+- `apps/web/src/sound/render.ts`
+- `apps/web/src/sound/sound.ts`
+- `apps/web/src/sound/tap.ts`
+- `apps/web/src/sound/ui-cues.ts`
+- `tools/perf/race-sound.ts`
+- `tools/perf/src/node-race-sound.ts`
+- `tools/perf/src/race-sound-bench.ts`
+- `tools/sound/audition.ts`
+- `tools/sound/src/analysis.ts`
+- `tools/sound/src/audition-failed.ts`
+- `tools/sound/src/audition.ts`
+- `tools/sound/src/page.ts`
 
 Test files:
 
-- `apps/web/src/game/motor.test.ts`
+- `apps/web/src/sound/motor.test.ts`
+- `apps/web/src/sound/passing.test.ts`
+- `apps/web/src/sound/race-mix.test.ts`
+- `apps/web/src/sound/sound.test.ts`
+- `apps/web/test/passing-field.ts`
+- `apps/web/test/sound-bundle.ts`
+- `apps/web/test/sound-scenes.ts`
 
 ### Roads, cities and scenery on screen
 
@@ -757,12 +783,14 @@ Source files:
 - `apps/web/src/game/bar-light.ts`
 - `apps/web/src/game/bar-members.ts`
 - `apps/web/src/game/bar-outside.ts`
+- `apps/web/src/game/bar-pins.ts`
 - `apps/web/src/game/bar-player.ts`
 - `apps/web/src/game/bar-pools.ts`
 - `apps/web/src/game/bar-poses.ts`
 - `apps/web/src/game/bar-props.ts`
 - `apps/web/src/game/bar-room.ts`
 - `apps/web/src/game/bar-signs.ts`
+- `apps/web/src/game/bar-sounds.ts`
 - `apps/web/src/game/bar-speech.ts`
 - `apps/web/src/game/bar-stand.ts`
 - `apps/web/src/game/bar-stool.ts`
@@ -782,6 +810,7 @@ Test files:
 - `apps/web/src/game/bar-input.test.ts`
 - `apps/web/src/game/bar-members.test.ts`
 - `apps/web/src/game/bar-player.test.ts`
+- `apps/web/src/game/bar-sounds.test.ts`
 - `apps/web/test/bar-stool.test.ts`
 - `apps/web/test/stool-sitter.test.ts`
 - `packages/sim/src/lobby.test.ts`
@@ -1533,6 +1562,7 @@ Source files:
 - `scripts/room-features.ts`
 - `scripts/rule-ledger.ts`
 - `scripts/rule-routes.ts`
+- `scripts/screen-features.ts`
 - `scripts/session-features.ts`
 - `scripts/setup-effect-reference.ts`
 - `scripts/stale-checkout.ts`

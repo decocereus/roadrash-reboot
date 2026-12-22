@@ -1,5 +1,6 @@
 import type { FeatureEntry } from "./feature-map.ts";
-import { sceneCounts, simTick } from "./player-features.ts";
+import { simTick } from "./player-features.ts";
+import { sceneCounts } from "./screen-features.ts";
 
 export const roadFeatures: readonly FeatureEntry[] = [
   {

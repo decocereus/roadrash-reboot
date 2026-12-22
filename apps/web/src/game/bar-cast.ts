@@ -8,6 +8,8 @@ import { poseOf } from "./assets.ts";
 import type { Assets } from "./assets.ts";
 import type { BarCompany } from "./bar-player.ts";
 import { poseTurns, breathTurns } from "./bar-poses.ts";
+import { footfalls } from "./bar-sounds.ts";
+import type { BarSounds } from "./bar-sounds.ts";
 import type { BarSpeech } from "./bar-speech.ts";
 import { createStoolSitter } from "./bar-stool.ts";
 import type { StoolSitter } from "./bar-stool.ts";
@@ -127,7 +129,8 @@ export const createCast = (
   hero: BarMount,
   garage: BarMount,
   shown: number,
-  firstStandIns: boolean
+  firstStandIns: boolean,
+  sounds: Pick<BarSounds, "foot">
 ): BarCast => {
   let standIns = firstStandIns;
   const group = new THREE.Group();
@@ -267,8 +270,13 @@ export const createCast = (
     pace: number,
     seconds: number
   ): void => {
+    const from = strider.phase();
     strider.step(pace, seconds);
     figure.onFoot(strider, "none", seconds);
+    if (figure.root.visible) {
+      const { x, z } = figure.root.position;
+      sounds.foot(null, x, z, footfalls(from, strider.phase()), pace);
+    }
   };
 
   const walkToDoor = (

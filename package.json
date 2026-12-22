@@ -49,6 +49,7 @@
     "rooms:replay": "node tools/rooms/replay.ts",
     "rooms:trace": "node tools/rooms/trace.ts",
     "seating": "node apps/web/test/seating.ts",
+    "sound:audition": "node tools/sound/audition.ts",
     "test": "vitest run",
     "typecheck": "tsrs --noEmit && pnpm -r --if-present typecheck",
     "verify": "node scripts/verify.ts",

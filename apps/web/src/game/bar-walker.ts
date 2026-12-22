@@ -8,6 +8,8 @@ import * as THREE from "three";
 import { poseOf } from "./assets.ts";
 import type { Assets } from "./assets.ts";
 import { breathTurns, poseTurns } from "./bar-poses.ts";
+import { footfalls } from "./bar-sounds.ts";
+import type { BarSounds } from "./bar-sounds.ts";
 import type { Tag, TagLayer } from "./bar-tags.ts";
 import type { BikeFit } from "./bike-fit.ts";
 import type { Shading } from "./cel.ts";
@@ -80,7 +82,8 @@ const createWalker = (
   tags: TagLayer,
   blocks: RiderBlocks,
   slot: number,
-  parent: THREE.Object3D
+  parent: THREE.Object3D,
+  sounds: Pick<BarSounds, "foot">
 ): BarWalker => {
   const body = bodyFor(assets, slot);
   const figure = createRiderFigure(body, shading, blockPaletteOf(blocks));
@@ -153,8 +156,11 @@ const createWalker = (
     } else if (held) {
       hold(held, time, seconds);
     } else {
+      const from = strider.phase();
       strider.step(view.pace, seconds);
       figure.onFoot(strider, "none", seconds);
+      const steps = footfalls(from, strider.phase());
+      sounds.foot(slot, view.x, view.z, steps, view.pace);
     }
     head.copy(figure.root.position);
     head.y += TAG_LIFT;
@@ -209,7 +215,8 @@ export const createWalkers = (
   assets: Assets,
   shading: Shading,
   tags: TagLayer,
-  parent: THREE.Object3D
+  parent: THREE.Object3D,
+  sounds: Pick<BarSounds, "foot">
 ): BarWalkers => {
   const made = new Map<number, BarWalker>();
   return {
@@ -224,7 +231,15 @@ export const createWalkers = (
           `The bar has no colour blocks for slot ${String(slot)}.`
         );
       }
-      const walker = createWalker(assets, shading, tags, blocks, slot, parent);
+      const walker = createWalker(
+        assets,
+        shading,
+        tags,
+        blocks,
+        slot,
+        parent,
+        sounds
+      );
       made.set(slot, walker);
       return walker;
     },
