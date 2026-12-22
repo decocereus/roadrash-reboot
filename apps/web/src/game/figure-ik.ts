@@ -7,6 +7,7 @@ export const turnInWorld = (bone: THREE.Object3D, turn: THREE.Quaternion) => {
   const parent = new THREE.Quaternion();
   bone.parent?.getWorldQuaternion(parent);
   bone.quaternion.copy(parent.invert().multiply(turn.clone().multiply(world)));
+  bone.updateMatrix();
   bone.updateMatrixWorld(true);
 };
 
@@ -116,8 +117,11 @@ export const swingGirdle = (grip: Grip, limit: number) => {
   const [shoulder] = bones;
   hinge
     .subVectors(shoulder.at, girdle.at)
-    .cross(bent.subVectors(grip.at, girdle.at))
-    .normalize();
+    .cross(bent.subVectors(grip.at, girdle.at));
+  if (hinge.lengthSq() <= 1e-12) {
+    return;
+  }
+  hinge.normalize();
   const angle = swingInto(
     shoulder.at,
     girdle.at,
@@ -130,6 +134,17 @@ export const swingGirdle = (grip: Grip, limit: number) => {
     spin.setFromAxisAngle(hinge, angle);
     girdle.turn.premultiply(spin);
     turnAbout(bones, 0, girdle.at, spin);
+  }
+};
+
+export const turnAbove = (
+  torso: Joint,
+  above: readonly Joint[],
+  axis: THREE.Vector3,
+  angle: number
+) => {
+  if (angle !== 0) {
+    turnAbout(above, 0, torso.at, spin.setFromAxisAngle(axis, angle));
   }
 };
 
@@ -150,9 +165,7 @@ export const leanToward = (
       );
     }
   }
-  if (angle > 0) {
-    turnAbout(above, 0, torso.at, spin.setFromAxisAngle(axis, angle));
-  }
+  turnAbove(torso, above, axis, angle);
 };
 
 const interiorAngle = (upper: number, lower: number, span: number): number =>
@@ -185,22 +198,26 @@ export const reachFor = (grip: Grip, target: THREE.Vector3 = grip.at) => {
     interiorAngle(upperLength, lowerLength, span) -
     interiorAngle(upperLength, lowerLength, upper.at.distanceTo(end.at));
   shin.subVectors(end.at, lower.at);
-  hinge.subVectors(lower.at, upper.at).cross(shin).normalize();
-  const angle =
-    Math.abs(spanAfter(opening, lower.at, upper.at) - span) <=
-    Math.abs(spanAfter(-opening, lower.at, upper.at) - span)
-      ? opening
-      : -opening;
-  turnAbout(bones, 1, lower.at, spin.setFromAxisAngle(hinge, angle));
-  turnAbout(
-    bones,
-    0,
-    upper.at,
-    spin.setFromUnitVectors(
-      arm.subVectors(end.at, upper.at).normalize(),
-      toward.subVectors(target, upper.at).normalize()
-    )
-  );
+  hinge.subVectors(lower.at, upper.at).cross(shin);
+  if (hinge.lengthSq() > 1e-12) {
+    hinge.normalize();
+    const angle =
+      Math.abs(spanAfter(opening, lower.at, upper.at) - span) <=
+      Math.abs(spanAfter(-opening, lower.at, upper.at) - span)
+        ? opening
+        : -opening;
+    turnAbout(bones, 1, lower.at, spin.setFromAxisAngle(hinge, angle));
+  }
+  arm.subVectors(end.at, upper.at);
+  toward.subVectors(target, upper.at);
+  if (arm.lengthSq() > 1e-12 && toward.lengthSq() > 1e-12) {
+    turnAbout(
+      bones,
+      0,
+      upper.at,
+      spin.setFromUnitVectors(arm.normalize(), toward.normalize())
+    );
+  }
   end.turn.copy(grip.facing);
 };
 

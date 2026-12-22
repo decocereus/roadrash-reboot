@@ -1,6 +1,6 @@
 import type { PracticePick } from "@racer/career/field";
 import type { RaceRules } from "@racer/career/rules";
-import { quitRace, settleRace, startRace } from "@racer/career/settle";
+import { settleRace, startRace } from "@racer/career/settle";
 import type { Settlement } from "@racer/career/settle";
 import type { CareerState } from "@racer/career/state";
 import type { RoadId } from "@racer/career/tables";
@@ -405,7 +405,7 @@ export const useFlow = (): Flow => {
         races.ended(outcome.result, { ...factsNow(), place: outcome.place });
         const racer = careerRef.current;
         let report: RaceReport | null = null;
-        if (plan.mode === "quick") {
+        if (plan.mode !== "career") {
           report = quickReport(plan, outcome);
         } else if (racer) {
           report = settle(settleRace(racer, outcome));
@@ -549,7 +549,7 @@ export const useFlow = (): Flow => {
         kind: "raceSettled",
         report:
           plan.mode === "career" && career && outcome
-            ? settle(quitRace(career, outcome))
+            ? settle(settleRace(career, outcome))
             : null,
         result: "quit",
       });

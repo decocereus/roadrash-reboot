@@ -65,51 +65,101 @@ const drawn = (object: THREE.Object3D): boolean =>
 const rideTo = (
   world: World,
   track: Track,
-  subject: { readonly s: number; readonly x: number; readonly air?: number }
+  subject: {
+    readonly s: number;
+    readonly x: number;
+    readonly air?: number;
+    readonly seated?: boolean;
+  }
 ): THREE.Vector3 => {
   const chase = createChaseCamera();
   chase.update(
     track,
-    { air: subject.air ?? 0, s: subject.s, speed: 20, tuck: 0, x: subject.x },
+    {
+      air: subject.air ?? 0,
+      s: subject.s,
+      seated: subject.seated ?? true,
+      speed: 20,
+      tuck: 0,
+      x: subject.x,
+    },
     1 / 60
   );
-  world.follow(chase.camera, subject.s);
+  world.follow(chase.camera, subject.s, subject.seated);
   return chase.camera.position.clone();
 };
 
 const horizontal = (a: THREE.Vector3, b: THREE.Vector3): number =>
   Math.hypot(a.x - b.x, a.z - b.z);
 
-const postsAt = (
-  world: World,
-  track: Track,
-  s: number,
-  x: number
-): THREE.Mesh[] => {
+interface Post {
+  readonly mesh: THREE.Mesh;
+  readonly vertices: readonly number[];
+}
+
+const postsAt = (world: World, track: Track, s: number, x: number): Post[] => {
   placeOnTrack(track, s, x, point);
-  const posts: THREE.Mesh[] = [];
-  const box = new THREE.Box3();
+  const posts: Post[] = [];
   world.scene.traverse((node) => {
-    if (!isMesh(node) || isInstancedMesh(node)) {
+    if (
+      !isMesh(node) ||
+      isInstancedMesh(node) ||
+      !node.castShadow ||
+      !node.geometry.getIndex()
+    ) {
       return;
     }
-    box.setFromObject(node);
-    const size = box.getSize(spot);
-    const centre = box.getCenter(new THREE.Vector3());
-    if (
-      size.y > 3 &&
-      Math.hypot(centre.x - point.x, centre.z - point.z) < 0.5 &&
-      Math.max(size.x, size.z) > 0.1 &&
-      Math.max(size.x, size.z) < 1
-    ) {
-      posts.push(node);
+    const position = node.geometry.getAttribute("position");
+    const vertices: number[] = [];
+    let low = Number.POSITIVE_INFINITY;
+    let high = Number.NEGATIVE_INFINITY;
+    for (let vertex = 0; vertex < position.count; vertex += 1) {
+      spot.fromBufferAttribute(position, vertex).applyMatrix4(node.matrixWorld);
+      if (Math.hypot(spot.x - point.x, spot.z - point.z) < 0.2) {
+        vertices.push(vertex);
+        low = Math.min(low, spot.y);
+        high = Math.max(high, spot.y);
+      }
+    }
+    if (high - low > 3) {
+      posts.push({ mesh: node, vertices });
     }
   });
   return posts;
 };
 
+const standing = ({ mesh, vertices }: Post): boolean => {
+  const index = mesh.geometry.getIndex();
+  return (
+    drawn(mesh) &&
+    vertices.every((vertex) => vertex === 0 || index?.getX(vertex) === vertex)
+  );
+};
+
 describe("the roadside clears the chase camera", () => {
   stubCanvases();
+
+  it("frames a full-height rider above the speedometer at rest and at speed", () => {
+    const track = trackFor("breakwater-run");
+    for (const speed of [0, 40, 75]) {
+      const chase = createChaseCamera();
+      chase.resize(1512, 773);
+      chase.update(
+        track,
+        { air: 0, s: 20, seated: true, speed, tuck: 0, x: 0 },
+        1
+      );
+      chase.camera.updateMatrixWorld();
+      const helmet = footOf(track, 20, 0);
+      helmet.y += 1.85;
+      const tyre = footOf(track, 19.25, 0);
+      const top = (1 - helmet.project(chase.camera).y) / 2;
+      const base = (1 - tyre.project(chase.camera).y) / 2;
+      expect(base).toBeLessThan(0.73);
+      expect(base - top).toBeGreaterThan(0.28);
+      expect(top).toBeGreaterThan(0.34);
+    }
+  });
 
   it("hides the chevron, board and post together, on either side of the road, while a rider running wide puts the camera at it, and puts both back once the camera has passed", () => {
     const track = trackFor("slag-row");
@@ -150,7 +200,7 @@ describe("the roadside clears the chase camera", () => {
     const across = instancesAt(world, footOf(track, 701.0156, -10.1369));
     expect([pine.length, across.length]).toStrictEqual([3, 3]);
 
-    const eye = rideTo(world, track, { s: 704.88, x: 7.7559 });
+    const eye = rideTo(world, track, { s: 704.88, seated: false, x: 7.7559 });
     expect(horizontal(eye, foot)).toBeGreaterThan(4.5);
     expect([...hidden(pine), ...intact(across)]).toStrictEqual([
       true,
@@ -162,6 +212,26 @@ describe("the roadside clears the chase camera", () => {
     ]);
 
     rideTo(world, track, { s: 730, x: 2 });
+    expect(intact(pine)).toStrictEqual([true, true, true]);
+    world.dispose();
+  });
+
+  it("clears the sightline to a fallen rider, then restores the pine when the camera closes in", () => {
+    const track = trackFor("ridge-road");
+    const world = createWorld(track, fakeWorldAssets());
+    const foot = footOf(track, 700.3308, 8.5107);
+    const pine = instancesAt(world, foot);
+    const chase = createChaseCamera();
+    const s = 702.5;
+    chase.update(
+      track,
+      { air: 0, s, seated: false, speed: 0, tuck: 0, x: 7.7559 },
+      1
+    );
+    expect(horizontal(chase.camera.position, foot)).toBeGreaterThan(6);
+    world.follow(chase.camera, s, false);
+    expect(hidden(pine)).toStrictEqual([true, true, true]);
+    world.follow(chase.camera, s, true);
     expect(intact(pine)).toStrictEqual([true, true, true]);
     world.dispose();
   });
@@ -193,7 +263,7 @@ describe("the roadside clears the chase camera", () => {
     const lost: number[] = [];
     for (let s = harbour.s - 80; s < harbour.s + 20; s += 2) {
       rideTo(world, track, { s, x: half - 2 });
-      if (!far.every(drawn)) {
+      if (!far.every(standing)) {
         lost.push(s);
       }
     }
@@ -330,7 +400,11 @@ describe("the roadside clears the chase camera", () => {
         chase.camera.updateProjectionMatrix();
         for (let s = 30; s < track.length - 30; s += 2) {
           const x = side * (roadHalfWidthAt(track, s) - 1);
-          chase.update(track, { air: 0, s, speed: 40, tuck: 0, x }, 1 / 60);
+          chase.update(
+            track,
+            { air: 0, s, seated: true, speed: 40, tuck: 0, x },
+            1 / 60
+          );
           world.follow(chase.camera, s);
           chase.camera.updateMatrixWorld();
           view.setFromProjectionMatrix(

@@ -2,8 +2,9 @@ import { nextSeed, unitOf } from "@racer/track/random";
 import { curvatureAt } from "@racer/track/track";
 import type { Track } from "@racer/track/track";
 
-import { ridingOver } from "./carrier.ts";
-import { OIL_SLIP, ROCK_BUMP, rockUpsetShare } from "./hazards.ts";
+import { jumpClears } from "./carrier.ts";
+import { OIL_SLIP, ROCK_BUMP } from "./hazards.ts";
+import type { BikeBump } from "./hazards.ts";
 import { WALKER_BUMP } from "./pedestrians.ts";
 import {
   deceleration,
@@ -25,9 +26,8 @@ import {
   sightOf,
   walkerInSight,
 } from "./pilot-crossers.ts";
-import { FORECAST_SECONDS, FORECAST_TICKS } from "./pilot-history.ts";
+import { bumpLandingSpeed } from "./pilot-landing.ts";
 import { SLIP_PUSH, SLIP_RECOVERY } from "./rider-drive.ts";
-import { LANDING_SLIP } from "./rider-flight.ts";
 import {
   BIKE_HALF_LENGTH,
   BIKE_HALF_WIDTH,
@@ -39,35 +39,41 @@ import {
   TICK_SECONDS,
 } from "./state.ts";
 import type {
-  BikeSpec,
   CarBox,
   CrossCar,
   Hazard,
   Pedestrian,
-  PilotHistory,
   RaceState,
   RiderState,
 } from "./state.ts";
 import { weapons } from "./weapons.ts";
 
+const FORECAST_SECONDS = 3.5;
+const FORECAST_TICKS = Math.ceil(FORECAST_SECONDS / TICK_SECONDS) + 1;
+const courseLimit = new Float64Array(FORECAST_TICKS);
+const coursePush = new Float64Array(FORECAST_TICKS);
+const courseTravelled = new Float64Array(FORECAST_TICKS);
+
 const DODGE_MARGIN = 0.45;
 const ROCK_THROUGH_SPEED = 150 / 3.6;
-const POTHOLE_COST = 0.6;
-const OIL_COST = 1;
-const ROCK_COST = 2;
-const ROCK_COST_PER_SPEED = 2;
 const ROCK_FAST = 55.6;
 const CONTACT_MARGIN = 0.1;
-const CRASH_COST = 10;
-const ROCK_LANDING_SHARE = 0.85;
-const LANDING_SEARCH_STEPS = 8;
 export const SLIPPING = 0.2;
 export const SLIPPING_STEER = 0.45;
 const OIL_BEND_PUSH = 1.2;
 const OIL_SCAN_STEP = 5;
 const GIVE_WAY_MARGIN = 0.3;
-const GIVE_WAY_COST = 2;
-const GIVE_WAY_COST_PER_SHARE = 3;
+
+const forecastCosts = {
+  crash: 10,
+  giveWay: 2,
+  giveWayPerShare: 3,
+  oil: 1,
+  pothole: 0.6,
+  rock: 2,
+  rockPerSpeed: 2,
+  walkerShare: WALKER_BUMP.upset,
+} as const;
 
 const hazardRoll = (state: RaceState): number => {
   state.hazardDice = nextSeed(state.hazardDice);
@@ -105,7 +111,7 @@ interface Obstruction {
   cost: number;
   crossing: boolean;
   through: number;
-  upset: number;
+  bump: BikeBump | null;
   oil: boolean;
   curvature: number;
   metres: number;
@@ -158,6 +164,7 @@ export const createOutlook = (): Outlook => ({
 const createObstruction = (): Obstruction => ({
   ahead: 0,
   along: 0,
+  bump: null,
   cost: 0,
   crossing: false,
   curvature: 0,
@@ -171,7 +178,6 @@ const createObstruction = (): Obstruction => ({
   struck: false,
   through: Number.POSITIVE_INFINITY,
   traffic: false,
-  upset: 0,
   x: 0,
 });
 
@@ -223,14 +229,14 @@ const contactReach = (hazard: Hazard): number =>
 
 const rockCost = (speed: number): number => {
   const ratio = speed / ROCK_FAST;
-  return ROCK_COST + ROCK_COST_PER_SPEED * (ratio * ratio);
+  return forecastCosts.rock + forecastCosts.rockPerSpeed * (ratio * ratio);
 };
 
 const hazardCost = (hazard: Hazard, speed: number): number => {
   if (hazard.kind === "rock") {
     return rockCost(speed);
   }
-  return hazard.kind === "oil" ? OIL_COST : POTHOLE_COST;
+  return hazard.kind === "oil" ? forecastCosts.oil : forecastCosts.pothole;
 };
 
 export const measureHorizons = (outlook: Outlook): void => {
@@ -279,7 +285,6 @@ const withinHorizon = (
   (carAhead || travelled / Math.max(1, speed) <= outlook.hazardHorizon);
 
 export const planCourse = (
-  history: PilotHistory,
   outlook: Outlook,
   track: Track,
   rider: RiderState
@@ -301,13 +306,13 @@ export const planCourse = (
   ) {
     speed = Math.min(speed, sampleOf(paced, plan.paced, travelled));
     travelled += speed * TICK_SECONDS;
-    history.courseTravelled[tick] = travelled;
-    history.coursePush[tick] = curvePushOf(
+    courseTravelled[tick] = travelled;
+    coursePush[tick] = curvePushOf(
       bike,
       curvatureAt(track, rider.s + travelled),
       speed
     );
-    history.courseLimit[tick] = lateralSpeedLimit(bike, speed);
+    courseLimit[tick] = lateralSpeedLimit(bike, speed);
   }
 };
 
@@ -342,7 +347,7 @@ const obstructWithCar = (
     const obstruction = nextObstruction(outlook);
     obstruction.ahead = car.s - rider.s;
     obstruction.along = car.halfLength + BIKE_HALF_LENGTH;
-    obstruction.cost = CRASH_COST;
+    obstruction.cost = forecastCosts.crash;
     obstruction.crossing = false;
     obstruction.curvature = 0;
     obstruction.drift = 0;
@@ -354,7 +359,7 @@ const obstructWithCar = (
     obstruction.start = start;
     obstruction.through = Number.POSITIVE_INFINITY;
     obstruction.traffic = true;
-    obstruction.upset = 0;
+    obstruction.bump = null;
     obstruction.x = car.x;
   }
 };
@@ -370,7 +375,7 @@ const obstructWithCrosser = (
   outlook.crosserMoving = true;
   obstruction.ahead = 0;
   obstruction.along = 0;
-  obstruction.cost = CRASH_COST;
+  obstruction.cost = forecastCosts.crash;
   obstruction.crossing = true;
   obstruction.curvature = 0;
   obstruction.drift = crosser.drift;
@@ -383,7 +388,7 @@ const obstructWithCrosser = (
   obstruction.start = metres / pace;
   obstruction.through = Number.POSITIVE_INFINITY;
   obstruction.traffic = false;
-  obstruction.upset = 0;
+  obstruction.bump = null;
   obstruction.x = crosser.x;
   return obstruction;
 };
@@ -406,9 +411,7 @@ export const gatherObstructions = (
       obstruction.cost = hazardCost(hazard, rider.speed);
       obstruction.crossing = false;
       obstruction.curvature =
-        hazard.kind === "oil"
-          ? oilBendOf(track, hazard, rider.speed)
-          : curvatureAt(track, hazard.s);
+        hazard.kind === "oil" ? oilBendOf(track, hazard, rider.speed) : 0;
       obstruction.drift = 0;
       obstruction.end =
         (hazard.s + hazard.halfLength + BIKE_HALF_LENGTH - rider.s) / pace;
@@ -420,14 +423,14 @@ export const gatherObstructions = (
       obstruction.through =
         hazard.kind === "rock" ? ROCK_THROUGH_SPEED : Number.POSITIVE_INFINITY;
       obstruction.traffic = false;
-      obstruction.upset = hazard.kind === "rock" ? ROCK_BUMP.upset : 0;
+      obstruction.bump = hazard.kind === "rock" ? ROCK_BUMP : null;
       obstruction.x = hazard.x;
     }
   }
   const { cars, crossCars, pedestrians } = state;
   for (let index = 0; index < cars.length; index += 1) {
     const car = cars[index];
-    if (car && !ridingOver(rider, index)) {
+    if (car && !jumpClears(cars, rider, index)) {
       obstructWithCar(outlook, rider, car);
     }
   }
@@ -443,67 +446,39 @@ export const gatherObstructions = (
   for (const pedestrian of pedestrians) {
     if (walkerInSight(track, rider, pedestrian)) {
       const obstruction = obstructWithCrosser(outlook, rider, pedestrian);
-      obstruction.cost = WALKER_BUMP.upset * rockCost(rider.speed);
-      obstruction.curvature = curvatureAt(track, pedestrian.s);
+      obstruction.cost = forecastCosts.walkerShare * rockCost(rider.speed);
       obstruction.reach += CONTACT_MARGIN;
-      obstruction.upset = WALKER_BUMP.upset;
+      obstruction.bump = WALKER_BUMP;
     }
   }
 };
 
-const throwsOnRock = (
-  bike: BikeSpec,
-  lateralSpeed: number,
-  curvature: number,
-  speed: number,
-  upset: number
-): boolean =>
-  Math.abs(lateralSpeed + curvePushOf(bike, curvature, speed)) /
-    Math.max(1, lateralSpeedLimit(bike, speed)) +
-    upset * rockUpsetShare(speed) >
-  LANDING_SLIP * ROCK_LANDING_SHARE;
-
-const rockLandingSpeed = (
-  bike: BikeSpec,
-  lateralSpeed: number,
-  curvature: number,
-  speed: number,
-  upset: number
-): number => {
-  if (!throwsOnRock(bike, lateralSpeed, curvature, speed, upset)) {
-    return speed;
-  }
-  let low = 0;
-  let high = speed;
-  for (let step = 0; step < LANDING_SEARCH_STEPS; step += 1) {
-    const middle = (low + high) / 2;
-    if (throwsOnRock(bike, lateralSpeed, curvature, middle, upset)) {
-      high = middle;
-    } else {
-      low = middle;
-    }
-  }
-  return low;
-};
-
-const landOnRock = (
+const landOnBump = (
   toll: Toll,
+  track: Track,
   rider: RiderState,
   obstruction: Obstruction,
-  lateralSpeed: number
+  x: number,
+  seconds: number,
+  drift: number
 ): void => {
-  const landing = rockLandingSpeed(
-    rider.bike,
-    lateralSpeed,
-    obstruction.curvature,
-    rider.speed,
-    obstruction.upset
+  if (!obstruction.bump) {
+    return;
+  }
+  const landing = bumpLandingSpeed(
+    track,
+    rider,
+    rider.s + obstruction.metres,
+    x,
+    drift,
+    obstruction.bump,
+    obstruction.x + obstruction.drift * seconds
   );
   if (
     rider.speed * rider.speed - landing * landing >
     2 * PLANNED_BRAKING * obstruction.metres
   ) {
-    toll.cost += CRASH_COST;
+    toll.cost += forecastCosts.crash;
   }
   toll.speed = Math.min(toll.speed, landing);
   toll.speedMetres = Math.min(toll.speedMetres, obstruction.metres);
@@ -522,7 +497,7 @@ const crossOil = (
   );
   const need = neededToSlow(rider.speed, settled, obstruction.metres);
   if (need > deceleration.capacity) {
-    toll.cost += CRASH_COST;
+    toll.cost += forecastCosts.crash;
   }
   if (
     !Number.isFinite(toll.slickSpeed) ||
@@ -565,6 +540,7 @@ const giveWay = (
 
 const tally = (
   outlook: Outlook,
+  track: Track,
   rider: RiderState,
   x: number,
   seconds: number,
@@ -597,9 +573,9 @@ const tally = (
       if (obstruction.crossing) {
         giveWay(outlook, rider, obstruction, x);
       }
-      if (obstruction.upset > 0) {
+      if (obstruction.bump) {
         toll.through = Math.min(toll.through, obstruction.through);
-        landOnRock(toll, rider, obstruction, lateralSpeed);
+        landOnBump(toll, track, rider, obstruction, x, seconds, lateralSpeed);
       }
       if (obstruction.oil) {
         outlook.touchedOil = true;
@@ -610,7 +586,6 @@ const tally = (
 };
 
 const forecast = (
-  history: PilotHistory,
   outlook: Outlook,
   track: Track,
   rider: RiderState,
@@ -633,6 +608,7 @@ const forecast = (
   }
   tally(
     outlook,
+    track,
     rider,
     x,
     0,
@@ -648,14 +624,17 @@ const forecast = (
     withinHorizon(outlook, tick, travelled, rider.speed, outlook.carAhead);
     tick += 1
   ) {
-    let bendPush = history.coursePush[tick] ?? 0;
-    let grip = history.courseLimit[tick] ?? 0;
+    let bendPush = coursePush[tick] ?? 0;
+    let grip = courseLimit[tick] ?? 0;
     if (slowsDown) {
       speed = Math.min(
         speed,
         sampleOf(paced, plan.paced, travelled),
         Math.sqrt(
-          slowTo * slowTo + 2 * slowingRate * Math.max(0, slowAt - travelled)
+          Math.max(
+            0,
+            slowTo * slowTo + 2 * slowingRate * Math.max(0, slowAt - travelled)
+          )
         )
       );
       travelled += speed * TICK_SECONDS;
@@ -666,7 +645,7 @@ const forecast = (
       );
       grip = lateralSpeedLimit(bike, speed);
     } else {
-      travelled = history.courseTravelled[tick] ?? travelled;
+      travelled = courseTravelled[tick] ?? travelled;
     }
     const push = bendPush * (1 + SLIP_PUSH * slip);
     const limit = grip * (slip > SLIPPING ? SLIPPING_STEER : 1);
@@ -693,6 +672,7 @@ const forecast = (
     slip = Math.max(0, slip - SLIP_RECOVERY * TICK_SECONDS);
     tally(
       outlook,
+      track,
       rider,
       x,
       tick * TICK_SECONDS,
@@ -707,7 +687,6 @@ const forecast = (
 };
 
 export const weigh = (
-  history: PilotHistory,
   outlook: Outlook,
   track: Track,
   rider: RiderState,
@@ -723,7 +702,6 @@ export const weigh = (
   toll.through = Number.POSITIVE_INFINITY;
   outlook.gaveWay = false;
   forecast(
-    history,
     outlook,
     track,
     rider,
@@ -737,8 +715,9 @@ export const weigh = (
     const slowAt =
       slowTo === toll.slickSpeed ? toll.slickMetres : toll.speedMetres;
     toll.cost = outlook.gaveWay
-      ? GIVE_WAY_COST + GIVE_WAY_COST_PER_SHARE * (1 - slowTo / rider.speed)
+      ? forecastCosts.giveWay +
+        forecastCosts.giveWayPerShare * (1 - slowTo / rider.speed)
       : 0;
-    forecast(history, outlook, track, rider, line, braking, slowTo, slowAt);
+    forecast(outlook, track, rider, line, braking, slowTo, slowAt);
   }
 };

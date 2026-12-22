@@ -2,8 +2,8 @@ export const bikeDefinitions = [
   {
     id: "gutter-pup-250",
     looks: {
+      livery: { bike: 0x77_80_6a, trim: 0x21_28_30 },
       model: "classic",
-      showroomPaint: 5,
     },
     shop: {
       arrivesAt: 1,
@@ -30,8 +30,8 @@ export const bikeDefinitions = [
   {
     id: "halden-wren-400",
     looks: {
+      livery: { bike: 0xe9_f2_f5, trim: 0x1c_dd_f0 },
       model: "ghost",
-      showroomPaint: 0,
     },
     shop: {
       arrivesAt: 1,
@@ -58,8 +58,8 @@ export const bikeDefinitions = [
   {
     id: "halden-kite-500",
     looks: {
+      livery: { bike: 0xf1_9d_22, trim: 0x24_25_34 },
       model: "ghost",
-      showroomPaint: 8,
     },
     shop: {
       arrivesAt: 1,
@@ -86,8 +86,8 @@ export const bikeDefinitions = [
   {
     id: "ostra-sesta-600",
     looks: {
+      livery: { bike: 0xff_29_4c, trim: 0x22_e5_ff },
       model: "seraph",
-      showroomPaint: 2,
     },
     shop: {
       arrivesAt: 1,
@@ -114,8 +114,8 @@ export const bikeDefinitions = [
   {
     id: "ostra-sette-750",
     looks: {
+      livery: { bike: 0x9e_49_c9, trim: 0xff_b6_67 },
       model: "seraph",
-      showroomPaint: 7,
     },
     shop: {
       arrivesAt: 2,
@@ -142,8 +142,8 @@ export const bikeDefinitions = [
   {
     id: "brack-stoker-800",
     looks: {
+      livery: { bike: 0x30_39_49, trim: 0xea_ff_38 },
       model: "oni",
-      showroomPaint: 9,
     },
     shop: {
       arrivesAt: 2,
@@ -170,8 +170,8 @@ export const bikeDefinitions = [
   {
     id: "halden-meridian-900",
     looks: {
+      livery: { bike: 0x22_33_5c, trim: 0x61_e6_ff },
       model: "ghost",
-      showroomPaint: 6,
     },
     shop: {
       arrivesAt: 2,
@@ -198,8 +198,8 @@ export const bikeDefinitions = [
   {
     id: "brack-anvil-1100",
     looks: {
+      livery: { bike: 0x6b_4a_2b, trim: 0xff_7e_2c },
       model: "oni",
-      showroomPaint: 14,
     },
     shop: {
       arrivesAt: 3,
@@ -226,8 +226,8 @@ export const bikeDefinitions = [
   {
     id: "ostra-nera-1000",
     looks: {
+      livery: { bike: 0x15_17_1b, trim: 0xd4_a6_3a },
       model: "seraph",
-      showroomPaint: 1,
     },
     shop: {
       arrivesAt: 3,

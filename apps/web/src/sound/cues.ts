@@ -14,7 +14,6 @@ export type UiCue = (typeof uiCues)[number];
 
 export const cues = [
   ...uiCues,
-  "shift",
   "swing",
   "hit",
   "clubHit",

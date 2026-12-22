@@ -73,6 +73,7 @@ const serveArt: Connect.NextHandleFunction = (request, response) => {
   const extension = extensionOf(key);
   if (!isArtKey(key) || extension === null) {
     response.statusCode = 404;
+    response.setHeader("cache-control", "no-store");
     response.end(`No art is stored at ${key}.`);
     return;
   }
@@ -81,6 +82,7 @@ const serveArt: Connect.NextHandleFunction = (request, response) => {
       Effect.match({
         onFailure: (failure) => {
           response.statusCode = 502;
+          response.setHeader("cache-control", "no-store");
           response.end(failure.message);
         },
         onSuccess: (bytes) => {
@@ -107,6 +109,33 @@ const localArt = (): Plugin => ({
 export default defineConfig({
   build: { rolldownOptions: { external: [/^cloudflare:/u] } },
   cacheDir: process.env.RUSHLINE_VITE_CACHE_DIR ?? "node_modules/.vite",
+  css: {
+    postcss: {
+      plugins: [
+        {
+          Declaration: {
+            src(declaration) {
+              if (
+                declaration.parent?.type === "atrule" &&
+                declaration.parent.name === "font-face"
+              ) {
+                const [primary, fallback, extra] = declaration.value.split(",");
+                if (
+                  primary?.includes(".woff2") === true &&
+                  fallback?.includes(".woff") === true &&
+                  !fallback.includes(".woff2") &&
+                  extra === undefined
+                ) {
+                  declaration.value = primary;
+                }
+              }
+            },
+          },
+          postcssPlugin: "woff2-fonts",
+        },
+      ],
+    },
+  },
   define: { __RUSHLINE_BUILD__: JSON.stringify(buildIdentity()) },
   plugins: [
     localArt(),

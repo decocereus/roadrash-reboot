@@ -1,25 +1,31 @@
+import { riderBlocks } from "@racer/content/palette";
+import type { RiderBlocks } from "@racer/content/palette";
 import { carryPush, shoveRider } from "@racer/sim/lobby";
 import { GARAGE_PLINTH, PLINTH } from "@racer/sim/lobby-floor";
-import { riderBlocks } from "@racer/sim/palette";
-import type { RiderBlocks } from "@racer/sim/palette";
 import * as THREE from "three";
 
+import { poseOf } from "./assets.ts";
 import type { Assets } from "./assets.ts";
 import type { BarCompany } from "./bar-player.ts";
 import { poseTurns, breathTurns } from "./bar-poses.ts";
 import { footfalls } from "./bar-sounds.ts";
 import type { BarSounds } from "./bar-sounds.ts";
 import type { BarSpeech } from "./bar-speech.ts";
+import { createStoolSitter } from "./bar-stool.ts";
+import type { StoolSitter } from "./bar-stool.ts";
 import type { Tag, TagLayer } from "./bar-tags.ts";
+import type { BikeFit } from "./bike-fit.ts";
 import type { Shading } from "./cel.ts";
 import { bodyFor } from "./figure-rig.ts";
+import { gaitOf } from "./gait.ts";
 import { blockPaletteOf } from "./rider-blocks.ts";
 import { createRiderFigure } from "./rider-figure.ts";
 import type { RiderFigure, Stance } from "./rider-figure.ts";
+import { createStrider } from "./strider.ts";
+import type { Strider } from "./strider.ts";
 
 const FULL_TURN = Math.PI * 2;
 const WALK_SPEED = 1.3;
-const WALK_HZ = 1;
 const TAG_LIFT = 1;
 const FORWARD_YAW = Math.PI;
 
@@ -45,20 +51,13 @@ const actTurns = {
   walk: poseTurns.relaxed,
 } as const;
 
-const STEP_SHARE = 0.46;
 const FLOOR_RADIUS = 0.34;
 const FACE_SECONDS = 3.5;
+const FACING_BAR = 0.35;
+const TURN_BACK_RATE = 1.5;
 const ON_MOUNT_REACH = 3.6;
 const AMBIENT_EVERY = 9;
 const NOBODY: readonly never[] = [];
-
-const mixPose = (from: number[], to: number[], share: number): number[] => {
-  const mixed = [...from];
-  for (let offset = 0; offset < mixed.length; offset += 4) {
-    THREE.Quaternion.slerpFlat(mixed, offset, from, offset, to, offset, share);
-  }
-  return mixed;
-};
 
 interface CastSpot {
   readonly x: number;
@@ -107,8 +106,8 @@ const offsetOf = (index: number): number => index * 1.37;
 interface Motion {
   readonly still: number[];
   readonly breath: number[];
-  readonly stepA: number[];
-  readonly stepB: number[];
+  readonly strider: Strider;
+  readonly sitter: StoolSitter | null;
 }
 
 const turnOff = (figure: RiderFigure, wanted: number): number =>
@@ -117,22 +116,27 @@ const turnOff = (figure: RiderFigure, wanted: number): number =>
     FULL_TURN
   ) - Math.PI;
 
+export interface BarMount {
+  readonly bike: THREE.Object3D;
+  readonly fit: () => BikeFit;
+}
+
 export const createCast = (
   assets: Assets,
   shading: Shading,
   tags: TagLayer,
   speech: BarSpeech,
-  heroBike: THREE.Object3D,
-  garageBike: THREE.Object3D,
+  hero: BarMount,
+  garage: BarMount,
   shown: number,
   firstStandIns: boolean,
   sounds: Pick<BarSounds, "foot">
 ): BarCast => {
   let standIns = firstStandIns;
   const group = new THREE.Group();
-  const mounts = new Map<BarAct, THREE.Object3D>([
-    ["ride", heroBike],
-    ["tune", garageBike],
+  const mounts = new Map<BarAct, BarMount>([
+    ["ride", hero],
+    ["tune", garage],
   ]);
   const members: CastMember[] = [];
   const motions: Motion[] = [];
@@ -145,31 +149,35 @@ export const createCast = (
   ];
   let leg = 0;
   let pause = 2;
-  let walked = 0;
   const pushes = riderBlocks.map(() => ({ pushX: 0, pushZ: 0, x: 0, z: 0 }));
   const faces = riderBlocks.map(() => ({ until: 0, yaw: 0 }));
-  const phases = riderBlocks.map(() => 0);
   for (let index = 0; index < riderBlocks.length; index += 1) {
     const blocks = riderBlocks[index];
     const spot = spots[index];
     if (!(blocks && spot)) {
       continue;
     }
-    const figure = createRiderFigure(
-      bodyFor(assets, index),
-      shading,
-      blockPaletteOf(blocks)
-    );
-    const base =
-      spot.act === "stool" || mounts.has(spot.act) ? "seated" : "stand";
-    const still = figure.bakePose(base, actTurns[spot.act]);
-    const breath = figure.bakePose(base, [
-      ...actTurns[spot.act],
-      ...breathTurns,
-    ]);
-    const stepA = mixPose(still, figure.bakePose("run_a", []), STEP_SHARE);
-    const stepB = mixPose(still, figure.bakePose("run_b", []), STEP_SHARE);
-    motions.push({ breath, stepA, stepB, still });
+    const body = bodyFor(assets, index);
+    const figure = createRiderFigure(body, shading, blockPaletteOf(blocks));
+    const gait = gaitOf(body, assets.moves);
+    const strider = createStrider(gait, body.bones.length);
+    if (spot.act === "stool") {
+      const sitter = createStoolSitter(figure, gait.stool);
+      motions.push({
+        breath: sitter.breath,
+        sitter,
+        still: sitter.still,
+        strider,
+      });
+    } else {
+      const base = poseOf(body, mounts.has(spot.act) ? "seated" : "stand");
+      motions.push({
+        breath: figure.bakePose(base, [...actTurns[spot.act], ...breathTurns]),
+        sitter: null,
+        still: figure.bakePose(base, actTurns[spot.act]),
+        strider,
+      });
+    }
     group.add(figure.root);
     const tag = tags.name(blocks.name);
     members.push({
@@ -236,13 +244,10 @@ export const createCast = (
 
   const rideMount = (
     { figure, head }: CastMember,
-    bike: THREE.Object3D,
+    { bike, fit }: BarMount,
     seconds: number
   ): void => {
-    figure.root.position.copy(bike.position);
-    figure.root.quaternion.copy(bike.quaternion);
-    figure.root.translateY(figure.seat.y);
-    figure.root.translateZ(figure.seat.z);
+    figure.mount(bike, fit(), 0);
     figure.animate(riding, seconds);
     head.copy(figure.root.position);
     head.y += 0.9;
@@ -259,97 +264,72 @@ export const createCast = (
     figure.holdPose(motion.still, motion.breath, blend, seconds);
   };
 
+  const walkOn = (
+    figure: RiderFigure,
+    { strider }: Motion,
+    pace: number,
+    seconds: number
+  ): void => {
+    const from = strider.phase();
+    strider.step(pace, seconds);
+    figure.onFoot(strider, "none", seconds);
+    if (figure.root.visible) {
+      const { x, z } = figure.root.position;
+      sounds.foot(null, x, z, footfalls(from, strider.phase()), pace);
+    }
+  };
+
   const walkToDoor = (
     figure: RiderFigure,
     motion: Motion,
     gather: readonly [number, number],
-    index: number,
     door: number,
-    time: number,
     seconds: number
-  ): number | null => {
+  ): void => {
     stride.set(
       gather[0] - figure.root.position.x,
       0,
       gather[1] - figure.root.position.z
     );
+    let pace = 0;
     if (stride.length() > 0.2) {
+      pace = WALK_SPEED * 1.4 * door;
       figure.root.rotation.y = Math.atan2(stride.x, stride.z) + FORWARD_YAW;
-      figure.root.position.addScaledVector(
-        stride.normalize(),
-        WALK_SPEED * 1.4 * door * seconds
-      );
-      const phase = time * WALK_HZ * 1.4 + offsetOf(index);
-      figure.holdPose(
-        motion.stepA,
-        motion.stepB,
-        0.5 - 0.5 * Math.cos(phase * FULL_TURN),
-        seconds
-      );
-      return phase;
+      figure.root.position.addScaledVector(stride.normalize(), pace * seconds);
+    } else {
+      figure.root.rotation.y = FORWARD_YAW + FORWARD_YAW;
     }
-    figure.root.rotation.y = FORWARD_YAW + FORWARD_YAW;
-    figure.holdPose(motion.still, motion.breath, 0.5, seconds);
-    return null;
+    walkOn(figure, motion, pace, seconds);
   };
 
   const walkTheRoute = (
     figure: RiderFigure,
     motion: Motion,
-    index: number,
-    time: number,
     seconds: number
-  ): number | null => {
+  ): void => {
     const target = route[leg] ?? route[0];
     if (pause > 0 || !target) {
       pause -= seconds;
-      breathe(figure, motion, index, time, seconds);
-      return null;
+      walkOn(figure, motion, 0, seconds);
+      return;
     }
     stride.set(
       target.x - figure.root.position.x,
       0,
       target.z - figure.root.position.z
     );
+    let pace = 0;
     if (stride.length() < 0.1) {
       leg = (leg + 1) % route.length;
       pause = 2.5;
     } else {
+      pace = WALK_SPEED;
       const wanted = Math.atan2(stride.x, stride.z) + FORWARD_YAW;
       figure.root.rotation.y +=
         turnOff(figure, wanted) * Math.min(1, seconds * 5);
-      figure.root.position.addScaledVector(
-        stride.normalize(),
-        WALK_SPEED * seconds
-      );
+      figure.root.position.addScaledVector(stride.normalize(), pace * seconds);
     }
-    walked += seconds;
-    figure.holdPose(
-      motion.stepA,
-      motion.stepB,
-      0.5 - 0.5 * Math.cos(walked * WALK_HZ * FULL_TURN),
-      seconds
-    );
-    return walked * WALK_HZ;
-  };
-
-  const heardStep = (
-    figure: RiderFigure,
-    index: number,
-    phase: number | null
-  ): void => {
-    if (phase === null || !figure.root.visible) {
-      return;
-    }
-    const steps = footfalls(phases[index] ?? phase, phase);
-    phases[index] = phase;
-    sounds.foot(
-      null,
-      figure.root.position.x,
-      figure.root.position.z,
-      steps,
-      WALK_SPEED
-    );
+    walkOn(figure, motion, pace, seconds);
   };
 
   const moveOnFoot = (
@@ -361,17 +341,9 @@ export const createCast = (
     seconds: number
   ): void => {
     if (door > 0 && spot.gather) {
-      heardStep(
-        figure,
-        index,
-        walkToDoor(figure, motion, spot.gather, index, door, time, seconds)
-      );
+      walkToDoor(figure, motion, spot.gather, door, seconds);
     } else if (spot.act === "walk" && door === 0) {
-      heardStep(
-        figure,
-        index,
-        walkTheRoute(figure, motion, index, time, seconds)
-      );
+      walkTheRoute(figure, motion, seconds);
     } else {
       breathe(figure, motion, index, time, seconds);
     }
@@ -395,16 +367,26 @@ export const createCast = (
   };
 
   const turnToLook = (
-    figure: RiderFigure,
+    { figure, spot }: CastMember,
+    { sitter }: Motion,
     index: number,
     time: number,
     seconds: number
   ): void => {
     const look = faces[index];
+    const bar = spot.face + FORWARD_YAW;
     if (look && look.until > time) {
       figure.root.rotation.y +=
         turnOff(figure, look.yaw) * Math.min(1, seconds * 7);
+    } else if (sitter) {
+      figure.root.rotation.y +=
+        turnOff(figure, bar) * Math.min(1, seconds * TURN_BACK_RATE);
     }
+    sitter?.settle(
+      time,
+      !(look && look.until > time) &&
+        Math.abs(turnOff(figure, bar)) < FACING_BAR
+    );
   };
 
   const lookAt = (index: number, x: number, z: number, time: number): void => {
@@ -479,7 +461,7 @@ export const createCast = (
           } else {
             moveOnFoot(member, motion, index, door, time, seconds);
             carryShove(member.figure, index, ticks);
-            turnToLook(member.figure, index, time, seconds);
+            turnToLook(member, motion, index, time, seconds);
             member.head.copy(member.figure.root.position);
             member.head.y += member.spot.act === "stool" ? 1.02 : TAG_LIFT;
           }

@@ -12,6 +12,7 @@ import * as NodeFileSystem from "@effect/platform-node/NodeFileSystem";
 import * as NodePath from "@effect/platform-node/NodePath";
 import { CleanupOutcomes } from "@racer/devtools/cleanup";
 import {
+  DesktopError,
   desktopCarriesBrowser,
   desktopDown,
   desktopReleaseOf,
@@ -518,6 +519,9 @@ describe("desktop session lifecycle", () => {
     machine.seatOpens = false;
     const dir = freshDir();
     const up = await onMachine(machine, desktopUp("run-a", null, dir));
+    expect(Exit.isFailure(up) && Cause.squash(up.cause)).toBeInstanceOf(
+      DesktopError
+    );
     expect(failureText(up)).toContain("could not open the seat");
     expect(existsSync(path.join(dir, "desktop.json"))).toBeFalsy();
     expect(existsSync(path.join(dir, "desktop.lock"))).toBeFalsy();

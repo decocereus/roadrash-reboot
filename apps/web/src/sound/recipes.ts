@@ -400,7 +400,6 @@ export const recipes = {
     6,
     0.12
   ),
-  shift: recipe("strike", [burst(1600, 0.05, 0.3, 700)], 2),
   shove: recipe("strike", [
     noise("bandpass", 900, 380, { attack: 0.03, decay: 0.12, gain: 0.55 }, 0.8),
     noise("lowpass", 320, 90, { at: 0.06, decay: 0.12, gain: 1 }, 0.7),

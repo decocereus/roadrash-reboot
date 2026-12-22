@@ -47,9 +47,106 @@ export const putFlag = (out: DataView, value: boolean): void => {
   cursor.byte += FLAG_BYTES;
 };
 
+export const needBytes = (limit: number, bytes: number): void => {
+  if (bytes < 0 || cursor.byte + bytes > limit) {
+    refuse(
+      `This snapshot ends at ${limit} bytes and needs ${cursor.byte + bytes}.`
+    );
+  }
+};
+
+export const checkFloat = (limit: number): void => {
+  needBytes(limit, FLOAT_BYTES);
+  cursor.byte += FLOAT_BYTES;
+};
+
+export const checkFlag = (from: DataView, limit: number): boolean => {
+  needBytes(limit, FLAG_BYTES);
+  const value = from.getUint8(cursor.byte);
+  cursor.byte += FLAG_BYTES;
+  if (value > 1) {
+    refuse(`A snapshot flag must be 0 or 1, not ${value}.`);
+  }
+  return value === 1;
+};
+
+export const checkCount = (from: DataView, limit: number): number => {
+  needBytes(limit, COUNT_BYTES);
+  const value = from.getUint32(cursor.byte, true);
+  cursor.byte += COUNT_BYTES;
+  return value;
+};
+
+export const checkRiderRef = (
+  from: DataView,
+  limit: number,
+  riderCount: number
+): void => {
+  needBytes(limit, FLOAT_BYTES);
+  const value = from.getFloat64(cursor.byte, true);
+  cursor.byte += FLOAT_BYTES;
+  if (value === NO_RIDER) {
+    return;
+  }
+  if (value < 0) {
+    refuse(`No rider sits in slot ${value}.`);
+  }
+  const id = riderIdAt(value);
+  if (id >= riderCount) {
+    refuse(`No rider sits in slot ${id}.`);
+  }
+};
+
+export const checkRider = (
+  from: DataView,
+  limit: number,
+  riderCount: number
+): void => {
+  needBytes(limit, FLOAT_BYTES);
+  const value = from.getFloat64(cursor.byte, true);
+  cursor.byte += FLOAT_BYTES;
+  if (value === NO_RIDER) {
+    refuse("A snapshot holds an event with no rider.");
+  }
+  const id = riderIdAt(value);
+  if (id >= riderCount) {
+    refuse(`No rider sits in slot ${id}.`);
+  }
+};
+
+export const checkChoice = (
+  from: DataView,
+  values: readonly string[],
+  limit: number
+): void => {
+  needBytes(limit, CHOICE_BYTES);
+  const index = from.getUint8(cursor.byte);
+  cursor.byte += CHOICE_BYTES;
+  if (index >= values.length) {
+    refuse(`A snapshot holds no choice at index ${index}.`);
+  }
+};
+
+export const checkText = (from: DataView, limit: number): void => {
+  needBytes(limit, UNIT_BYTES);
+  const units = from.getUint16(cursor.byte, true);
+  cursor.byte += UNIT_BYTES;
+  needBytes(limit, units * UNIT_BYTES);
+  cursor.byte += units * UNIT_BYTES;
+};
+
+export const checkTextOrNone = (from: DataView, limit: number): void => {
+  if (checkFlag(from, limit)) {
+    checkText(from, limit);
+  }
+};
+
 export const takeFlag = (from: DataView): boolean => {
   const value = from.getUint8(cursor.byte);
   cursor.byte += FLAG_BYTES;
+  if (value > 1) {
+    refuse(`A snapshot flag must be 0 or 1, not ${value}.`);
+  }
   return value === 1;
 };
 

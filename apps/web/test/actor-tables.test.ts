@@ -1,4 +1,4 @@
-import { trafficPaints } from "@racer/sim/palette";
+import { trafficPaints } from "@racer/content/palette";
 import { defaultSetup } from "@racer/sim/race";
 import { createRaceRun } from "@racer/sim/race-run";
 import type { TrafficView } from "@racer/sim/race-view";
@@ -19,7 +19,9 @@ import { lookOf } from "../src/game/looks.ts";
 import { isInstancedMesh } from "../src/game/meshes.ts";
 import { createRiderFigure } from "../src/game/rider-figure.ts";
 import type { Stance } from "../src/game/rider-figure.ts";
+import { everyCaster } from "./every-caster.ts";
 import { pinnedAssets } from "./pinned-assets.ts";
+import { bodyOf } from "./seated-contacts.ts";
 
 const track = trackFor("slag-row");
 const ROLLED = 0.25;
@@ -60,6 +62,74 @@ const boneOf = (root: THREE.Object3D, name: string): THREE.Object3D => {
   }
   return bone;
 };
+
+describe("rider visibility", () => {
+  it("keeps the edges between suit panels crisp at both riding distances", async () => {
+    const assets = await pinnedAssets();
+    const shading = createShading(lookOf(track.plan.region));
+    const corner = new THREE.Color();
+    const next = new THREE.Color();
+    for (const asset of assets.figures) {
+      const figure = createRiderFigure(asset, shading, paletteOf(0));
+      const mesh = bodyOf(figure.root);
+      for (const height of [160, 45]) {
+        figure.judgeFar(height);
+        const { index } = mesh.geometry;
+        if (!index) {
+          throw new Error("The rider is missing its triangle indices.");
+        }
+        const colour = mesh.geometry.getAttribute("color");
+        let blended = 0;
+        for (let at = 0; at < index.count; at += 3) {
+          corner.fromBufferAttribute(colour, index.getX(at));
+          if (
+            !next
+              .fromBufferAttribute(colour, index.getX(at + 1))
+              .equals(corner) ||
+            !next.fromBufferAttribute(colour, index.getX(at + 2)).equals(corner)
+          ) {
+            blended += 1;
+          }
+        }
+        expect(blended).toBe(0);
+      }
+      figure.dispose();
+    }
+    shading.dispose();
+  });
+
+  it("carries the helmet colour across the back of every generic rider", async () => {
+    const assets = await pinnedAssets();
+    const shading = createShading(lookOf(track.plan.region));
+    const palette = paletteOf(0);
+    const gold = new THREE.Color(palette.get("helmet"));
+    for (const asset of assets.figures) {
+      const figure = createRiderFigure(asset, shading, palette);
+      const mesh = bodyOf(figure.root);
+      const position = mesh.geometry.getAttribute("position");
+      const paint = mesh.geometry.getAttribute("color");
+      const sides = new Set<number>();
+      for (let i = 0; i < position.count; i += 1) {
+        const y = position.getY(i);
+        if (y < 0.31 || y > 0.49 || position.getZ(i) > -0.13) {
+          continue;
+        }
+        const colour = new THREE.Color().fromBufferAttribute(paint, i);
+        if (
+          colour.r > gold.r * 0.8 &&
+          colour.g > gold.g * 0.8 &&
+          colour.b < 0.1
+        ) {
+          sides.add(Math.sign(position.getX(i)));
+        }
+      }
+      expect(sides).toContain(-1);
+      expect(sides).toContain(1);
+      figure.dispose();
+    }
+    shading.dispose();
+  });
+});
 
 describe("weapons in a rider's hand", () => {
   it("draws every weapon the race can hand a rider as its own mesh, and warms every one in both hands", async () => {
@@ -110,7 +180,7 @@ describe("traffic paint", () => {
     for (let index = 0; index < cars.length; index += 1) {
       fleet.place(track, index, template.s);
     }
-    fleet.commit(template.s);
+    fleet.commit(template.s, everyCaster);
     const drawn = instancedIn(fleet.group).map((mesh) => [
       ...(mesh.instanceColor?.array.slice(0, mesh.count * 3) ?? []),
     ]);
@@ -185,28 +255,42 @@ const sweptAbout = (
 const MOVED_HUB = new THREE.Vector3(0, 0.08, 0.15);
 const RESIZED = 1.2;
 
-const moveEveryWheel = (assets: Assets): Assets => {
-  for (const bike of Object.values(assets.bikes)) {
-    for (const part of ["wheel_f", "wheel_r"]) {
-      const primitives = bike.get(part) ?? [];
-      const tyre = new THREE.Box3();
-      for (const { geometry, slot } of primitives) {
-        geometry.computeBoundingBox();
-        if (slot === "tyre" && geometry.boundingBox) {
-          tyre.union(geometry.boundingBox);
-        }
-      }
-      const hub = tyre.getCenter(new THREE.Vector3());
-      for (const { geometry } of primitives) {
-        geometry
-          .translate(0, -hub.y, -hub.z)
-          .scale(1, RESIZED, RESIZED)
-          .translate(0, hub.y + MOVED_HUB.y, hub.z + MOVED_HUB.z);
+const moveBikeWheels = (bike: Assets["bikes"][keyof Assets["bikes"]]) => {
+  const parts = new Map(bike.parts);
+  for (const part of ["wheel_f", "wheel_r"]) {
+    const source = bike.parts.get(part) ?? [];
+    const primitives = source.map((primitive) => ({
+      ...primitive,
+      geometry: primitive.geometry.clone(),
+    }));
+    const tyre = new THREE.Box3();
+    for (const { geometry, slot } of primitives) {
+      geometry.computeBoundingBox();
+      if (slot === "tyre" && geometry.boundingBox) {
+        tyre.union(geometry.boundingBox);
       }
     }
+    const hub = tyre.getCenter(new THREE.Vector3());
+    for (const { geometry } of primitives) {
+      geometry
+        .translate(0, -hub.y, -hub.z)
+        .scale(1, RESIZED, RESIZED)
+        .translate(0, hub.y + MOVED_HUB.y, hub.z + MOVED_HUB.z);
+    }
+    parts.set(part, primitives);
   }
-  return assets;
+  return { ...bike, parts };
 };
+
+const moveEveryWheel = (assets: Assets): Assets => ({
+  ...assets,
+  bikes: {
+    classic: moveBikeWheels(assets.bikes.classic),
+    ghost: moveBikeWheels(assets.bikes.ghost),
+    oni: moveBikeWheels(assets.bikes.oni),
+    seraph: moveBikeWheels(assets.bikes.seraph),
+  },
+});
 
 describe("bike wheels", () => {
   it("turns each bike's wheels about their own tyres, one turn for each circumference rolled, wherever the model puts them", async () => {
@@ -217,7 +301,7 @@ describe("bike wheels", () => {
         { model, paint: 0, police: false },
       ]);
       bikes.show(0);
-      bikes.commit(new THREE.Vector3());
+      bikes.commit(new THREE.Vector3(), everyCaster);
       const before = instancedIn(bikes.group).map((mesh) => {
         const box = boxOf(mesh);
         const centre = box.getCenter(new THREE.Vector3());
@@ -226,7 +310,7 @@ describe("bike wheels", () => {
       });
       bikes.spin(0, ROLLED);
       bikes.show(0);
-      bikes.commit(new THREE.Vector3());
+      bikes.commit(new THREE.Vector3(), everyCaster);
       const parts = before.map(({ box, centre, from, mesh, vertex }) => ({
         moved: boxOf(mesh).getCenter(new THREE.Vector3()).distanceTo(centre),
         radius: (box.max.y - box.min.y) / 2,

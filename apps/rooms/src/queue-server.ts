@@ -6,9 +6,8 @@ import * as HttpRouter from "effect/http/HttpRouter";
 import * as Layer from "effect/Layer";
 
 import { roomsBuild } from "./build-id.ts";
-import { QueueApi } from "./contract.ts";
+import { NotWebSocket, QueueApi } from "./contract.ts";
 import { SEAT_CLOSED } from "./messages.ts";
-import { NotWebSocket } from "./not-web-socket.ts";
 import type { HostSocket } from "./present.ts";
 import { createQueue } from "./queue.ts";
 import { launchRoomConfig } from "./room-config.ts";
@@ -48,9 +47,13 @@ export class QueueServer extends Cloudflare.DurableObject<QueueServer>()(
               }
               const [response, socket] = yield* Cloudflare.upgrade();
               const url = new URL(request.url, "http://rooms");
+              const rawKey = url.searchParams.get("key");
               queue.enter(rawSocket(socket), {
                 build: url.searchParams.get("build") ?? "",
-                key: url.searchParams.get("key") ?? crypto.randomUUID(),
+                key:
+                  rawKey !== null && rawKey !== ""
+                    ? rawKey
+                    : crypto.randomUUID(),
                 protocol: Number(url.searchParams.get("protocol")),
               });
               return response;

@@ -10,7 +10,12 @@ import {
 import type { Budgets, Limit, NodeProfile, Observation } from "./budgets.ts";
 import { buildRecord, buildVerdicts } from "./build.ts";
 import { sideBRecord, sideBVerdict, sideBWindows } from "./node-lane-side-b.ts";
-import { nodeEnvironment, nodeLaneRecord, nodeVerdicts } from "./node-lane.ts";
+import {
+  coldLine,
+  nodeEnvironment,
+  nodeLaneRecord,
+  nodeVerdicts,
+} from "./node-lane.ts";
 import type { NodeLane } from "./node-lane.ts";
 import { CALIBRATION_ROUNDS, CALIBRATION_VERSION } from "./node.ts";
 import { median } from "./result.ts";
@@ -45,6 +50,7 @@ const observe = (
 ) => {
   const failures: string[] = [];
   const observations: Observation[] = [];
+  const reported: string[] = [];
   let environment = "node-unknown";
   if (samples.sides.A.harnessDigest !== samples.sides.B.harnessDigest) {
     failures.push(
@@ -64,6 +70,15 @@ const observe = (
         ({ environment } = verdict);
         failures.push(...verdict.failures);
         observations.push(...verdict.observations);
+        if (verdict.observations.length > 0) {
+          reported.push(
+            coldLine(
+              scenario,
+              lane,
+              verdict.scales.map((each) => each.scale)
+            )
+          );
+        }
       } else {
         failures.push(`FAIL node ${scenario.id} has no samples`);
       }
@@ -88,7 +103,7 @@ const observe = (
       failures.push("FAIL bytes no build records");
     }
   }
-  return { environment, failures, observations };
+  return { environment, failures, observations, reported };
 };
 
 const missingLanes = (samples: Samples): PortableLane[] =>
@@ -103,6 +118,7 @@ const incompleteLine = (samples: Samples): string[] => {
 
 export interface Evaluation {
   readonly ok: boolean;
+  readonly evidence: readonly string[];
   readonly lines: readonly string[];
   readonly environment: string;
   readonly observations: readonly Observation[];
@@ -113,22 +129,25 @@ export const evaluateGate = (
   budgets: Budgets
 ): Evaluation => {
   const observed = observe(samples, budgets.nodeProfiles);
-  const verdicts = judge(
+  const { evidence, verdicts } = judge(
     budgets.limits,
     observed.observations,
     requiredRows(samples.lanes, [observed.environment], [])
   );
+  const failures = [...observed.failures, ...evidence];
   const incomplete = incompleteLine(samples);
   return {
     environment: observed.environment,
+    evidence: [...failures, ...incomplete],
     lines: [
-      ...observed.failures,
+      ...failures,
       ...verdicts.map((verdict) => verdict.text),
+      ...observed.reported,
       ...incomplete,
     ],
     observations: observed.observations,
     ok:
-      observed.failures.length === 0 &&
+      failures.length === 0 &&
       incomplete.length === 0 &&
       verdicts.every((verdict) => verdict.ok),
   };
@@ -187,6 +206,20 @@ const allowance = (observation: Observation): number | null => {
 
 const percent = (value: number): string => `${(value * 100).toFixed(2)}%`;
 
+const spanOf = (values: readonly number[]): number => {
+  let low = Number.POSITIVE_INFINITY;
+  let high = Number.NEGATIVE_INFINITY;
+  for (const value of values) {
+    if (value < low) {
+      low = value;
+    }
+    if (value > high) {
+      high = value;
+    }
+  }
+  return high - low;
+};
+
 const spreadLine = (observation: Observation): string => {
   const margin = allowance(observation);
   const where = `${observation.lane} ${observation.scenario ?? "-"} ${observation.metric}`;
@@ -194,7 +227,7 @@ const spreadLine = (observation: Observation): string => {
   if (observation.runs.a.length === 0) {
     const spread = observation.runs.b;
     const center = median(spread);
-    return `ok   B only ${where} value=${observation.value.toPrecision(5)} run range=${percent((Math.max(...spread) - Math.min(...spread)) / center)} (side A does not measure it)`;
+    return `ok   B only ${where} value=${observation.value.toPrecision(5)} run range=${percent(spanOf(spread) / center)} (side A does not measure it)`;
   }
   if (observation.lane === "build") {
     const delta = Math.abs(observation.value - a);
@@ -206,9 +239,12 @@ const spreadLine = (observation: Observation): string => {
   );
   const all = [...observation.runs.a, ...observation.runs.b];
   const center = median(all);
-  const runSpread = (Math.max(...all) - Math.min(...all)) / center;
+  const runSpread = spanOf(all) / center;
   const pairedDrift = Math.abs((observation.paired ?? Number.NaN) - 1);
-  const worstPair = Math.max(...ratios.map((ratio) => Math.abs(ratio - 1)));
+  let worstPair = Number.NEGATIVE_INFINITY;
+  for (const ratio of ratios) {
+    worstPair = Math.max(worstPair, Math.abs(ratio - 1));
+  }
   const over =
     margin === null || !(pairedDrift <= margin && worstPair <= margin);
   return `${over ? "OVER" : "ok  "} A/A ${where} value=${observation.value.toPrecision(5)} paired=${(observation.paired ?? Number.NaN).toFixed(4)} |paired-1|=${percent(pairedDrift)} worst pair=${percent(worstPair)} run range=${percent(runSpread)} margin=${margin === null ? "none" : percent(margin)}`;
@@ -238,16 +274,21 @@ export const evaluateBaseline = (samples: Samples): BaselineEvaluation => {
     "MEASUREMENT ONLY: baseline proposal, not a gate result",
     ...observed.failures,
     ...observed.observations.map(spreadLine),
+    ...observed.reported,
     ...incomplete,
   ];
   return {
     environment: observed.environment,
+    evidence: [...observed.failures, ...incomplete],
     lines,
     observations: observed.observations,
     ok:
       observed.failures.length === 0 &&
       incomplete.length === 0 &&
-      limits.length === required.length,
+      limits.length ===
+        required.filter(
+          ({ kind }) => kind.rule !== "normalised" && kind.rule !== "paired"
+        ).length,
     proposal: { limits, nodeProfiles: profiles },
   };
 };

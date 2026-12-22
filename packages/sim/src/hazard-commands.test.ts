@@ -12,7 +12,7 @@ import {
   placedAt,
   onlyCop,
   player,
-  hazardFreeRoad,
+  straight,
   roadWith,
 } from "./race-fixtures.ts";
 import { neutralInput, stepRace } from "./race.ts";
@@ -26,14 +26,14 @@ describe("road hazards", () => {
       800,
       6
     );
-    const state = field(hazardFreeRoad, 1, 0, 0);
+    const state = field(straight, 1, 0, 0);
     const rider = player(state);
     rider.s = 800;
     rider.x = 1.8;
     rider.speed = 170 / KMH;
-    const spawned = pilotFrom(state, hazardFreeRoad, 6, (tick) => {
+    const spawned = pilotFrom(state, straight, 6, (tick) => {
       if (tick === 0) {
-        spawnRock(state, hazardFreeRoad, {
+        spawnRock(state, straight, {
           command: "cmd-7",
           id: "drop",
           s: 1000,
@@ -45,8 +45,8 @@ describe("road hazards", () => {
   });
 
   it("crashing over a spawned rock names the rock and the command that dropped it", () => {
-    const state = field(hazardFreeRoad, 1, 0, 0);
-    spawnRock(state, hazardFreeRoad, {
+    const state = field(straight, 1, 0, 0);
+    spawnRock(state, straight, {
       command: "cmd-8",
       id: "late-drop",
       s: 1000,
@@ -56,7 +56,7 @@ describe("road hazards", () => {
     rider.s = 960;
     rider.x = 1.8;
     rider.speed = 230 / KMH;
-    const struck = hold(state, hazardFreeRoad, flatOut, 3).flatMap((event) =>
+    const struck = hold(state, straight, flatOut, 3).flatMap((event) =>
       event.kind === "crash" ? [event.hazard] : []
     );
     expect(struck).toStrictEqual([
@@ -69,19 +69,17 @@ describe("road hazards", () => {
   });
 
   it("a hazard cannot be spawned off the road or with an id already taken", () => {
-    const state = field(hazardFreeRoad, 1, 0, 0);
+    const state = field(straight, 1, 0, 0);
     const spot = { command: null, id: "a", s: 1500, x: 0 };
-    expect(spawnPothole(state, hazardFreeRoad, spot)?.id).toBe("a");
+    expect(spawnPothole(state, straight, spot)?.id).toBe("a");
+    expect(spawnPothole(state, straight, { ...spot, s: 1600 })).toBeUndefined();
     expect(
-      spawnPothole(state, hazardFreeRoad, { ...spot, s: 1600 })
+      spawnOil(state, straight, { ...spot, id: "b", x: 4.4 })
     ).toBeUndefined();
     expect(
-      spawnOil(state, hazardFreeRoad, { ...spot, id: "b", x: 4.4 })
+      spawnRock(state, straight, { ...spot, id: "c", x: 4.4 })
     ).toBeUndefined();
-    expect(
-      spawnRock(state, hazardFreeRoad, { ...spot, id: "c", x: 4.4 })
-    ).toBeUndefined();
-    hold(state, hazardFreeRoad, neutralInput, 1);
+    hold(state, straight, neutralInput, 1);
     expect(
       state.hazards
         .filter((hazard) => ["a", "b", "c"].includes(hazard.id))
@@ -90,7 +88,7 @@ describe("road hazards", () => {
   });
 
   it("a cop chasing the player rides round a rock spawned in its path", () => {
-    const state = field(hazardFreeRoad, 1, 0, 1);
+    const state = field(straight, 1, 0, 1);
     const cop = onlyCop(state);
     cop.parked = false;
     cop.s = 700;
@@ -100,7 +98,7 @@ describe("road hazards", () => {
     me.s = 720;
     me.x = -1.8;
     me.speed = 40;
-    spawnRock(state, hazardFreeRoad, {
+    spawnRock(state, straight, {
       command: "cmd-9",
       id: "cop-rock",
       s: 900,
@@ -111,7 +109,7 @@ describe("road hazards", () => {
     for (let tick = 0; tick < 10 * TICK_RATE; tick += 1) {
       stepRace(
         state,
-        hazardFreeRoad,
+        straight,
         frameOf(state, [me.id, { ...neutralInput, throttle: 0.6 }])
       );
       events.push(...state.events);

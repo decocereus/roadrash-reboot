@@ -1,7 +1,7 @@
 import { openLanesAt, roadHalfWidthAt } from "@racer/track/districts";
 import type { Track } from "@racer/track/track";
 
-import { ridingOver } from "./carrier.ts";
+import { jumpClears } from "./carrier.ts";
 import {
   measureDeceleration,
   planForecast,
@@ -26,11 +26,15 @@ import {
   weigh,
 } from "./pilot-forecast.ts";
 import type { Outlook, Toll } from "./pilot-forecast.ts";
-import { BIKE_HALF_LENGTH, BIKE_HALF_WIDTH, slotOf } from "./state.ts";
+import {
+  BIKE_HALF_LENGTH,
+  BIKE_HALF_WIDTH,
+  LANE_REACH,
+  slotOf,
+} from "./state.ts";
 import type {
   CrossCar,
   Pedestrian,
-  PilotHistory,
   RaceState,
   RiderState,
   TrafficCar,
@@ -42,7 +46,6 @@ const ONCOMING_ENTRY_SECONDS = 8;
 const START_TICKS = 600;
 const START_ONCOMING_ENTRY_SECONDS = 12;
 const CENTRE_SEAM_BIAS = 0.6;
-export const LANE_REACH = 1.7;
 const SPLITTING_SPEED = 8;
 const RIDER_FOLLOW_SECONDS = 1.2;
 const CROSSING_SECONDS = 1.5;
@@ -236,23 +239,34 @@ const gatherInReach = (
 ): void => {
   plan.carCount = 0;
   const { cars } = state;
+  const riderS = rider.s;
+  const riderSpeed = rider.speed;
+  const jumping = rider.jumpTaken;
   for (let index = 0; index < cars.length; index += 1) {
     const car = cars[index];
-    if (car && rider.speed > car.speed && !ridingOver(rider, index)) {
-      const seconds = secondsUntilContact(
-        rider,
-        car.s,
-        car.speed,
-        car.halfLength
-      );
-      if (seconds < LONGEST_CAR_HORIZON) {
-        const sighting = slotOf(plan.cars, plan.carCount, createCarSighting);
-        plan.carCount += 1;
-        sighting.oncoming = car.cruiseSpeed < 0;
-        sighting.seconds = seconds;
-        sighting.speed = car.speed;
-        sighting.x = car.x;
-      }
+    if (!car || riderSpeed <= car.speed) {
+      continue;
+    }
+    const { halfLength } = car;
+    const gap = car.s - riderS - halfLength - 1;
+    if (gap < -2 * halfLength - 2) {
+      continue;
+    }
+    const closingSpeed = riderSpeed - car.speed;
+    if (gap > 0 && gap > closingSpeed * LONGEST_CAR_HORIZON + 1) {
+      continue;
+    }
+    const seconds = gap <= 0 ? 0 : gap / closingSpeed;
+    if (
+      seconds < LONGEST_CAR_HORIZON &&
+      (!jumping || !jumpClears(cars, rider, index))
+    ) {
+      const sighting = slotOf(plan.cars, plan.carCount, createCarSighting);
+      plan.carCount += 1;
+      sighting.oncoming = car.cruiseSpeed < 0;
+      sighting.seconds = seconds;
+      sighting.speed = car.speed;
+      sighting.x = car.x;
     }
   }
   plan.otherCount = 0;
@@ -446,7 +460,7 @@ const offLaneLines = (
   const walkerCount = pedestrians.length;
   for (let index = 0; index < carCount; index += 1) {
     const car = cars[index];
-    if (car && passable(rider, car) && !ridingOver(rider, index)) {
+    if (car && passable(rider, car) && !jumpClears(cars, rider, index)) {
       const pass = car.halfWidth + BIKE_HALF_WIDTH + PASS_MARGIN;
       offLane[count] = car.x + pass;
       offLane[count + 1] = car.x - pass;
@@ -493,7 +507,6 @@ const crossesBlocked = (
 
 const weighOnce = (
   plan: LinePlan,
-  history: PilotHistory,
   track: Track,
   rider: RiderState,
   x: number,
@@ -513,7 +526,7 @@ const weighOnce = (
       return;
     }
   }
-  weigh(history, outlook, track, rider, x, braking);
+  weigh(outlook, track, rider, x, braking);
   const line = slotOf(weighed, plan.weighedCount, createWeighed);
   plan.weighedCount += 1;
   line.braking = braking;
@@ -526,9 +539,23 @@ const weighOnce = (
   line.x = x;
 };
 
+const keepsLine = (rider: RiderState, x: number): boolean =>
+  Math.abs(x - rider.pilotLine) < LINE_MATCH;
+
+const cannotWin = (
+  plan: LinePlan,
+  rider: RiderState,
+  x: number,
+  cost: number
+): boolean => {
+  const before = cost + MOVE_COST * Math.abs(x - rider.x);
+  return (
+    (keepsLine(rider, x) ? before - HYSTERESIS : before) >= plan.choice.cost
+  );
+};
+
 const offer = (
   plan: LinePlan,
-  history: PilotHistory,
   track: Track,
   rider: RiderState,
   x: number,
@@ -543,10 +570,13 @@ const offer = (
   toll.slickMetres = Number.POSITIVE_INFINITY;
   toll.slickSpeed = Number.POSITIVE_INFINITY;
   if (plan.weighing) {
-    weighOnce(plan, history, track, rider, x, braking);
+    if (cannotWin(plan, rider, x, cost)) {
+      return;
+    }
+    weighOnce(plan, track, rider, x, braking);
     total += toll.cost;
     lineSpeed = Math.min(speed, toll.speed, toll.through);
-    if (Math.abs(x - rider.pilotLine) < LINE_MATCH) {
+    if (keepsLine(rider, x)) {
       total -= HYSTERESIS;
     }
   }
@@ -559,12 +589,7 @@ const offer = (
   }
 };
 
-const offerFollow = (
-  plan: LinePlan,
-  history: PilotHistory,
-  track: Track,
-  rider: RiderState
-): void => {
+const offerFollow = (plan: LinePlan, track: Track, rider: RiderState): void => {
   const { lanes } = plan;
   const current = nearestLaneIndex(lanes, rider.x);
   const ahead = plan.threats[current];
@@ -576,7 +601,6 @@ const offerFollow = (
   ) {
     offer(
       plan,
-      history,
       track,
       rider,
       lane,
@@ -589,7 +613,6 @@ const offerFollow = (
 
 const offerBetweenLanes = (
   plan: LinePlan,
-  history: PilotHistory,
   state: RaceState,
   track: Track,
   rider: RiderState,
@@ -597,25 +620,16 @@ const offerBetweenLanes = (
   cruise: number,
   furthest: number
 ): void => {
-  if (Math.abs(x) <= furthest) {
+  const cost = LANE_RANK_COST * nearestLaneIndex(plan.lanes, x) + OFF_LANE_COST;
+  if (Math.abs(x) <= furthest && !cannotWin(plan, rider, x, cost)) {
     laneThreat(plan, state, rider, x, plan.found);
     if (!threatened(plan.found) && !crossesBlocked(plan, rider, x)) {
-      offer(
-        plan,
-        history,
-        track,
-        rider,
-        x,
-        cruise,
-        LANE_RANK_COST * nearestLaneIndex(plan.lanes, x) + OFF_LANE_COST,
-        false
-      );
+      offer(plan, track, rider, x, cruise, cost, false);
     }
   }
 };
 
 export const chooseLine = (
-  history: PilotHistory,
   state: RaceState,
   track: Track,
   rider: RiderState,
@@ -636,15 +650,14 @@ export const chooseLine = (
   choice.cost = Number.POSITIVE_INFINITY;
   if (linePlan.weighing) {
     measureDeceleration(track, rider);
-    planForecast(history, track, rider);
+    planForecast(track, rider);
     gatherObstructions(outlook, state, track, rider);
     measureHorizons(outlook);
-    planCourse(history, outlook, track, rider);
+    planCourse(outlook, track, rider);
   }
   if (pursuit) {
     offer(
       linePlan,
-      history,
       track,
       rider,
       pursuit.x,
@@ -662,7 +675,6 @@ export const chooseLine = (
     ) {
       offer(
         linePlan,
-        history,
         track,
         rider,
         lane,
@@ -673,7 +685,7 @@ export const chooseLine = (
     }
   }
   if (linePlan.weighing) {
-    offerFollow(linePlan, history, track, rider);
+    offerFollow(linePlan, track, rider);
     offLaneLines(linePlan, state, track, rider);
     const furthest =
       Math.min(
@@ -685,7 +697,6 @@ export const chooseLine = (
     for (let index = 0; index < linePlan.offLaneCount; index += 1) {
       offerBetweenLanes(
         linePlan,
-        history,
         state,
         track,
         rider,

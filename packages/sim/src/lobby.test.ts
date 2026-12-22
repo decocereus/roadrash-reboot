@@ -273,4 +273,19 @@ describe("near another rider", () => {
     walk(rider, 0.1, AHEAD);
     expect(rider.place).toStrictEqual({ kind: "foot", pose: null });
   });
+
+  it("keeps high spawn slots inside the room and ignores subnormal input without NaN", () => {
+    const late = createLobbyRider();
+    stepAsideAtSpawn(late, 14);
+    expect(late.x).toBeLessThan(13);
+    expect(late.x).toBeGreaterThan(-13);
+    stepLobbyRider(
+      late,
+      { forward: Number.MIN_VALUE, right: 0, sprint: false },
+      0,
+      []
+    );
+    expect(Number.isFinite(late.x)).toBeTruthy();
+    expect(Number.isFinite(late.z)).toBeTruthy();
+  });
 });

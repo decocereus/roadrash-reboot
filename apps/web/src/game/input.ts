@@ -107,10 +107,11 @@ export const createControls = (
   };
   const unlisten = host.listen(press, release, held.clear);
 
-  const down = (...codes: string[]): boolean =>
-    codes.some((code) => held.has(code));
+  const either = (first: string, second: string): boolean =>
+    held.has(first) || held.has(second);
   const keySteer = (): number =>
-    (down("ArrowRight", "KeyD") ? 1 : 0) - (down("ArrowLeft", "KeyA") ? 1 : 0);
+    (either("ArrowRight", "KeyD") ? 1 : 0) -
+    (either("ArrowLeft", "KeyA") ? 1 : 0);
 
   return {
     dispose() {
@@ -122,17 +123,19 @@ export const createControls = (
       const onStick = Math.abs(stick) > STICK_DEADZONE;
       input.steer = onStick ? stick : keySteer();
       input.throttle = Math.max(
-        down("ArrowUp", "KeyW") ? 1 : 0,
+        either("ArrowUp", "KeyW") ? 1 : 0,
         pad?.buttons[7]?.value ?? 0
       );
       input.brake = Math.max(
-        down("ArrowDown", "KeyS") ? 1 : 0,
+        either("ArrowDown", "KeyS") ? 1 : 0,
         pad?.buttons[6]?.value ?? 0
       );
-      input.punch = down("Space", "KeyJ") || padPressed(pad, 2);
+      input.punch = either("Space", "KeyJ") || padPressed(pad, 2);
       input.kick =
-        down("KeyK", "ShiftLeft", "ShiftRight") || padPressed(pad, 1);
-      input.remount = down("KeyE") || padPressed(pad, 0);
+        either("KeyK", "ShiftLeft") ||
+        held.has("ShiftRight") ||
+        padPressed(pad, 1);
+      input.remount = held.has("KeyE") || padPressed(pad, 0);
       return onStick ? "stick" : "keys";
     },
     release: held.clear,

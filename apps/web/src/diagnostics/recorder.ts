@@ -30,7 +30,7 @@ import type { ProfileFrame } from "../game/profile.ts";
 import { parts } from "../profile-parts.ts";
 
 const EVENT_CAPACITY = 4096;
-const SLOTS = 17;
+const SLOTS = 6;
 const FAULT_CAPACITY = 64;
 const FAULTS_PER_BATCH = 32;
 const EVENTS_PER_BATCH = 256;
@@ -129,7 +129,6 @@ const overwritten: FaultText = {
 
 interface Slots {
   readonly stamp: Stamp;
-  readonly base: number;
   readonly value: (slot: number) => number;
   readonly fault: (serial: number) => FaultText;
 }
@@ -228,25 +227,46 @@ const worstFrameOf = (
 const indexOf = <T>(list: readonly T[], value: T): number =>
   Math.max(0, list.indexOf(value));
 
-const byteLength = (text: string): number =>
-  new TextEncoder().encode(text).length;
+const utf8 = new TextEncoder();
+
+const byteLength = (text: string): number => utf8.encode(text).length;
 
 const clip = (text: string): string => text.slice(0, MAX_FAULT_TEXT);
 
-export const createRecorder = (): Recorder => {
-  const kinds = new Uint8Array(EVENT_CAPACITY);
-  const times = new Float64Array(EVENT_CAPACITY);
-  const frames = new Int32Array(EVENT_CAPACITY);
-  const races = new Uint32Array(EVENT_CAPACITY);
-  const values = new Float64Array(EVENT_CAPACITY * SLOTS);
-  const faultText: FaultText[] = Array.from({ length: FAULT_CAPACITY }, () => ({
+interface Buffers {
+  readonly kinds: Uint8Array;
+  readonly times: Float64Array;
+  readonly frames: Int32Array;
+  readonly races: Uint32Array;
+  readonly values: Float64Array;
+  readonly faultText: FaultText[];
+  readonly histogram: Uint32Array;
+  readonly worstFrames: Int32Array;
+  readonly worstMs: Float64Array;
+}
+
+const allocateBuffers = (): Buffers => ({
+  faultText: Array.from({ length: FAULT_CAPACITY }, () => ({
     message: "",
     serial: -1,
     where: "",
-  }));
-  const histogram = new Uint32Array(HISTOGRAM_BUCKETS);
-  const worstFrames = new Int32Array(MAX_WORST_FRAMES);
-  const worstMs = new Float64Array(MAX_WORST_FRAMES);
+  })),
+  frames: new Int32Array(EVENT_CAPACITY),
+  histogram: new Uint32Array(HISTOGRAM_BUCKETS),
+  kinds: new Uint8Array(EVENT_CAPACITY),
+  races: new Uint32Array(EVENT_CAPACITY),
+  times: new Float64Array(EVENT_CAPACITY),
+  values: new Float64Array(EVENT_CAPACITY * SLOTS),
+  worstFrames: new Int32Array(MAX_WORST_FRAMES),
+  worstMs: new Float64Array(MAX_WORST_FRAMES),
+});
+
+export const createRecorder = (): Recorder => {
+  let buffers: Buffers | null = null;
+  const ensureBuffers = (): Buffers => {
+    buffers ??= allocateBuffers();
+    return buffers;
+  };
   let worstCount = 0;
   let seq = 0;
   let sentSeq = 0;
@@ -265,36 +285,35 @@ export const createRecorder = (): Recorder => {
   let skipNext = false;
   let nextBatch = 0;
 
-  const push = (kind: EventKind): number => {
+  const push = (live: Buffers, kind: EventKind): number => {
     const at = seq % EVENT_CAPACITY;
-    kinds[at] = eventKinds.indexOf(kind);
-    times[at] = performance.now();
-    frames[at] = currentFrame;
-    races[at] = raceId;
+    live.kinds[at] = eventKinds.indexOf(kind);
+    live.times[at] = performance.now();
+    live.frames[at] = currentFrame;
+    live.races[at] = raceId;
     seq += 1;
     return at * SLOTS;
   };
 
-  const faultOf = (serial: number): FaultText => {
-    const text = faultText[serial % FAULT_CAPACITY];
+  const faultOf = (live: Buffers, serial: number): FaultText => {
+    const text = live.faultText[serial % FAULT_CAPACITY];
     return text?.serial === serial ? text : overwritten;
   };
 
-  const eventAt = (serial: number): TelemetryEvent => {
+  const eventAt = (live: Buffers, serial: number): TelemetryEvent => {
     const at = serial % EVENT_CAPACITY;
     const base = at * SLOTS;
     const stamp: Stamp = {
-      at: times[at] ?? 0,
-      frame: frames[at] ?? -1,
-      race: races[at] ?? 0,
+      at: live.times[at] ?? 0,
+      frame: live.frames[at] ?? -1,
+      race: live.races[at] ?? 0,
       seq: serial,
     };
-    const kind = eventKinds[kinds[at] ?? 0] ?? "marker";
+    const kind = eventKinds[live.kinds[at] ?? 0] ?? "marker";
     return decoders[kind]({
-      base,
-      fault: faultOf,
+      fault: (faultId) => faultOf(live, faultId),
       stamp,
-      value: (slot) => values[base + slot] ?? 0,
+      value: (slot) => live.values[base + slot] ?? 0,
     });
   };
 
@@ -316,35 +335,48 @@ export const createRecorder = (): Recorder => {
     return serials;
   };
 
-  const worstOf = (lookup: FrameLookup | null): WorstFrame[] =>
-    Array.from({ length: worstCount }, (_, slot) => slot)
-      .toSorted((left, right) => (worstMs[right] ?? 0) - (worstMs[left] ?? 0))
+  const worstOf = (
+    live: Buffers | null,
+    lookup: FrameLookup | null
+  ): WorstFrame[] => {
+    if (!live || worstCount === 0) {
+      return [];
+    }
+    return Array.from({ length: worstCount }, (_, slot) => slot)
+      .toSorted(
+        (left, right) => (live.worstMs[right] ?? 0) - (live.worstMs[left] ?? 0)
+      )
       .map((slot) => {
-        const id = worstFrames[slot] ?? 0;
-        return worstFrameOf(id, worstMs[slot] ?? 0, lookup?.(id) ?? null);
+        const id = live.worstFrames[slot] ?? 0;
+        return worstFrameOf(id, live.worstMs[slot] ?? 0, lookup?.(id) ?? null);
       });
+  };
 
-  const keepWorst = (frame: number, intervalMs: number): void => {
+  const keepWorst = (
+    live: Buffers,
+    frame: number,
+    intervalMs: number
+  ): void => {
     if (worstCount < MAX_WORST_FRAMES) {
-      worstFrames[worstCount] = frame;
-      worstMs[worstCount] = intervalMs;
+      live.worstFrames[worstCount] = frame;
+      live.worstMs[worstCount] = intervalMs;
       worstCount += 1;
       return;
     }
     let least = 0;
     for (let slot = 1; slot < MAX_WORST_FRAMES; slot += 1) {
-      if ((worstMs[slot] ?? 0) < (worstMs[least] ?? 0)) {
+      if ((live.worstMs[slot] ?? 0) < (live.worstMs[least] ?? 0)) {
         least = slot;
       }
     }
-    if (intervalMs > (worstMs[least] ?? 0)) {
-      worstFrames[least] = frame;
-      worstMs[least] = intervalMs;
+    if (intervalMs > (live.worstMs[least] ?? 0)) {
+      live.worstFrames[least] = frame;
+      live.worstMs[least] = intervalMs;
     }
   };
 
   const resetPeriod = (): void => {
-    histogram.fill(0);
+    buffers?.histogram.fill(0);
     worstCount = 0;
     frameCount = 0;
     firstFrame = -1;
@@ -361,19 +393,21 @@ export const createRecorder = (): Recorder => {
       if (!recorder.recording) {
         return;
       }
-      const base = push("canvas");
-      values[base] = indexOf(resizeSources, source);
-      values[base + 1] = epoch;
-      values[base + 2] = cssWidth;
-      values[base + 3] = cssHeight;
-      values[base + 4] = bufferWidth;
-      values[base + 5] = bufferHeight;
+      const live = ensureBuffers();
+      const base = push(live, "canvas");
+      live.values[base] = indexOf(resizeSources, source);
+      live.values[base + 1] = epoch;
+      live.values[base + 2] = cssWidth;
+      live.values[base + 3] = cssHeight;
+      live.values[base + 4] = bufferWidth;
+      live.values[base + 5] = bufferHeight;
     },
     context(lost) {
       if (!recorder.recording) {
         return;
       }
-      values[push("context")] = lost ? 1 : 0;
+      const live = ensureBuffers();
+      live.values[push(live, "context")] = lost ? 1 : 0;
     },
     droppedEvents: () => lostEvents + lostFaults,
     enterRace() {
@@ -382,13 +416,17 @@ export const createRecorder = (): Recorder => {
       return raceId;
     },
     events(afterSeq, limit) {
+      const live = buffers;
+      if (!live) {
+        return [];
+      }
       const list: TelemetryEvent[] = [];
       for (
         let serial = Math.max(afterSeq + 1, oldestKept());
         serial < seq && list.length < limit;
         serial += 1
       ) {
-        list.push(eventAt(serial));
+        list.push(eventAt(live, serial));
       }
       return list;
     },
@@ -400,24 +438,29 @@ export const createRecorder = (): Recorder => {
         lostFaults += 1;
         return;
       }
+      const live = ensureBuffers();
       faultsThisBatch += 1;
       const serial = faultSerial;
       faultSerial += 1;
-      const text = faultText[serial % FAULT_CAPACITY];
+      const text = live.faultText[serial % FAULT_CAPACITY];
       if (text) {
         text.message = clip(message);
         text.where = clip(where);
         text.serial = serial;
       }
-      const base = push("fault");
-      values[base] = indexOf(faultSources, source);
-      values[base + 1] = serial;
+      const base = push(live, "fault");
+      live.values[base] = indexOf(faultSources, source);
+      live.values[base + 1] = serial;
     },
     flush(kind, session, quality, lookup, droppedBatches) {
+      const live = buffers;
       const batchId = nextBatch;
       nextBatch += 1;
       const serials = takeEvents();
-      const worst = worstOf(lookup);
+      const worst = worstOf(live, lookup);
+      const histogram = live
+        ? [...live.histogram]
+        : Array.from({ length: HISTOGRAM_BUCKETS }, () => 0);
       const build = (count: number): Batch => ({
         at: performance.now(),
         batchId,
@@ -427,10 +470,12 @@ export const createRecorder = (): Recorder => {
           events: lostEvents,
           faults: lostFaults,
         },
-        events: serials.slice(0, count).map(eventAt),
+        events: live
+          ? serials.slice(0, count).map((serial) => eventAt(live, serial))
+          : [],
         frames: frameCount,
         fromFrame: Math.max(0, firstFrame),
-        histogram: [...histogram],
+        histogram,
         kind,
         parts: [...parts],
         quality,
@@ -464,6 +509,7 @@ export const createRecorder = (): Recorder => {
         skipNext = false;
         return;
       }
+      const live = ensureBuffers();
       if (firstFrame < 0) {
         firstFrame = frame;
       }
@@ -471,24 +517,26 @@ export const createRecorder = (): Recorder => {
       totalMs += intervalMs;
       discardedMs += discarded;
       const bucket = histogramBucket(intervalMs);
-      histogram[bucket] = (histogram[bucket] ?? 0) + 1;
-      keepWorst(frame, intervalMs);
+      live.histogram[bucket] = (live.histogram[bucket] ?? 0) + 1;
+      keepWorst(live, frame, intervalMs);
     },
     incompletePass(frame) {
       if (!recorder.recording) {
         return;
       }
-      push("incomplete-pass");
-      frames[(seq - 1) % EVENT_CAPACITY] = frame;
+      const live = ensureBuffers();
+      push(live, "incomplete-pass");
+      live.frames[(seq - 1) % EVENT_CAPACITY] = frame;
     },
     invalidated(frame, drawnEpoch, sizeEpoch) {
       if (!recorder.recording) {
         return;
       }
-      const base = push("invalidated");
-      frames[(seq - 1) % EVENT_CAPACITY] = frame;
-      values[base] = drawnEpoch;
-      values[base + 1] = sizeEpoch;
+      const live = ensureBuffers();
+      const base = push(live, "invalidated");
+      live.frames[(seq - 1) % EVENT_CAPACITY] = frame;
+      live.values[base] = drawnEpoch;
+      live.values[base + 1] = sizeEpoch;
     },
     leaveRace() {
       raceId = 0;
@@ -497,23 +545,26 @@ export const createRecorder = (): Recorder => {
       if (!recorder.recording) {
         return false;
       }
-      values[push("marker")] = tick;
+      const live = ensureBuffers();
+      live.values[push(live, "marker")] = tick;
       return true;
     },
     overlay(on) {
       if (!recorder.recording) {
         return;
       }
-      values[push("overlay")] = on ? 1 : 0;
+      const live = ensureBuffers();
+      live.values[push(live, "overlay")] = on ? 1 : 0;
     },
     quiet: () => frameCount === 0 && seq === sentSeq,
     race(stage, tick) {
       if (!recorder.recording) {
         return;
       }
-      const base = push("race");
-      values[base] = indexOf(raceStages, stage);
-      values[base + 1] = tick;
+      const live = ensureBuffers();
+      const base = push(live, "race");
+      live.values[base] = indexOf(raceStages, stage);
+      live.values[base + 1] = tick;
     },
     raceId: () => raceId,
     recording: false,
@@ -524,7 +575,8 @@ export const createRecorder = (): Recorder => {
       if (!recorder.recording) {
         return;
       }
-      values[push("visibility")] = hidden ? 1 : 0;
+      const live = ensureBuffers();
+      live.values[push(live, "visibility")] = hidden ? 1 : 0;
     },
   };
   return recorder;

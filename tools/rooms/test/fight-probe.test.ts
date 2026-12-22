@@ -1,7 +1,7 @@
 import { runInThisContext } from "node:vm";
 
 import * as Schema from "effect/Schema";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 
 import { FIGHT_PROBE } from "../src/fight-probe.ts";
 
@@ -92,7 +92,21 @@ const probedClient = (plansAhead = true): Probed => {
   };
 };
 
+const PROBE_GLOBALS = [
+  "requestAnimationFrame",
+  "addEventListener",
+  "__rushlineRoom",
+  "__rushlineCast",
+  "__fightProbe",
+] as const;
+
 describe("the fights probe on a room client", () => {
+  afterEach(() => {
+    for (const key of PROBE_GLOBALS) {
+      Reflect.deleteProperty(globalThis, key);
+    }
+  });
+
   it("forwards the input delay to the client and counts a press lost only at the tick it was planned for", () => {
     const { confirmTick, delays, lostTicks, predict } = probedClient();
     predict(STEERING, 0);

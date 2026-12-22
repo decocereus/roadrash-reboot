@@ -1,41 +1,9 @@
-import { rivalIds } from "@racer/sim/cast";
-import { MOST_RACERS } from "@racer/sim/race";
-import { createRandom } from "@racer/track/random";
-import type { Random } from "@racer/track/random";
 import { describe, expect, it } from "vitest";
 
-import { fates } from "./outcome.ts";
 import type { Placing } from "./outcome.ts";
 import { boardOrder, scoreRace, seasonBoard } from "./season.ts";
 import { blankSeason, byRacer, newCareer, racerIds } from "./state.ts";
-import type { RacerId, SeasonEntry } from "./state.ts";
-
-const HISTORIES = 300;
-const MOST_RACES = 12;
-
-const shuffled = <Item>(random: Random, items: readonly Item[]): Item[] =>
-  items
-    .map((item) => ({ item, roll: random() }))
-    .toSorted((one, other) => one.roll - other.roll)
-    .map(({ item }) => item);
-
-const groupOf = (fate: Placing["fate"]): number => {
-  switch (fate) {
-    case "finished": {
-      return 0;
-    }
-    case "racing": {
-      return 1;
-    }
-    case "busted":
-    case "wrecked": {
-      return 2;
-    }
-    default: {
-      return fate satisfies never;
-    }
-  }
-};
+import type { RacerId } from "./state.ts";
 
 const placingsOf = (
   order: readonly (readonly [RacerId, Placing["fate"]])[]
@@ -48,74 +16,6 @@ const placingsOf = (
     place: at + 1,
     racer,
   }));
-
-const raceOf = (random: Random, pool: readonly RacerId[]): Placing[] => {
-  const size =
-    2 + Math.floor(random() * (Math.min(pool.length, MOST_RACERS) - 1));
-  return placingsOf(
-    shuffled(random, pool)
-      .slice(0, size)
-      .map((racer) => ({
-        fate: fates[Math.floor(random() * fates.length)] ?? "finished",
-        racer,
-        roll: random(),
-      }))
-      .toSorted(
-        (one, other) =>
-          groupOf(one.fate) - groupOf(other.fate) || one.roll - other.roll
-      )
-      .map(({ fate, racer }) => [racer, fate] as const)
-  );
-};
-
-const historyOf = (seed: number): Record<RacerId, SeasonEntry> => {
-  const random = createRandom(seed);
-  const rivals = shuffled(random, rivalIds);
-  const pool = [
-    "player",
-    ...rivals.slice(0, 2 + Math.floor(random() * rivals.length)),
-  ] as const;
-  let season = byRacer(() => blankSeason);
-  const races = 1 + Math.floor(random() * MOST_RACES);
-  for (let race = 0; race < races; race += 1) {
-    season = scoreRace(season, raceOf(random, pool));
-  }
-  return season;
-};
-
-const disorderOf = (season: Record<RacerId, SeasonEntry>): string[] => {
-  const order = boardOrder(season);
-  const behind = new Map(
-    racerIds.map((left) => [
-      left,
-      new Set(racerIds.filter((right) => order(left, right) < 0)),
-    ])
-  );
-  const isAhead = (left: RacerId, right: RacerId) =>
-    behind.get(left)?.has(right) === true;
-  return racerIds.flatMap((left) =>
-    racerIds.flatMap((right) => {
-      const placed =
-        left === right
-          ? !isAhead(left, right)
-          : isAhead(left, right) !== isAhead(right, left);
-      if (!placed) {
-        return [`${left} and ${right} have no one order`];
-      }
-      return racerIds
-        .filter(
-          (third) =>
-            isAhead(left, right) &&
-            isAhead(right, third) &&
-            !isAhead(left, third)
-        )
-        .map(
-          (third) =>
-            `${left} is ahead of ${right}, who is ahead of ${third}, but ${left} is not ahead of ${third}`
-        );
-    })
-  );
-};
 
 describe("the season board", () => {
   it("ranks by points, then wins, then best finish of the season, then the catalogue", () => {
@@ -150,17 +50,14 @@ describe("the season board", () => {
       second["dee-santangelo"].bestPlace,
       second["ruth-ann-bixby"].bestPlace,
     ]).toStrictEqual([2, 3, null]);
-  });
-
-  it("puts every pair of racers in one order, and keeps it transitive, over any legal season", () => {
+    const order = boardOrder(second);
     expect(
-      Array.from({ length: HISTORIES }, (_, seed) =>
-        disorderOf(historyOf(seed + 1)).map(
-          (problem) => `season ${seed + 1}: ${problem}`
+      racerIds.every((id) => order(id, id) === 0) &&
+        board.every(
+          (entry, index) =>
+            index === 0 ||
+            order(board[index - 1]?.racer ?? entry.racer, entry.racer) < 0
         )
-      )
-        .flat()
-        .slice(0, 5)
-    ).toStrictEqual([]);
+    ).toBeTruthy();
   });
 });

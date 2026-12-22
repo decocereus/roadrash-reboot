@@ -16,8 +16,9 @@ import type { Sound } from "../sound/sound.ts";
 import type { ChaseCamera } from "./chase-camera.ts";
 import { hudCountdown, roomOf } from "./game-session.ts";
 import type { Session } from "./game-session.ts";
-import { createTower } from "./hud-tower.ts";
-import type { GameEvents, Notice } from "./hud.ts";
+import type { TowerPass } from "./hud-tower-pass.ts";
+import { createTower, towerNames } from "./hud-tower.ts";
+import type { GameEvents, Notice, RacePlan } from "./hud.ts";
 import { createRaceCues } from "./race-cues.ts";
 import type { PlaceHeard } from "./race-cues.ts";
 import type { Stage } from "./scene-lifecycle.ts";
@@ -86,6 +87,7 @@ interface FeedbackParts {
   readonly session: () => Session;
   readonly sound: Pick<Sound, "hush" | "muted" | "play" | "toggleMute">;
   readonly stage: Pick<Stage, "colours" | "me" | "race" | "track">;
+  readonly towerPass: Pick<TowerPass, "bake" | "show">;
 }
 
 export const bindFeedback = ({
@@ -99,6 +101,7 @@ export const bindFeedback = ({
   session,
   sound,
   stage,
+  towerPass,
 }: FeedbackParts) => {
   const say = (next: Notice, detail = "") => {
     feedback.notice = next;
@@ -229,6 +232,8 @@ export const bindFeedback = ({
     const order = standings(stage.race.view);
     const state = session();
     const room = roomOf(state);
+    const rows = tower.read(state, stage, order);
+    towerPass.show(rows);
     const countdown = hudCountdown(state);
     const place = order.indexOf(stage.me) + 1;
     const heardFrom = room?.confirmed ?? stage.race.view;
@@ -261,12 +266,24 @@ export const bindFeedback = ({
       speedKmh: Math.abs(drawnSpeed()) * 3.6,
       stallLeftMs: room?.stallLeftMs() ?? null,
       stamina: me.stamina / MAX_STAMINA,
-      tower: tower.read(state, stage, order),
+      tower: rows,
       weaponCapacity: weaponCapacity(me),
       weaponHits: me.weaponHits,
       weaponName: weaponName(me),
     });
   };
 
-  return { quiet, react, report, say, settled: cues.settled, toggleMute };
+  const bakeTower = (plan: RacePlan, race: Pick<Stage, "me" | "race">) => {
+    towerPass.bake(towerNames(plan, race));
+  };
+
+  return {
+    bakeTower,
+    quiet,
+    react,
+    report,
+    say,
+    settled: cues.settled,
+    toggleMute,
+  };
 };

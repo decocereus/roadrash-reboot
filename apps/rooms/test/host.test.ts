@@ -171,7 +171,7 @@ describe("a room host", () => {
   it.each([
     [
       "another build",
-      { build: "old-build", key: "k", protocol: ROOM_PROTOCOL, rejoin: true },
+      { build: "old-build", key: "k", protocol: ROOM_PROTOCOL, skipRace: null },
     ],
     [
       "another protocol",
@@ -179,10 +179,10 @@ describe("a room host", () => {
         build: "test-build",
         key: "k",
         protocol: ROOM_PROTOCOL + 1,
-        rejoin: true,
+        skipRace: null,
       },
     ],
-    ["no claim", { build: "", key: "k", protocol: 0, rejoin: true }],
+    ["no claim", { build: "", key: "k", protocol: 0, skipRace: null }],
   ])("refuses a seat with %s before it sits", (_case, claim) => {
     const clock = createClock();
     const host = createHost(clock);

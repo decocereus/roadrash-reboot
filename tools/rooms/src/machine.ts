@@ -5,6 +5,7 @@ import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
 
 const SECONDS_PER_MINUTE = 60;
+const HOURS_PER_DAY = 24;
 const KB_PER_MB = 1024;
 
 export interface ProcessRow {
@@ -16,8 +17,19 @@ export interface ProcessRow {
 export type ProcessTable = ReadonlyMap<number, ProcessRow>;
 
 const secondsOf = (time: string): number => {
-  const parts = time.replace("-", ":").split(":").map(Number);
-  return parts.reduce((total, part) => total * SECONDS_PER_MINUTE + part, 0);
+  const [dayText, clockText] = time.includes("-")
+    ? time.split("-")
+    : ["0", time];
+  const days = Number(dayText ?? 0);
+  const parts = (clockText ?? "").split(":").map(Number);
+  const clockSeconds = parts.reduce(
+    (total, part) => total * SECONDS_PER_MINUTE + part,
+    0
+  );
+  return (
+    days * HOURS_PER_DAY * SECONDS_PER_MINUTE * SECONDS_PER_MINUTE +
+    clockSeconds
+  );
 };
 
 export const readProcesses = Effect.gen(function* readProcesses() {

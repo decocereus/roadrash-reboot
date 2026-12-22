@@ -8,7 +8,7 @@ import type { RiderId } from "@racer/sim/state";
 import type { PrepareOutcome } from "../prepare-outcome.ts";
 import type { GamePhase } from "./game-session.ts";
 
-export type RaceMode = "career" | "quick";
+export type RaceMode = "career" | "quick" | "madrid";
 
 export interface RacePlan {
   readonly mode: RaceMode;
@@ -37,7 +37,7 @@ export interface TowerRow {
   readonly id: RiderId;
   readonly place: number;
   readonly name: string;
-  readonly chip: string;
+  readonly chip: number;
   readonly you: boolean;
   readonly finished: boolean;
   readonly mark: TowerMark;

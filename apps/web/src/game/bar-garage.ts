@@ -10,8 +10,8 @@ const CEILING = MEZZANINE.y - 0.3;
 const FLAT_TO_WALL = { tilt: Math.PI / 2, yaw: Math.PI / 2 } as const;
 const ALONG_WALL = { tilt: Math.PI / 2 } as const;
 
-const PANEL = "#6e5670";
-const PANEL_ALT = "#68506a";
+const PANEL = "#51495d";
+const PANEL_ALT = "#4b4258";
 const DADO = "#463450";
 const BACK_PANEL = "#5a4462";
 const BEAM = "#3a2a48";
@@ -24,10 +24,10 @@ const HOLE = "#1a1426";
 const STEEL = "#c8c4dc";
 const STEEL_DARK = "#7a7690";
 const RACK = "#4a3c5a";
-const CHEST = "#d62444";
-const CHEST_DRAWER = "#a81a38";
+const CHEST = "#9d1530";
+const CHEST_DRAWER = "#fa303d";
 const HANDLE = "#f0ecf8";
-const TOP = "#b0703e";
+const TOP = "#ffac52";
 const DRAWER = "#ffd23a";
 const CUPBOARD = "#46345a";
 const GRIP_YELLOW = "#f2c63a";
@@ -37,7 +37,7 @@ const TOTE_BLUE = "#3aa6c8";
 const TOTE_PINK = "#d8407a";
 const BARREL = "#ffb820";
 const BARREL_BAND = "#6a4a10";
-const HAZARD = "#ffc21a";
+const HAZARD = "#ffbc12";
 const HAZARD_DARK = "#17121f";
 const DOOR = "#5a4468";
 const DOOR_FRAME = "#33264a";
@@ -118,7 +118,8 @@ const hazardColumn = (kit: Kit): void => {
     kit.box(
       [x, 0.2 + band * 0.36, z],
       [0.9, 0.35, 0.9],
-      band % 2 === 0 ? HAZARD : HAZARD_DARK
+      band % 2 === 0 ? HAZARD : HAZARD_DARK,
+      { strength: band % 2 === 0 ? 1.8 : 1 }
     );
   }
 };
@@ -129,10 +130,28 @@ const chest = (kit: Kit, along: number): void => {
   for (let row = 0; row < 5; row += 1) {
     const y = 0.36 + row * 0.235;
     kit.box(spot(along, y, out + 0.41), size(1.54, 0.18, 0.02), CHEST_DRAWER);
-    kit.box(spot(along, y, out + 0.43), size(0.8, 0.035, 0.03), HANDLE);
+    kit.box(
+      spot(along, y + 0.026, out + 0.433),
+      size(1.04, 0.047, 0.033),
+      HAZARD_DARK
+    );
+    kit.box(
+      spot(along, y + 0.052, out + 0.455),
+      size(1, 0.032, 0.036),
+      HANDLE,
+      { strength: 1.9 }
+    );
   }
   kit.box(spot(along, 1.46, out), size(1.76, 0.08, 0.86), LAMP_HOUSE);
+  kit.box(spot(along, 1.485, out + 0.43), size(1.74, 0.018, 0.02), STEEL);
+  kit.box(spot(along - 0.21, 1.57, out), size(0.68, 0.14, 0.44), RACK);
+  kit.box(spot(along - 0.21, 1.64, out), size(0.7, 0.032, 0.45), STEEL_DARK);
   for (const dz of [-0.68, 0.68]) {
+    kit.box(
+      spot(along + dz, 0.2, out + 0.22),
+      size(0.13, 0.11, 0.08),
+      STEEL_DARK
+    );
     kit.pole(spot(along + dz, 0.11, out + 0.2), [0.11, 0.11], 0.08, TYRE, {
       sides: 10,
       tilt: Math.PI / 2,
@@ -153,12 +172,27 @@ const shelfUnit = (
   const shelves = [0.5, 1.2, 1.9, 2.56];
   for (const y of shelves) {
     kit.box(spot(along, y, out), size(wide, 0.06, 0.7), RACK);
+    kit.box(
+      spot(along, y + 0.023, out + 0.354),
+      size(wide, 0.014, 0.012),
+      STEEL_DARK
+    );
   }
   for (const [dz, colour, y] of totes) {
     kit.box(
       spot(along + dz, y + 0.19, out + 0.06),
       size(0.56, 0.32, 0.5),
       colour
+    );
+    kit.box(
+      spot(along + dz, y + 0.257, out + 0.32),
+      size(0.21, 0.062, 0.028),
+      HOLE
+    );
+    kit.box(
+      spot(along + dz, y + 0.29, out + 0.34),
+      size(0.18, 0.019, 0.02),
+      STEEL_DARK
     );
     kit.box(
       spot(along + dz, y + 0.34, out + 0.06),
@@ -172,7 +206,12 @@ const backDoor = (kit: Kit, glow: Kit, along: number): void => {
   kit.box(spot(along, 1.32, 0.12), size(1.74, 2.64, 0.08), DOOR_FRAME);
   kit.box(spot(along, 1.28, 0.17), size(1.5, 2.54, 0.06), DOOR);
   kit.box(spot(along - 0.52, 1.25, 0.23), size(0.1, 0.1, 0.08), STEEL);
-  glow.box(spot(along, 1.95, 0.2), size(0.74, 0.46, 0.02), "#ffbf73", {
+  kit.box(spot(along - 0.46, 1.27, 0.29), size(0.22, 0.037, 0.05), HANDLE, {
+    strength: 1.6,
+  });
+  kit.box(spot(along, 0.058, 0.21), size(1.48, 0.087, 0.025), STEEL_DARK);
+  kit.box(spot(along, 1.95, 0.211), size(0.82, 0.54, 0.022), HOLE);
+  glow.box(spot(along, 1.95, 0.224), size(0.74, 0.46, 0.02), "#ffbf73", {
     strength: 1.1,
   });
 };
@@ -222,14 +261,15 @@ const pegboard = (kit: Kit, centre: number, wide: number): void => {
   kit.box(spot(centre, low + tall / 2, 0.15), size(wide, tall, 0.04), BOARD);
   for (let row = 0; row < 7; row += 1) {
     for (let column = 0; column < 18; column += 1) {
-      kit.box(
+      kit.panel(
         spot(
           centre - wide / 2 + 0.1 + (column * (wide - 0.2)) / 17,
           low + 0.12 + row * 0.25,
           0.175
         ),
-        size(0.024, 0.024, 0.008),
-        HOLE
+        [0.024, 0.024],
+        HOLE,
+        { yaw: -Math.PI / 2 }
       );
     }
   }
@@ -358,10 +398,10 @@ export const buildGarage = (kit: Kit, glow: Kit): void => {
   chest(kit, -7.25);
   shelfUnit(kit, -5.5, [
     [-0.45, DRAWER, 0.5],
-    [0.3, TOTE_GREY, 1.2],
+    [0.4, TOTE_GREY, 1.2],
     [-0.4, TOTE_PINK, 1.9],
     [0.3, TOTE_BLUE, 0.5],
-    [-0.1, TOTE_GREY, 1.2],
+    [-0.29, TOTE_GREY, 1.2],
   ]);
   helmetRack(kit, -3.75);
   backDoor(kit, glow, -3.75);

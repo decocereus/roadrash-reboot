@@ -78,9 +78,18 @@ export const tapersOf = ({ districts, laneWidth }: LaidRoad): Taper[] => {
       const endRoad = roadHalfOf(after, laneWidth);
       const startVerge = vergeHalfOf(before, laneWidth);
       const endVerge = vergeHalfOf(after, laneWidth);
-      if (startRoad !== endRoad || startVerge !== endVerge) {
-        const inBefore =
-          startRoad === endRoad ? startVerge > endVerge : startRoad > endRoad;
+      if (
+        startRoad !== endRoad ||
+        startVerge !== endVerge ||
+        before.lanesEachWay !== after.lanesEachWay
+      ) {
+        let inBefore = startRoad > endRoad;
+        if (startRoad === endRoad) {
+          inBefore =
+            startVerge === endVerge
+              ? before.lanesEachWay > after.lanesEachWay
+              : startVerge > endVerge;
+        }
         const from = inBefore ? after.from - TAPER_LENGTH : after.from;
         tapers.push({
           endRoad,
@@ -198,17 +207,17 @@ export const roadWidthsOf = (
     openLanes[index] = district.lanesEachWay;
   }
   for (const taper of tapers) {
-    for (let index = 0; index < sampleCount; index += 1) {
+    const first = Math.max(0, Math.ceil(taper.from - startS));
+    const last = Math.min(sampleCount - 1, Math.floor(taper.to - startS));
+    for (let index = first; index <= last; index += 1) {
       const s = startS + index;
-      if (s >= taper.from && s <= taper.to) {
-        const share = (s - taper.from) / TAPER_LENGTH;
-        roadHalfWidth[index] =
-          taper.startRoad + (taper.endRoad - taper.startRoad) * share;
-        vergeHalfWidth[index] =
-          taper.startVerge + (taper.endVerge - taper.startVerge) * share;
-        if (s < taper.to) {
-          openLanes[index] = taper.lanes;
-        }
+      const share = (s - taper.from) / TAPER_LENGTH;
+      roadHalfWidth[index] =
+        taper.startRoad + (taper.endRoad - taper.startRoad) * share;
+      vergeHalfWidth[index] =
+        taper.startVerge + (taper.endVerge - taper.startVerge) * share;
+      if (s < taper.to) {
+        openLanes[index] = taper.lanes;
       }
     }
   }
@@ -260,8 +269,10 @@ export const widestVergeAlong = (
   to: number
 ): number => {
   let widest = 0;
-  const last = Math.min(track.sampleCount - 1, sampleIndexOf(track, to) + 1);
-  for (let index = sampleIndexOf(track, from); index <= last; index += 1) {
+  const low = Math.min(from, to);
+  const high = Math.max(from, to);
+  const last = Math.min(track.sampleCount - 1, sampleIndexOf(track, high) + 1);
+  for (let index = sampleIndexOf(track, low); index <= last; index += 1) {
     widest = Math.max(widest, track.vergeHalfWidth[index] ?? 0);
   }
   return widest;

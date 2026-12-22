@@ -23,6 +23,7 @@ export const createFixedTick = (
       ticks += 1;
       clock.accumulator -= TICK_SECONDS;
       if (clock.clockReset) {
+        clock.accumulator = 0;
         break;
       }
     }

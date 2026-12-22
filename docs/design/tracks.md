@@ -76,7 +76,7 @@ A hump is an ordinary crest. It is a piece of straight split into a rise and a d
 
 A carrier is not part of the road. It is a car-carrying truck that drives the first same-way lane at 20 m/s (72 km/h) and tows a straight ramp 10.7 m long that rises 4.3 m. The plan lists where each truck starts, and `compileTrack` turns the list into `Track.carrierStarts`.
 
-A truck moves, so it has no fixed stretch and reserves nothing. Hazards, crossings and walkers do not keep clear of it. Each start is chosen so a rider meets the truck at about a stretch the road had a fixed ramp on: the start is that stretch minus 20 m/s times the median time a field of pilots on starting bikes took to reach the stretch, rounded to 50 m. A faster rider meets the truck earlier on the road and a slower one later. A start must be at least 300 m past the start line and on the road, a road with no traffic has no trucks, and traffic is cleared for 30 m round each truck when the race starts. A truck that drives off the end of the road comes back at the start, like any car.
+A truck moves, so it has no fixed stretch and reserves nothing. Hazards, crossings and walkers do not keep clear of it. Each start is chosen so a rider meets the truck at about a stretch the road had a fixed ramp on: the start is that stretch minus 20 m/s times the median time a field of pilots on starting bikes took to reach the stretch, rounded to 50 m. A faster rider meets the truck earlier on the road and a slower one later. A start must be at least 300 m past the start line and on the road, a road with no traffic has no trucks, and no car starts in a truck's lane where riders take off or come down: from about 141 m behind the ramp to about 141 m past the lip, the reach of a flight at the fastest bike's top speed. A car that would start there moves past the far end if it cruises at least as fast as the truck, and behind the near end if slower, so the truck never closes on it. It takes the first place that keeps 8 m from the cars around it and is clear of the slow convoys, so a truck never costs a road any of its traffic. A truck that drives off the end of the road comes back at the start, like any car.
 
 ## Hazards
 
@@ -111,7 +111,7 @@ A plan's `hazardsPerKilometre`, 3 on Breakwater Run and 1 on the others, sets ho
 
 If the place a candidate takes fails a rule, it tries the straight where it stands instead; if that fails too, the candidate is dropped.
 
-The track tests check every rule above, that Slag Row and Ridge Road have four to seven hazards at tier 1 and Breakwater Run 12 to 18, one or more of them oil, that Breakwater Run's tier 1 has as many of each kind, that oil is the most common kind across the roads, that every hazard is on the lanes, that rocks are spread across the road rather than on a few lines, that most hazards lie at a bend or a crest, that a mid-bend hazard is a pothole on the inside line and a turn-in hazard is its region's kind on the outside line, that no rock lies in or lands a bike in a tight bend, that the only lane has no rock and no oil near a sharp bend, and that a rock in a gentle bend lies at a lane's edge.
+The track tests check every rule above, that Slag Row and Ridge Road have four to seven hazards at tier 1 and Breakwater Run 12 to 18, one or more of them oil, that Breakwater Run's tier 1 has as many of each kind, that oil is the most common kind across the roads, that every hazard is on the lanes, that rocks are spread across the road rather than on a few lines, that most hazards lie at a bend or a crest, that a mid-bend hazard is a pothole on the inside line and a turn-in hazard is its region's kind on the outside line, that no rock lies in or lands a bike in a tight bend, that the only lane has no rock and no oil near a sharp bend, that a rock in a gentle bend lies at a lane's edge, that every hazard floor holds a tier 1 hazard, and that a floor moves no hazard and keeps what each tier holds of each kind.
 
 | Region     |  Oil | Rock | Pothole |
 | ---------- | ---: | ---: | ------: |
@@ -131,13 +131,15 @@ Nearly all of Breakwater Run is tight bends, where a rock is barred, so with the
 
 The seed salt, 0x4bc2, was picked from 400 when there were five roads, as the one that kept the old hazard counts and gave every road two or more oil slicks. Breakwater Run has 15 at tier 1 (5 oil, 5 rock, 5 pothole), Slag Row 6 (3 oil, 2 rock, 1 pothole) and Ridge Road 6 (4 oil, 2 potholes).
 
-Tier 1 places these hazards, by id, kind, setting, position along the road, and position across it. A compiled road holds more candidates, ranked per road by a seeded roll, and a tier places the share of them its table gives (`game-design.md` section 4): 15, 20 and 24 on Breakwater Run, 6, 8 and 9 on Slag Row, and 5, 7 and 8 on Ridge Road. Breakwater Run's tier 2 adds oil at 3,620, 4,230 and 7,410 m and potholes at 1,500 and 5,610 m. Its tier 3 adds potholes at 820, 2,242, 6,790 and 7,980 m. On its one-lane stretches it has potholes at 1,361, 1,500, 1,720 and 4,117 m and one oil slick at 4,230 m, on the straight where the Arcades open out.
+Tier 1 places these hazards, by id, kind, setting, position along the road, and position across it. A compiled road holds more candidates, ranked per road by a seeded roll, and a tier places the share of them its table gives (`game-design.md` section 4): 15, 20 and 24 on Breakwater Run, 6, 8 and 9 on Slag Row, and 5, 7 and 8 on Ridge Road. Breakwater Run's tier 2 adds oil at 4,230, 4,436 and 7,410 m and potholes at 1,500 and 5,610 m. Its tier 3 adds potholes at 820, 1,361, 6,790 and 7,980 m. On its one-lane stretches it has potholes at 1,361, 1,500, 1,720 and 4,117 m and two oil slicks: at 3,864 m, in the narrowing into the Arcades, and at 4,230 m, on the straight where the Arcades open out. The one at 3,864 m sits at x 0.12 and leaves 2.38 m of its own lane clear.
 
 | Road | Hazards |
 | --- | --- |
-| Breakwater Run | `hazard-1` pothole (traffic) at 661 m, x 5.94; `hazard-3` pothole (turn-in) at 1,361 m, x 1.20; `hazard-5` pothole (exit) at 1,720 m, x 2.38; `hazard-7` rock (exit) at 2,560 m, x 0.98; `hazard-8` rock (traffic) at 2,856 m, x 9.27; `hazard-9` rock (crest) at 3,030 m, x 4.24; `hazard-10` oil (exit) at 3,420 m, x 9.29; `hazard-12` pothole (turn-in) at 4,117 m, x 1.07; `hazard-14` oil (turn-in) at 4,436 m, x 1.49; `hazard-15` rock (exit) at 4,860 m, x 5.80; `hazard-16` oil (turn-in) at 5,307 m, x 1.46; `hazard-18` rock (exit) at 5,720 m, x 6.32; `hazard-19` oil (turn-in) at 6,116 m, x 1.62; `hazard-20` pothole (turn-in) at 6,706 m, x 6.04; `hazard-23` oil (exit) at 7,700 m, x 1.47 |
+| Breakwater Run | `hazard-1` pothole (traffic) at 661 m, x 5.94; `hazard-5` pothole (exit) at 1,720 m, x 2.38; `hazard-6` pothole (traffic) at 2,242 m, x 5.86; `hazard-7` rock (exit) at 2,560 m, x 0.98; `hazard-8` rock (traffic) at 2,856 m, x 9.27; `hazard-9` rock (crest) at 3,030 m, x 4.24; `hazard-10` oil (exit) at 3,420 m, x 9.29; `hazard-11` oil (traffic) at 3,864 m, x 0.12; `hazard-12` pothole (turn-in) at 4,117 m, x 1.07; `hazard-15` rock (exit) at 4,860 m, x 5.80; `hazard-16` oil (turn-in) at 5,307 m, x 1.46; `hazard-18` rock (exit) at 5,720 m, x 6.32; `hazard-19` oil (turn-in) at 6,116 m, x 1.62; `hazard-20` pothole (turn-in) at 6,706 m, x 6.04; `hazard-23` oil (exit) at 7,700 m, x 1.47 |
 | Slag Row | `hazard-2` oil (exit) at 1,480 m, x 5.66; `hazard-3` pothole (traffic) at 2,271 m, x 0.64; `hazard-6` rock (exit) at 5,300 m, x 1.21; `hazard-7` rock (traffic) at 6,372 m, x 1.41; `hazard-8` oil (turn-in) at 7,004 m, x 5.39; `hazard-9` oil (exit) at 7,760 m, x 1.48 |
 | Ridge Road | `hazard-2` oil (turn-in) at 1,696 m, x 1.74; `hazard-4` oil (traffic) at 4,244 m, x 1.38; `hazard-6` pothole (apex) at 6,150 m, x 0.84; `hazard-7` pothole (apex) at 7,640 m, x 0.22; `hazard-8` oil (exit) at 8,270 m, x 1.38 |
+
+A road can name hazard floors, `TrackPlan.hazardFloors`: stretches that must hold a hazard at every tier. In each floor the hazard with the lowest roll swaps its rank with the highest-ranked hazard of its own kind outside the floors, so no hazard moves, every tier keeps its count, and each kind keeps its count in each tier. Breakwater Run has three: 1,740 to 2,300 m on the plaza, 3,500 to 3,900 m on the pier and the Arcades' mouth, and 6,480 to 7,140 m along the battery, where the road life meets the leader. They brought `hazard-6` at 2,242 m and `hazard-11` at 3,864 m into tier 1 and moved `hazard-3` at 1,361 m to tier 3 and `hazard-14` at 4,436 m to tier 2. The battery already had `hazard-20` at tier 1. Slag Row and Ridge Road have none.
 
 ## Junctions and crossings
 
@@ -150,19 +152,21 @@ A junction's box is as long as the cross road is wide, from kerb to kerb. A zebr
 - starts within 300 m of the start or ends within 100 m of the finish;
 - comes within 120 m of another crossing's reservation.
 
-No hazard lies in a reserved stretch, and no tree, pole or rock stands within 3 m of a cross road's arm on the side that has it. City blocks keep 2 m clear of the arms. In open country the ground lies flat under an arm and 30 m beyond its end, and rises again 2 m either side of it. The greybox scenery of the Madrid stretches does not yet make room for an arm, so a Madrid stretch declares a cross road only where its corridor data already has a street.
+No hazard lies in a reserved stretch, and no tree, pole or rock stands within 3 m of a cross road's arm on the side that has it. City blocks keep 2 m clear of the arms. In open country the ground lies flat under an arm and 30 m beyond its end, and rises again 2 m either side of it.
 
 The lights run main green 9 s, main amber 2.5 s, all red 1 s, cross green 7 s, cross amber 2.5 s and all red 1 s, a 23 s cycle, so a rider meets a red about half the time. A pedestrian crossing runs main green 10 s, amber 2.5 s, all red 1 s, walk 6 s, flashing 2 s and all red 1 s. The phase is a function of the race tick and the entry's offset, so it needs no race state and replays exactly.
 
-A region's `footfall` sets how many unmarked crossings and jaywalkers it seeds per kilometre. Lowtown and Madrid centro are city scenery, at 1 unmarked crossing and 1.5 jaywalkers per kilometre, the Salt Coast is busier at 2 and 2.5, and every other region has none. A plan's `crowds` seats extra unmarked crossings along a stretch, evenly with a seeded jitter, with no lights, where a crossing could not go because the road bends. Breakwater Run seats 11 along the market squeeze, from 1,300 to 1,740 m. Sites keep their places in every race. A road gets them without declaring anything.
+A region's `footfall` sets how many unmarked crossings and jaywalkers it seeds per kilometre. Lowtown is city scenery, at 1 unmarked crossing and 1.5 jaywalkers per kilometre, the Salt Coast is busier at 2 and 2.5, and every other region has none. A plan's `crowds` seats extra unmarked crossings along a stretch, evenly with a seeded jitter, with no lights, where a crossing could not go because the road bends. Breakwater Run seats 11 along the market squeeze, from 1,300 to 1,740 m, and 4 along the battery from 6,480 to 7,140 m, where the hill falls into the docks. Sites keep their places in every race. A road gets them without declaring anything.
 
-Cars come down the cross roads at the rate each one declares: Breakwater Run has 14 a minute at `harbour-cross` and 8 at `market-cross`. They obey the lights and queue at the stop line, and at a give-way they wait for a five-second gap. A car on a through junction drives across the main road and off the far arm. A car on a T turns into a main-road lane and drops out once no rider can see it go. A car crossing at speed throws a rider it reaches; a rider who reaches it at speed crashes the same way as into main-road traffic, so a slow, upright rider can glance off or clear it.
+Cars come down the cross roads at the rate each one declares: Breakwater Run has 14 a minute at `harbour-cross`, 10 at `plaza-cross` and 8 at `market-cross`. They obey the lights and queue at the stop line, and at a give-way they wait for a five-second gap. A car on a through junction drives across the main road and off the far arm. A car on a T turns into a main-road lane and drops out once no rider can see it go. A car crossing at speed throws a rider it reaches; a rider who reaches it at speed crashes the same way as into main-road traffic, so a slow, upright rider can glance off or clear it.
 
 Main-road traffic obeys the lights. On a red, and on an amber it can stop for at its normal 7 m/s² braking, a car stops with its nose a metre short of its stop line, and the cars behind it queue 2 m apart. A car too close to stop runs the amber, so no car stops inside the box. Riders and the pilot ignore the lights. They meet the queue as slow or stopped cars.
 
 | Road | Id | At (m) | Lights | Cross road | Walk |
 | --- | --- | --: | --- | --- | --- |
-| Breakwater Run | `harbour-cross` | 560 | offset 0 | two lanes each way, both arms | zebra |
+| Breakwater Run | `harbour-cross` | 560 | offset 0 | one lane each way, both arms | zebra |
+| Breakwater Run | `plaza-cross` | 2,000 | offset 900 | one lane each way, both arms | zebra |
+| Breakwater Run | `pier-lights` | 3,650 | offset 0 | none | zebra |
 | Breakwater Run | `market-cross` | 6,000 | offset 540 | one lane each way, right arm | zebra |
 | Breakwater Run | `pier-crossing` | 7,850 | offset 300 | none | zebra |
 
@@ -242,7 +246,7 @@ Eight straights over 250 m remain: 0 to 307, 474 to 756, 1,691 to 2,249 (the pla
 | 9 | 1,480 | 80 | 0 | 0 | Squeeze, between the bends |
 | 10 | 1,560 | 140 | -58 | 0 | Squeeze, left; 129 km/h on a Sesta 600, 155 on a Wren |
 | 11 | 1,700 | 240 | 0 | 0 | Out of the squeeze, widening to the plaza at 1,740 m |
-| 12 | 1,940 | 300 | 0 | 0 | The plaza |
+| 12 | 1,940 | 300 | 0 | 0 | The plaza, over `plaza-cross` at 2,000 m |
 | 13 | 2,240 | 140 | -68 | 0 | Lighthouse Kink as the plaza closes; 118 km/h on a Sesta 600, 142 on a Wren |
 | 14 | 2,380 | 160 | 62 | 2 | Right, recovering; 134 km/h on a Sesta 600, 161 on a Wren |
 | 15 | 2,540 | 360 | 0 | 8 | Seawall climb |
@@ -250,7 +254,7 @@ Eight straights over 250 m remain: 0 to 307, 474 to 756, 1,691 to 2,249 (the pla
 | 17 | 3,000 | 100 | 0 | -9 | Seawall hump, drop; launches at 169 km/h |
 | 18 | 3,100 | 300 | -26 | -5 | Sweeping left down to the pier |
 | 19 | 3,400 | 200 | 30 | 0 | Pier approach, narrowing to two lanes |
-| 20 | 3,600 | 120 | 0 | 0 | Along the pier |
+| 20 | 3,600 | 120 | 0 | 0 | Along the pier, over `pier-lights` at 3,650 m |
 | 21 | 3,720 | 40 | 0 | 1.4 | Pier hump, rise |
 | 22 | 3,760 | 40 | 0 | -1.4 | Pier hump, drop; launches at 172 km/h |
 | 23 | 3,800 | 100 | 0 | 0 | Along the pier, the old finish, closing to one lane |
@@ -386,10 +390,19 @@ No crest on Breakwater Run launches below 160 km/h. The hill's fall into the doc
 
 | Starts at (m) | Median meeting, tier 1 | Median meeting, tier 3 | Where |
 | --: | --: | --: | --- |
-| 3,900 | 7,248 m at 172 s | 7,263 m at 178 s | Where the docks open to three lanes |
-| 4,650 | 7,887 m at 189 s | 7,957 m at 197 s | The quay, into the Crane Kink |
+| 1,750 | 2,553 m at 64 s | 2,557 m at 61 s | The seawall climb, after the Lighthouse Kink |
+| 3,650 | 6,732 m at 160 s | 6,818 m at 165 s | Along the battery |
 
-A truck runs in the inner same-way lane. The first starts at the mouth of the Arcades and has left them about a minute before the pack arrives, and both reach the pack in the docks, where three lanes leave a way round. Every meeting in eight seeds of a full pilot field fell between 6,665 and 8,517 m. A start at 3,750 m put the first truck at `market-cross`'s red as the pack arrived. The pilots rode 12 of 89 ramps at tier 1 and 8 of 85 at tier 3.
+A truck runs in the inner same-way lane. The first starts as the squeeze opens into the plaza and meets the pack on the seawall climb, where the plaza's three lanes have just closed to two. The second starts on the pier, past `pier-lights`, and has left the pier before the pack arrives, so it meets them on the battery, after the hilltop and its `market-cross`. In 30 seeds of a full pilot field the leader met the first truck between 2,285 and 2,948 m (10th to 90th percentile) and the second between 6,109 and 7,584 m.
+
+| Truck | Tier | Ramp rides | Soft | Hard | Crashes                       |
+| ----: | ---: | ---------: | ---: | ---: | ----------------------------- |
+| 1,750 |    1 |         43 |   35 |    6 | 2: one traffic, one landing   |
+| 1,750 |    3 |         24 |   19 |    3 | 2: one traffic, one prop      |
+| 3,650 |    1 |         71 |   46 |   21 | 4: three landing, one traffic |
+| 3,650 |    3 |         18 |   14 |    3 | 1: landing                    |
+
+The second truck's landing crashes all come down at 7,500 to 7,515 m, in the 48° right onto the quay, from riders who meet it late, after it has passed the battery crest. A start at 3,750 m had six of them at tier 1; 3,550 m had none in that bend but moved the median meeting to 6,027 m, out of the battery. A first truck at 2,000 m landed riders in the Lighthouse Kink and crashed 15 at tier 1 and 27 at tier 3, mostly into traffic.
 
 Traffic per km: 5.
 

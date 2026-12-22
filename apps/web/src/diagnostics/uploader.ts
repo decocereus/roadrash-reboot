@@ -92,7 +92,9 @@ export const createUploader = (
         ? { reportId, state: "saved" }
         : { reason: delivery.reason, reportId, state: "failed" }
     );
-    notify();
+    if (entry.batch.reportId === null) {
+      notify();
+    }
     return false;
   };
 

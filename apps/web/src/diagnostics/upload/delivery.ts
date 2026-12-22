@@ -1,9 +1,15 @@
 import { decodeAckEffect } from "@racer/telemetry/schema";
 import * as Effect from "effect/Effect";
+import * as Schema from "effect/Schema";
+import { TaggedError as TaggedErrorClass } from "effect/Schema";
 
 import { UPLOAD_ENDPOINT } from "../uploader.ts";
 import type { Delivery, Entry } from "../uploader.ts";
-import { UploadFailure } from "./failure.ts";
+
+class UploadFailure extends TaggedErrorClass<UploadFailure>()("UploadFailure", {
+  cause: Schema.Defect(),
+  reason: Schema.String,
+}) {}
 
 const INVALID_ACK = "collector acknowledgement invalid";
 

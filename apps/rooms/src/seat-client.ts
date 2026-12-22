@@ -55,6 +55,7 @@ export const MOST_TICKS_PER_FRAME = 60;
 export const MOST_CATCH_UP_MS_PER_FRAME = 4;
 const REPLAY_CHUNK_TICKS = 4;
 const TICK_MS = TICK_SECONDS * 1000;
+const nowMs = (): number => performance.now();
 
 export interface SeatRace {
   readonly awayMs: number | null;
@@ -266,9 +267,9 @@ export const seatUrl = (
   name: string,
   build: string,
   key: string,
-  rejoin = true
+  skipRace: string | null = null
 ): string =>
-  `${roomsUrl.replace(/^http/u, "ws")}/rooms/${roomId}/seat?name=${encodeURIComponent(name)}&build=${encodeURIComponent(build)}&protocol=${ROOM_PROTOCOL}&key=${encodeURIComponent(key)}${rejoin ? "" : "&rejoin=no"}`;
+  `${roomsUrl.replace(/^http/u, "ws")}/rooms/${roomId}/seat?name=${encodeURIComponent(name)}&build=${encodeURIComponent(build)}&protocol=${ROOM_PROTOCOL}&key=${encodeURIComponent(key)}${skipRace === null ? "" : `&skip=${encodeURIComponent(skipRace)}`}`;
 
 export const openRoomSeat = (
   roomsUrl: string,
@@ -277,14 +278,15 @@ export const openRoomSeat = (
   build: string,
   key: string,
   trace: SeatTrace | null,
-  rejoin = true
+  skipRace: string | null = null
 ): RoomSeat => {
   const socket = new WebSocket(
-    seatUrl(roomsUrl, roomId, name, build, key, rejoin)
+    seatUrl(roomsUrl, roomId, name, build, key, skipRace)
   );
   socket.binaryType = "arraybuffer";
   const read = createReadTick(createTickFrame());
   const backlog: ArrayBuffer[] = [];
+  let head = 0;
   let drawing = false;
   let frameLeft = MOST_TICKS_PER_FRAME;
   let frameSpentMs = 0;
@@ -308,14 +310,21 @@ export const openRoomSeat = (
   let rttMs = 0;
   let worstRttMs = 0;
 
+  const sendOpen = (payload: string | ArrayBuffer): void => {
+    if (socket.readyState === WebSocket.OPEN) {
+      socket.send(payload);
+    }
+  };
+
   const sendTrace = (rows: readonly number[] | null): void => {
     if (trace && rows) {
-      const sent: BrowserTrace = {
-        ...trace.browser(),
-        rows,
-        version: TRACE_VERSION,
-      };
-      socket.send(JSON.stringify(sent));
+      sendOpen(
+        JSON.stringify({
+          ...trace.browser(),
+          rows,
+          version: TRACE_VERSION,
+        } satisfies BrowserTrace)
+      );
     }
   };
 
@@ -325,13 +334,13 @@ export const openRoomSeat = (
   ): void => {
     const packet = new DataView(new ArrayBuffer(RACE_STATS_PACKET_BYTES));
     writeRaceStats(packet, tally.read(client, worstRttMs));
-    socket.send(packet.buffer);
+    sendOpen(packet.buffer);
     sendTrace(rows);
   };
 
   const stopWatching = trace?.watch((sharing) => {
     if (sharing) {
-      tally.traceOn(performance.now());
+      tally.traceOn(nowMs());
       return;
     }
     const rows = tally.traceOff();
@@ -364,11 +373,24 @@ export const openRoomSeat = (
       clock.lostControl(read.frame.tick, plannedThrough, now);
     }
     listeners.onConfirmed?.(race.client);
-    frameSpentMs += performance.now() - now;
+    frameSpentMs += nowMs() - now;
   };
 
-  const nextHeld = (all: boolean): ArrayBuffer | undefined =>
-    all || mayCatchUp() ? backlog.shift() : undefined;
+  const nextHeld = (all: boolean): ArrayBuffer | undefined => {
+    if (!(all || mayCatchUp()) || head >= backlog.length) {
+      return undefined;
+    }
+    const item = backlog[head];
+    head += 1;
+    if (head >= backlog.length) {
+      backlog.length = 0;
+      head = 0;
+    } else if (head >= 64) {
+      backlog.splice(0, head);
+      head = 0;
+    }
+    return item;
+  };
 
   const confirmHeld = (race: SeatRace, all: boolean): void => {
     for (let data = nextHeld(all); data; data = nextHeld(all)) {
@@ -378,24 +400,8 @@ export const openRoomSeat = (
         race.client.catchUpFrom(snapshot);
         listeners.onConfirmed?.(race.client);
       } else if (readTick(view, read)) {
-        confirmRead(race, performance.now());
+        confirmRead(race, nowMs());
       }
-    }
-  };
-
-  const replaySome = (race: SeatRace): number => {
-    const startedAt = performance.now();
-    const replayed = race.client.settle(
-      Math.min(REPLAY_CHUNK_TICKS, frameLeft)
-    );
-    frameLeft -= replayed;
-    frameSpentMs += performance.now() - startedAt;
-    return replayed;
-  };
-
-  const replayWithin = (race: SeatRace): void => {
-    if (mayCatchUp() && replaySome(race) > 0) {
-      replayWithin(race);
     }
   };
 
@@ -406,7 +412,17 @@ export const openRoomSeat = (
       race.client.settle();
       return;
     }
-    replayWithin(race);
+    while (mayCatchUp()) {
+      const t0 = nowMs();
+      const replayed = race.client.settle(
+        Math.min(REPLAY_CHUNK_TICKS, frameLeft)
+      );
+      frameLeft -= replayed;
+      frameSpentMs += nowMs() - t0;
+      if (replayed === 0) {
+        break;
+      }
+    }
     race.client.settle(0);
   };
 
@@ -420,7 +436,7 @@ export const openRoomSeat = (
   };
 
   const caughtUp = (race: SeatRace): boolean =>
-    backlog.length === 0 && !race.client.correcting();
+    head >= backlog.length && !race.client.correcting();
 
   const reportOnce = (): void => {
     const { race } = state;
@@ -428,18 +444,19 @@ export const openRoomSeat = (
       return;
     }
     reported = true;
+    const { client } = race;
     tally.frameDrawn(
-      performance.now(),
-      race.client.mine.s,
-      race.client.confirmed.tick,
+      nowMs(),
+      client.mine.s,
+      client.confirmed.tick,
       1,
       0,
       0,
-      race.client.stats.resimulatedTicks,
+      client.stats.resimulatedTicks,
       0
     );
     confirmHeld(race, true);
-    race.client.settle();
+    client.settle();
     sendReport(race, tally.lastTraceRows());
   };
 
@@ -457,7 +474,7 @@ export const openRoomSeat = (
     switch (event.kind) {
       case "lobby": {
         lobby = event;
-        lobbyHeardAt = performance.now();
+        lobbyHeardAt = nowMs();
         clock.heardRoomTime(event.atMs, lobbyHeardAt);
         break;
       }
@@ -524,18 +541,15 @@ export const openRoomSeat = (
       return;
     }
     if (race && readTick(view, read)) {
-      const now = performance.now();
+      const now = nowMs();
       clock.heardTick(read.frame.tick, now);
       tally.heardTick(now);
       listeners.onTickHeard?.(now, read.hashed);
-      if (backlog.length === 0 && (mayCatchUp() || !drawing)) {
+      if (head >= backlog.length && (mayCatchUp() || !drawing)) {
         confirmRead(race, now);
         return;
       }
       backlog.push(data);
-      if (!drawing) {
-        confirmHeld(race, true);
-      }
     }
   };
 
@@ -547,7 +561,7 @@ export const openRoomSeat = (
       },
       silent: (pongsStopped) =>
         state.phase === "racing"
-          ? clock.silentMs(performance.now()) > DEAD_AFTER_MS
+          ? clock.silentMs(nowMs()) > DEAD_AFTER_MS
           : pongsStopped,
     });
     listeners.onOpen?.();
@@ -591,9 +605,7 @@ export const openRoomSeat = (
   });
 
   const sendCommand = (command: LobbyCommand): void => {
-    if (socket.readyState === WebSocket.OPEN) {
-      socket.send(encodeLobbyCommand(command));
-    }
+    sendOpen(encodeLobbyCommand(command));
   };
 
   return {
@@ -609,18 +621,19 @@ export const openRoomSeat = (
       if (!race || socket.readyState !== WebSocket.OPEN) {
         return;
       }
+      const { client } = race;
       for (
-        let bytes = race.client.writeInputs(input);
+        let bytes = client.writeInputs(input);
         bytes > 0;
-        bytes = race.client.writeInputs(input)
+        bytes = client.writeInputs(input)
       ) {
         socket.send(new Uint8Array(input.buffer, 0, bytes));
       }
-      const asked = race.client.writeRepair(input);
+      const asked = client.writeRepair(input);
       if (asked > 0) {
         socket.send(new Uint8Array(input.buffer, 0, asked));
       }
-      if (isDone(race.client.mine) && caughtUp(race)) {
+      if (isDone(client.mine) && caughtUp(race)) {
         reportOnce();
       }
     },
@@ -630,7 +643,7 @@ export const openRoomSeat = (
         catchUpWork(race);
       }
       drawing = true;
-      const now = performance.now();
+      const now = nowMs();
       frameLeft = MOST_TICKS_PER_FRAME;
       frameSpentMs = 0;
       frameKeepsUp = Math.min(
@@ -639,32 +652,27 @@ export const openRoomSeat = (
       );
       lastDrawnAt = now;
       if (race && race.client.predicted.tick > 0) {
+        const { client } = race;
         tally.frameDrawn(
           now,
-          race.client.mine.s,
-          race.client.confirmed.tick,
-          clock.pace(race.client.predicted.tick, now),
+          client.mine.s,
+          client.confirmed.tick,
+          clock.pace(client.predicted.tick, now),
           ownOffMetres,
           rivalOffMetres,
-          race.client.stats.resimulatedTicks,
-          race.client.plannedThrough() - race.client.predicted.tick
+          client.stats.resimulatedTicks,
+          client.plannedThrough() - client.predicted.tick
         );
       }
       endOnceCaughtUp();
     },
-    inputDelay: () => {
-      const { race } = state;
-      return race
-        ? clock.inputDelay(race.client.predicted.tick, performance.now())
-        : 0;
-    },
-    leadBloated: () => {
-      const { race } = state;
-      return (
-        race !== null &&
-        clock.leadBloated(race.client.predicted.tick, performance.now())
-      );
-    },
+    inputDelay: () =>
+      state.race
+        ? clock.inputDelay(state.race.client.predicted.tick, nowMs())
+        : 0,
+    leadBloated: () =>
+      state.race !== null &&
+      clock.leadBloated(state.race.client.predicted.tick, nowMs()),
     leave: () => {
       move({ code: SEAT_QUIT, kind: "left" });
     },
@@ -678,16 +686,12 @@ export const openRoomSeat = (
       if (state.race) {
         const packet = new DataView(new ArrayBuffer(READY_PACKET_BYTES));
         writeReady(packet, state.race.digest);
-        socket.send(packet.buffer);
+        sendOpen(packet.buffer);
       }
     },
     lobby: () => lobby,
-    pace: () => {
-      const { race } = state;
-      return race
-        ? clock.pace(race.client.predicted.tick, performance.now())
-        : 1;
-    },
+    pace: () =>
+      state.race ? clock.pace(state.race.client.predicted.tick, nowMs()) : 1,
     phase: () => state.phase,
     race: () => state.race,
     refusal: () => state.refusal,
@@ -698,35 +702,34 @@ export const openRoomSeat = (
         sendCommand({ edition: lobby.edition, kind: "ready", ready });
       }
     },
-    silenced: () => clock.silenced(performance.now()),
+    silenced: () => clock.silenced(nowMs()),
     stallLeftMs: () => {
-      const now = performance.now();
+      const now = nowMs();
       return state.phase === "racing" && clock.stopped(now)
-        ? DEAD_AFTER_MS - clock.silentMs(now)
+        ? Math.max(0, DEAD_AFTER_MS - clock.silentMs(now))
         : null;
     },
     startsInMs: () =>
       lobby?.startsInMs === null || lobby === null
         ? null
-        : lobby.startsInMs - (performance.now() - lobbyHeardAt),
+        : lobby.startsInMs - (nowMs() - lobbyHeardAt),
     stepsDue: () => {
-      const { race } = state;
-      if (!race) {
+      if (!state.race) {
         return 0;
       }
-      catchUpWork(race);
-      const { confirmed, predicted } = race.client;
-      return clock.stepsDue(predicted.tick, confirmed.tick, performance.now());
+      catchUpWork(state.race);
+      const { confirmed, predicted } = state.race.client;
+      return clock.stepsDue(predicted.tick, confirmed.tick, nowMs());
     },
     stoppedDrawing: () => {
       drawing = false;
-      const { race } = state;
-      if (race) {
-        confirmHeld(race, true);
+      lastDrawnAt = Number.POSITIVE_INFINITY;
+      if (state.race) {
+        confirmHeld(state.race, true);
       }
       endOnceCaughtUp();
     },
-    target: () => clock.target(performance.now()),
+    target: () => clock.target(nowMs()),
     walk: (walk) => {
       sendCommand({ ...walk, kind: "walk" });
     },

@@ -4,14 +4,23 @@ import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
+import { TaggedError as TaggedErrorClass } from "effect/Schema";
 
 import { CurrentHost } from "./browser-host.ts";
 import type { BrowserHost, DesktopEnv } from "./browser-host.ts";
 import { toolStateDir, underClaim } from "./claim.ts";
 import { released } from "./cleanup.ts";
-import { DesktopError } from "./desktop-error.ts";
 import { ToolProcesses, alive } from "./process.ts";
 import type { ListedProcess } from "./process.ts";
+
+export class DesktopError extends TaggedErrorClass<DesktopError>()(
+  "DesktopError",
+  {
+    cause: Schema.optionalKey(Schema.Defect()),
+    message: Schema.String,
+    operation: Schema.String,
+  }
+) {}
 
 const COMPOSITOR = "Hyprland";
 const CONFIG_NAME = "rushline-desktop.conf";
@@ -375,7 +384,6 @@ export const desktopUp = Effect.fn("desktop.up")(function* desktopUp(
   const paths = pathsIn(dir);
   const fs = yield* FileSystem.FileSystem;
   const processes = yield* ToolProcesses;
-  yield* fs.makeDirectory(dir, { recursive: true });
   const step = Effect.gen(function* decide() {
     const state = yield* readState(paths);
     switch (state.kind) {
@@ -443,7 +451,6 @@ export const desktopDown = Effect.fn("desktop.down")(function* desktopDown(
   const paths = pathsIn(dir);
   const fs = yield* FileSystem.FileSystem;
   const processes = yield* ToolProcesses;
-  yield* fs.makeDirectory(dir, { recursive: true });
   const step = Effect.gen(function* decide() {
     const release = desktopReleaseOf(yield* readState(paths), holder);
     switch (release.kind) {

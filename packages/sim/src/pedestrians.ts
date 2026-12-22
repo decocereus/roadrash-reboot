@@ -267,6 +267,9 @@ export const meetPedestrians = (
   fromS: number,
   fromX: number
 ): void => {
+  if (rider.mode !== "riding") {
+    return;
+  }
   const { pedestrians } = state;
   for (let index = 0; index < pedestrians.length; index += 1) {
     const pedestrian = pedestrians[index];

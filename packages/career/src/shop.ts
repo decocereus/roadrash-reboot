@@ -28,6 +28,9 @@ export interface ShopRow {
 export const spendingPower = (career: CareerState): number =>
   career.cash + tradeInOf(career.bikeId);
 
+const buyPriceOf = (bikeId: BikeId): number =>
+  bikeId === REPOSSESSION_BIKE ? 0 : bikes[bikeId].price;
+
 const shopClosed = (career: CareerState): boolean =>
   career.gameOver || career.activeRace !== null;
 
@@ -44,21 +47,24 @@ const refusalOf = (career: CareerState, bikeId: BikeId): BuyRefusal | null => {
   if (career.cash < 0) {
     return "inDebt";
   }
-  return spendingPower(career) < bikes[bikeId].price ? "short" : null;
+  return spendingPower(career) < buyPriceOf(bikeId) ? "short" : null;
 };
 
 export const shopStock = (career: CareerState): readonly ShopRow[] =>
-  bikeIds.map((bikeId) => ({
-    arrivesAt: arrivalOf(bikeId),
-    bikeClass: bikes[bikeId].bikeClass,
-    bikeId,
-    leftAfter: spendingPower(career) - bikes[bikeId].price,
-    name: bikes[bikeId].name,
-    owned: bikeId === career.bikeId,
-    price: bikes[bikeId].price,
-    refusal: refusalOf(career, bikeId),
-    repair: repairBill(career.tier, bikeId),
-  }));
+  bikeIds.map((bikeId) => {
+    const price = buyPriceOf(bikeId);
+    return {
+      arrivesAt: arrivalOf(bikeId),
+      bikeClass: bikes[bikeId].bikeClass,
+      bikeId,
+      leftAfter: spendingPower(career) - price,
+      name: bikes[bikeId].name,
+      owned: bikeId === career.bikeId,
+      price,
+      refusal: refusalOf(career, bikeId),
+      repair: repairBill(career.tier, bikeId),
+    };
+  });
 
 export const canBuy = (career: CareerState, bikeId: BikeId): boolean =>
   refusalOf(career, bikeId) === null;
@@ -74,7 +80,7 @@ const riding = (career: CareerState, bikeId: BikeId): CareerState => ({
 export const buyBike = (career: CareerState, bikeId: BikeId): CareerState =>
   canBuy(career, bikeId)
     ? riding(
-        { ...career, cash: spendingPower(career) - bikes[bikeId].price },
+        { ...career, cash: spendingPower(career) - buyPriceOf(bikeId) },
         bikeId
       )
     : career;

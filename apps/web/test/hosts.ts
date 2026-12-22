@@ -66,6 +66,7 @@ export interface Host {
   readonly halt: (halted: boolean) => void;
   readonly resize: () => void;
   readonly setDpr: (dpr: number) => void;
+  readonly slide: (sliding: boolean) => void;
   readonly stall: (leftMs: number | null) => void;
 }
 
@@ -102,9 +103,6 @@ const quietSound = (seen: Seen) => ({
   ride: () => {
     seen.calls += 1;
   },
-  shift: () => {
-    seen.calls += 1;
-  },
 });
 
 const heardSound = (seen: Seen) => ({
@@ -112,9 +110,6 @@ const heardSound = (seen: Seen) => ({
     seen.calls += 1;
   },
   ride: () => {
-    seen.drives += 1;
-  },
-  shift: () => {
     seen.drives += 1;
   },
 });
@@ -157,7 +152,7 @@ export const createHost = (options: HostOptions = {}): Host => {
     sizes: [],
   };
   const canvas = { clientHeight: 720, clientWidth: 1280, height: 0, width: 0 };
-  const control = { dpr: options.dpr ?? 1, halted: false };
+  const control = { dpr: options.dpr ?? 1, halted: false, sliding: false };
   let stallLeftMs: number | null = null;
   const feed = createHudFeed();
   const loops: ((now: number) => void)[] = [];
@@ -224,6 +219,7 @@ export const createHost = (options: HostOptions = {}): Host => {
       resize: (width, height, ratio) => {
         seen.resizes.push(`${width}x${height}@${ratio}`);
       },
+      sliding: () => control.sliding,
     },
     quality,
     recorder,
@@ -235,7 +231,7 @@ export const createHost = (options: HostOptions = {}): Host => {
         scene: new THREE.Scene(),
       },
     },
-    subject: { air: 0, s: 0, speed: 0, tuck: 0, x: 0 },
+    subject: { air: 0, s: 0, seated: true, speed: 0, tuck: 0, x: 0 },
   });
   bound.resize();
   installFrameLoop({
@@ -250,6 +246,7 @@ export const createHost = (options: HostOptions = {}): Host => {
     noteDisplay: bound.noteDisplay,
     pace: () => (stallLeftMs === null ? (options.pace ?? 1) : 0),
     player: () => player,
+    presentHalted: bound.presentHalted,
     quality,
     recorder,
     renderer,
@@ -284,6 +281,9 @@ export const createHost = (options: HostOptions = {}): Host => {
     seen,
     setDpr: (next) => {
       control.dpr = next;
+    },
+    slide: (next) => {
+      control.sliding = next;
     },
     stall: (leftMs) => {
       stallLeftMs = leftMs;

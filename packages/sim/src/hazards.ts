@@ -4,7 +4,8 @@ import type { HazardKind } from "@racer/track/hazards";
 import { curvatureAt, slopeAt } from "@racer/track/track";
 import type { Track } from "@racer/track/track";
 
-import { forwardRateOf } from "./rider-flight.ts";
+import { forwardRateAt } from "./rider-flight.ts";
+import type { Flight } from "./rider-flight.ts";
 import {
   BIKE_HALF_LENGTH,
   BIKE_HALF_WIDTH,
@@ -12,6 +13,7 @@ import {
   lateralSpeedLimit,
 } from "./state.ts";
 import type {
+  BikeSpec,
   CrashCause,
   Hazard,
   HazardEffect,
@@ -216,11 +218,8 @@ export const reportHazard = (
 const slipOnOil = (
   state: RaceState,
   rider: RiderState,
-  hazardIndex: number,
   hazard: Hazard
 ): void => {
-  rider.slip = OIL_SLIP;
-  rider.slipFrom = hazardIndex;
   rider.wobble = Math.max(rider.wobble, OIL_WOBBLE);
   reportHazard(state, rider, hazard, "slip");
 };
@@ -245,7 +244,7 @@ export const shoveOff = (
   reportHazard(state, rider, hazard, "stagger");
 };
 
-interface BikeBump {
+export interface BikeBump {
   readonly kick: number;
   readonly loss: number;
   readonly fastLoss: number;
@@ -259,28 +258,43 @@ export const ROCK_BUMP = {
   upset: 1,
 } as const satisfies BikeBump;
 
-export const rockUpsetShare = (speed: number): number => {
+const rockUpsetShare = (speed: number): number => {
   const ratio = speed / ROCK_UPSET_SPEED;
   return ROCK_UPSET * (ratio * ratio * ratio);
 };
 
+export const keptAfterBump = (blow: BikeBump, pace: number): number =>
+  1 - blow.loss - blow.fastLoss * Math.min(1, pace / ROCK_FAST);
+
+export const upsetOf = (bike: BikeSpec, blow: BikeBump, pace: number): number =>
+  blow.upset * lateralSpeedLimit(bike, pace) * rockUpsetShare(pace);
+
+export const knockSideOf = (lateralSpeed: number, x: number, from: number) =>
+  Math.sign(lateralSpeed) || Math.sign(x - from) || 1;
+
+interface Bumped extends Flight {
+  airborne: boolean;
+  speed: number;
+  lateralSpeed: number;
+}
+
 export const bumpBike = (
   track: Track,
-  rider: RiderState,
+  rider: Bumped,
   x: number,
   blow: BikeBump
 ): void => {
   const pace = rider.speed;
-  const upset =
-    blow.upset * lateralSpeedLimit(rider.bike, pace) * rockUpsetShare(pace);
-  const lean = Math.sign(rider.lateralSpeed) || Math.sign(rider.x - x) || 1;
-  rider.speed *= 1 - blow.loss - blow.fastLoss * Math.min(1, pace / ROCK_FAST);
+  const upset = upsetOf(rider.bike, blow, pace);
+  const lean = knockSideOf(rider.lateralSpeed, rider.x, x);
+  rider.speed *= keptAfterBump(blow, pace);
   rider.lateralSpeed += lean * upset;
   rider.airborne = true;
   rider.airTicks = 0;
   rider.verticalSpeed =
     blow.kick * pace +
-    slopeAt(track, rider.s) * forwardRateOf(rider, curvatureAt(track, rider.s));
+    slopeAt(track, rider.s) *
+      forwardRateAt(rider.speed, curvatureAt(track, rider.s), rider.x);
 };
 
 const bumpOver = (
@@ -379,9 +393,19 @@ const gatherTouched = (
 ): void => {
   touchedIndex.length = 0;
   touchedShare.length = 0;
-  for (let index = 0; index < state.hazards.length; index += 1) {
-    const hazard = state.hazards[index];
-    if (!hazard) {
+  if (rider.airborne) {
+    return;
+  }
+  const { hazards } = state;
+  const lowS = (fromS < rider.s ? fromS : rider.s) - BIKE_HALF_LENGTH;
+  const highS = (fromS > rider.s ? fromS : rider.s) + BIKE_HALF_LENGTH;
+  for (let index = 0; index < hazards.length; index += 1) {
+    const hazard = hazards[index];
+    if (
+      !hazard ||
+      hazard.s + hazard.halfLength < lowS ||
+      hazard.s - hazard.halfLength > highS
+    ) {
       continue;
     }
     const share = clearsHazard(rider, hazard)
@@ -410,7 +434,7 @@ const meet = (
   throwFor: ThrowForHazard
 ): void => {
   if (hazard.kind === "oil") {
-    slipOnOil(state, rider, hazardIndex, hazard);
+    slipOnOil(state, rider, hazard);
   } else if (hazard.kind === "rock") {
     hitRock(state, track, rider, hazardIndex, hazard);
   } else {
@@ -451,9 +475,18 @@ export const meetHazards = (
   for (let slot = 0; slot < resolved; slot += 1) {
     contacts.push(touchedIndex[slot] ?? -1);
   }
-  for (let index = 0; index < state.hazards.length; index += 1) {
-    const hazard = state.hazards[index];
-    if (hazard && !contacts.includes(index)) {
+  if (rider.speed <= NEAR_MISS_SPEED || rider.s <= fromS) {
+    return;
+  }
+  const { hazards } = state;
+  for (let index = 0; index < hazards.length; index += 1) {
+    const hazard = hazards[index];
+    if (
+      hazard &&
+      fromS < hazard.s &&
+      rider.s >= hazard.s &&
+      !contacts.includes(index)
+    ) {
       passesClose(state, rider, fromS, hazard);
     }
   }

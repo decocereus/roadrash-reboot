@@ -10,7 +10,6 @@ type Face = readonly [Corner, Corner, Corner, Corner];
 export interface Sheet {
   readonly positions: number[];
   readonly colours: number[];
-  readonly alphas: boolean;
 }
 
 interface Facing {
@@ -33,8 +32,7 @@ const normal = new THREE.Vector3();
 const FRONT = [0, 1, 2, 0, 2, 3] as const;
 const BACK = [0, 2, 1, 0, 3, 2] as const;
 
-export const emptySheet = (alphas = false): Sheet => ({
-  alphas,
+export const emptySheet = (): Sheet => ({
   colours: [],
   positions: [],
 });
@@ -94,7 +92,7 @@ export const geometryOf = (sheet: Sheet): THREE.BufferGeometry => {
   );
   geometry.setAttribute(
     "color",
-    new THREE.Float32BufferAttribute(sheet.colours, sheet.alphas ? 4 : 3)
+    new THREE.Float32BufferAttribute(sheet.colours, 3)
   );
   geometry.computeVertexNormals();
   return geometry;

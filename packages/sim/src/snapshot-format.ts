@@ -1,6 +1,5 @@
 import { hazardKinds } from "@racer/track/hazards";
 
-import { CORNER_SCAN_POINTS, FORECAST_TICKS } from "./pilot-history.ts";
 import type {
   CrossCarView,
   PedestrianView,
@@ -11,13 +10,13 @@ import type {
 import { HASH_WORDS, WORD_BYTES } from "./snapshot-bytes.ts";
 import { eventsAt } from "./snapshot-events.ts";
 import {
-  blockAt,
   choiceAt,
   flagAt,
   filledListAt,
   floatAt,
   floatsAt,
   listAt,
+  plainSchemaOf,
   recordAt,
   riderRefAt,
   schemaOf,
@@ -35,14 +34,13 @@ import type {
   CrossCar,
   Hazard,
   Pedestrian,
-  PilotHistory,
   RaceState,
   RiderInput,
   RiderState,
   TrafficCar,
 } from "./state.ts";
 
-export const SNAPSHOT_FORMAT = 7;
+export const SNAPSHOT_FORMAT = 8;
 
 const TICK_BYTES = 8;
 
@@ -112,14 +110,7 @@ const inputSchema = schemaOf<Readonly<RiderInput>, RiderInput>({
   throttle: floatAt("throttle"),
 });
 
-const pilotSchema = schemaOf<RaceView["pilot"], PilotHistory>({
-  braked: blockAt("braked", CORNER_SCAN_POINTS),
-  courseLimit: blockAt("courseLimit", FORECAST_TICKS),
-  coursePush: blockAt("coursePush", FORECAST_TICKS),
-  courseTravelled: blockAt("courseTravelled", FORECAST_TICKS),
-});
-
-const hazardSchema = schemaOf<Hazard, Hazard>({
+const hazardSchema = plainSchemaOf<Hazard, Hazard>({
   command: textOrNoneAt("command"),
   halfLength: floatAt("halfLength"),
   halfWidth: floatAt("halfWidth"),
@@ -263,6 +254,5 @@ export const raceSchema = schemaOf<
   hazardDice: floatAt("hazardDice"),
   hazards: filledListAt("hazards", hazardSchema, blankHazard),
   pedestrians: listAt("pedestrians", pedestrianSchema),
-  pilot: recordAt("pilot", pilotSchema),
   riders: listAt("riders", riderSchema),
 });

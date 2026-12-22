@@ -1,7 +1,6 @@
 import { MOST_LEAD_TICKS } from "@racer/sim/room";
 import { createRoomClock } from "@racer/sim/room-clock";
-import { PACE_SLEW_PER_SECOND } from "@racer/sim/room-pace";
-import { TICK_SECONDS } from "@racer/sim/state";
+import { PACE_SLEW_PER_SECOND, TICK_SECONDS } from "@racer/sim/state";
 import { describe, expect, it } from "vitest";
 
 import { createFixedTick } from "../src/game/fixed-tick.ts";

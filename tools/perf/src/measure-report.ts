@@ -6,8 +6,19 @@ import type { Options } from "./measure-options.ts";
 
 const ms = (value: number): string => value.toFixed(2).padStart(7);
 
-const spread = (values: readonly number[]): string =>
-  `${ms(Math.min(...values))} - ${ms(Math.max(...values))}`;
+const spread = (values: readonly number[]): string => {
+  let low = Number.POSITIVE_INFINITY;
+  let high = Number.NEGATIVE_INFINITY;
+  for (const value of values) {
+    if (value < low) {
+      low = value;
+    }
+    if (value > high) {
+      high = value;
+    }
+  }
+  return `${ms(low)} - ${ms(high)}`;
+};
 
 export const printRun = (result: RunResult) => {
   const { interval, trace } = result;

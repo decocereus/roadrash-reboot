@@ -133,6 +133,7 @@ export const restoreRace = (
   );
   const room = createRoom(setup, ticksOf(manifest.raceLimitSeconds));
   const { controls, seats, snapshot } = checkpoint;
+  let tape: TapeWriter;
   try {
     restoreInto(
       room.state,
@@ -143,13 +144,14 @@ export const restoreRace = (
     room.readSeats(
       new DataView(controls.buffer, controls.byteOffset, controls.byteLength)
     );
+    tape = tapeFor(ports, raceId, tickBytes, checkpoint.tape);
   } catch (error) {
     return lost(
       "refused",
       error instanceof Error ? error.message : String(error)
     );
   }
-  const riders = seats.map((seat) => restoredSeat(seat, raceId));
+  const riders = seats.map((seat) => restoredSeat(seat, raceId, room));
   return {
     kind: "run",
     run: {
@@ -160,7 +162,7 @@ export const restoreRace = (
       room,
       sequence,
       since: now,
-      tape: tapeFor(ports, raceId, tickBytes, checkpoint.tape),
+      tape,
       trace: [],
       wakeGaps: freshGaps(),
     },

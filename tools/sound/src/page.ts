@@ -24,7 +24,6 @@ const sections = [
     names: [
       "count",
       "go",
-      "shift",
       "land",
       "whoosh",
       "thump",
@@ -46,18 +45,18 @@ const sections = [
   },
   {
     names: [
-      "featherweight-idle",
-      "featherweight-mid",
-      "featherweight-redline",
-      "featherweight-sweep",
-      "middleweight-idle",
-      "middleweight-mid",
-      "middleweight-redline",
-      "middleweight-sweep",
-      "heavyweight-idle",
-      "heavyweight-mid",
-      "heavyweight-redline",
-      "heavyweight-sweep",
+      "twin-idle",
+      "twin-mid",
+      "twin-redline",
+      "twin-sweep",
+      "four-idle",
+      "four-mid",
+      "four-redline",
+      "four-sweep",
+      "big-idle",
+      "big-mid",
+      "big-redline",
+      "big-sweep",
     ],
     title: "Engines",
   },
@@ -65,9 +64,9 @@ const sections = [
     names: [
       "muted-first-press",
       "early-thump-quiet-right",
-      "featherweight-hush",
-      "middleweight-hush",
-      "heavyweight-hush",
+      "twin-hush",
+      "four-hush",
+      "big-hush",
       "pile-up-ceiling",
       "countdown",
     ],
@@ -104,25 +103,18 @@ const labels = new Map<string, string>([
     "A quiet thump on the right, asked for before it was ready",
   ],
   ["muted-first-press", "A click with Sound Off saved: silence"],
-  [
-    "featherweight-hush",
-    "Featherweight riding, then the race goes quiet at 0.5 s",
-  ],
-  ["heavyweight-hush", "Heavyweight riding, then the race goes quiet at 0.5 s"],
-  [
-    "middleweight-hush",
-    "Middleweight riding, then the race goes quiet at 0.5 s",
-  ],
+  ["twin-hush", "Street twin riding, then the race goes quiet at 0.5 s"],
+  ["big-hush", "Big twin riding, then the race goes quiet at 0.5 s"],
+  ["four-hush", "Inline four riding, then the race goes quiet at 0.5 s"],
   [
     "pile-up-ceiling",
-    "Eight crashes over a flat-out engine and four close riders, under full scale",
+    "Eight crashes over a flat-out engine with cars and riders close, under full scale",
   ],
   ["move", "Hover or focus moves to another button (several takes)"],
   ["pose", "Striking a pose"],
   ["press", "Click or confirm"],
   ["refused", "Something you can't do yet"],
   ["runStep", "Running footsteps (six takes)"],
-  ["shift", "Gear change click"],
   ["shove", "Shoving someone in the bar"],
   ["signHit", "A street sign hit"],
   ["siren", "Police siren"],
@@ -136,12 +128,12 @@ const labels = new Map<string, string>([
 ]);
 
 const engineLabel = (name: string): string => {
-  const [weight, state] = name.split("-");
+  const [engine, state] = name.split("-");
   const when =
     state === "sweep"
       ? "revving from idle to redline and back"
       : `held at ${state}`;
-  return `${weight} engine, ${when}`;
+  return `${engine} engine, ${when}`;
 };
 
 const labelOf = (name: string): string => labels.get(name) ?? engineLabel(name);

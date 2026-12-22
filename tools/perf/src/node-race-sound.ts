@@ -5,8 +5,6 @@ import { roadLifeRace, roadLifeSetup } from "@racer/career/bench";
 import { UsageError } from "@racer/devtools/usage-error";
 import { createRaceRun } from "@racer/sim/race-run";
 import { PLAYER_RIDER, riderOf, TICK_SECONDS } from "@racer/sim/state";
-import { engineCharacters } from "@racer/web/sound/characters";
-import { engineControl } from "@racer/web/sound/engine-control";
 import type { Param } from "@racer/web/sound/glide";
 import { PASSING_VOICES } from "@racer/web/sound/passing";
 import {
@@ -14,9 +12,7 @@ import {
   createRaceMix,
   hearMix,
   passingOut,
-  rideFrom,
   rideMix,
-  stillRide,
 } from "@racer/web/sound/race-mix";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -60,17 +56,12 @@ const measuredWindow = () => {
   }
   const { param, scheduled } = recording();
   const mix = createRaceMix();
-  mix.engine = engineControl(engineCharacters[setup.player.bike.bikeClass], {
-    fifth: param,
-    growl: param,
-    level: param,
-    saw: param,
-    shift: param,
-    square: param,
-    tone: param,
-  });
+  let posted = 0;
+  mix.motors = () => {
+    posted += 1;
+  };
   mix.wind = bandControl({ gain: param, tone: param }, 0.15);
-  mix.scrub = bandControl({ gain: param, tone: param }, 0.06);
+  mix.tyres = bandControl({ gain: param, tone: param }, 0.035);
   for (let voice = 0; voice < PASSING_VOICES; voice += 1) {
     mix.outs.push(
       passingOut({
@@ -78,25 +69,20 @@ const measuredWindow = () => {
         high: param,
         level: param,
         low: param,
-        mix: param,
         pan: param,
         tone: param,
       })
     );
   }
-  const ride = stillRide();
   const durations = new Float64Array(WINDOW_TICKS);
   let fewestHeard = Number.POSITIVE_INFINITY;
   let mostHeard = 0;
   for (let index = 0; index < WINDOW_TICKS; index += 1) {
     run.step(eitherSideFrame);
     const now = run.view.tick * TICK_SECONDS;
-    const me = riderOf(run.view.riders, PLAYER_RIDER);
+    const me = riderOf(run.view.riders, PLAYER_RIDER) ?? null;
     const started = performance.now();
-    if (me) {
-      rideFrom(ride, me, me.mode === "riding", true);
-    }
-    rideMix(mix, ride, now);
+    rideMix(mix, me, run.view.riders, true, now);
     hearMix(mix, run.view, PLAYER_RIDER, now);
     durations[index] = performance.now() - started;
     let heard = 0;
@@ -110,7 +96,7 @@ const measuredWindow = () => {
   }
   return {
     durations: [...durations],
-    raceSound: { fewestHeard, mostHeard, scheduled: scheduled() },
+    raceSound: { fewestHeard, mostHeard, posted, scheduled: scheduled() },
   };
 };
 

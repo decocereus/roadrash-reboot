@@ -16,6 +16,7 @@ import {
   TextButton,
   TextLinks,
 } from "@racer/ui/components/skew-button";
+import { useMemo } from "react";
 
 import { SAVE_UNREAD, saveErrors, shortNames } from "../../career/copy.ts";
 import { careerEntry, nextRoad, planFor } from "../../career/flow.ts";
@@ -42,6 +43,7 @@ export const HomePanel = ({
   failure,
   onFind,
   onFriends,
+  onMadrid,
   onSolo,
 }: {
   readonly save: SaveState;
@@ -49,16 +51,25 @@ export const HomePanel = ({
   readonly failure: string;
   readonly onFind: () => void;
   readonly onFriends: () => void;
+  readonly onMadrid: () => void;
   readonly onSolo: () => void;
 }) => (
   <>
     <PanelTitle>Race</PanelTitle>
     <PanelRule />
+    {rules?.celebrities === true && (
+      <SkewButton
+        detail="Penaldo, M’Bossé and you. First takes Madrid."
+        onClick={onMadrid}
+        title="Madrid showdown"
+        tone="primary"
+      />
+    )}
     <SkewButton
       detail="Public lobby. Eight riders, one road."
       onClick={onFind}
       title="Find a race"
-      tone="primary"
+      tone={rules?.celebrities === true ? "plain" : "primary"}
     />
     <SkewButton
       detail="Your own lobby. Send them the link."
@@ -75,6 +86,42 @@ export const HomePanel = ({
         Could not start the game: {failure}
       </PanelLine>
     )}
+  </>
+);
+
+export const MadridPanel = ({
+  onBack,
+  onRace,
+}: {
+  readonly onBack: () => void;
+  readonly onRace: () => void;
+}) => (
+  <>
+    <b className="text-neon-cyan">Showdown 01 / Night sprint</b>
+    <PanelTitle>Madrid</PanelTitle>
+    <PanelRule />
+    <div>
+      <b className="text-neon-yellow text-2xl italic">Captain Penaldo</b>
+      <PanelLine>“They named this street after me.”</PanelLine>
+    </div>
+    <div>
+      <b className="text-neon-cyan text-2xl italic">Supreme Leader M’Bossé</b>
+      <PanelLine>“Good. You know the way home.”</PanelLine>
+    </div>
+    <PanelRule />
+    <PanelLine>
+      Beat both to the line on a borrowed Sette 750. Your career stays
+      untouched.
+    </PanelLine>
+    <SkewButton
+      title="Race Madrid"
+      detail="Slag Row / 2.42 km"
+      onClick={onRace}
+      tone="primary"
+    />
+    <TextLinks>
+      <TextButton onClick={onBack}>Back</TextButton>
+    </TextLinks>
   </>
 );
 
@@ -116,6 +163,54 @@ const careerOver = (career: CareerState): string | null => {
     : "Your season is done. The crown is settled.";
 };
 
+const CareerReadyPart = ({
+  career,
+  rules,
+  onRide,
+  onNewCareer,
+}: {
+  readonly career: CareerState;
+  readonly rules: RaceRules;
+  readonly onRide: (roadId: RoadId) => void;
+  readonly onNewCareer: () => void;
+}) => {
+  const over = careerOver(career);
+  const roadId = over === null ? nextRoad(rules, career) : null;
+  const stakes = useMemo(
+    () => (roadId === null ? null : stakesOf(rules, career, roadId)),
+    [career, roadId, rules]
+  );
+  if (over !== null || roadId === null) {
+    return (
+      <>
+        <PanelLine>{over}</PanelLine>
+        <SkewButton
+          detail="Back to tier 1 with a fresh bike."
+          onClick={onNewCareer}
+          title="New career"
+          tone="primary"
+        />
+      </>
+    );
+  }
+  return (
+    <>
+      <PanelLine>
+        Career. Tier {career.tier}. {formatMoney(career.cash)} in your pocket.
+      </PanelLine>
+      <SkewButton
+        detail={`Next up, ${roads[roadId].name}.`}
+        onClick={() => {
+          onRide(roadId);
+        }}
+        title="Ride"
+        tone="primary"
+      />
+      <PanelLine tone="quiet">{stakes}</PanelLine>
+    </>
+  );
+};
+
 const CareerPart = ({
   save,
   rules,
@@ -131,38 +226,13 @@ const CareerPart = ({
 }) => {
   switch (save.status) {
     case "ready": {
-      const { career } = save;
-      const over = careerOver(career);
-      if (over !== null) {
-        return (
-          <>
-            <PanelLine>{over}</PanelLine>
-            <SkewButton
-              detail="Back to tier 1 with a fresh bike."
-              onClick={onNewCareer}
-              title="New career"
-              tone="primary"
-            />
-          </>
-        );
-      }
-      const roadId = nextRoad(rules, career);
       return (
-        <>
-          <PanelLine>
-            Career. Tier {career.tier}. {formatMoney(career.cash)} in your
-            pocket.
-          </PanelLine>
-          <SkewButton
-            detail={`Next up, ${roads[roadId].name}.`}
-            onClick={() => {
-              onRide(roadId);
-            }}
-            title="Ride"
-            tone="primary"
-          />
-          <PanelLine tone="quiet">{stakesOf(rules, career, roadId)}</PanelLine>
-        </>
+        <CareerReadyPart
+          career={save.career}
+          onNewCareer={onNewCareer}
+          onRide={onRide}
+          rules={rules}
+        />
       );
     }
     case "corrupt": {

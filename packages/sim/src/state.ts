@@ -7,9 +7,11 @@ import type { WalkKind } from "@racer/track/walk-sites";
 
 export const TICK_RATE = 60;
 export const TICK_SECONDS = 1 / TICK_RATE;
+export const PACE_SLEW_PER_SECOND = 0.1;
 export const GRAVITY = 9.81;
 export const BIKE_HALF_LENGTH = 1;
 export const BIKE_HALF_WIDTH = 0.38;
+export const LANE_REACH = 1.7;
 const MIN_STEER_SPEED = 12;
 export const WALKING_PACE = 3;
 const GENTLE_CURVATURE = 5e-4;
@@ -483,18 +485,10 @@ export interface RaceSetup {
   readonly gridOrder: GridOrder;
 }
 
-export interface PilotHistory {
-  readonly braked: Float64Array;
-  readonly courseTravelled: Float64Array;
-  readonly coursePush: Float64Array;
-  readonly courseLimit: Float64Array;
-}
-
 export interface RaceState {
   tick: number;
   dice: number;
   hazardDice: number;
-  readonly pilot: PilotHistory;
   readonly police: PoliceRules;
   readonly pacing: PacingRules;
   readonly hitDamage: number;
@@ -554,6 +548,19 @@ export const approach = (
     return Math.min(target, value + step);
   }
   return Math.max(target, value - step);
+};
+
+export const holdingSpeed = (
+  bike: BikeSpec,
+  bend: number,
+  grip: number
+): number => {
+  const push = bend / bike.curvePush;
+  const held = bike.lateralSpeedPerSpeed * grip;
+  return (
+    (held + Math.sqrt(held * held + 4 * push * bike.lateralSpeed * grip)) /
+    (2 * push)
+  );
 };
 
 export const lateralSpeedLimit = (
@@ -628,5 +635,6 @@ export const steerFor = (
   const limit = Math.max(1, lateralSpeedLimit(bike, speed));
   const lean = settledLean(bike, curvature, speed);
   const swing = lateralSpeed - lean;
-  return swing / (limit - Math.sign(swing) * lean);
+  const room = limit - Math.sign(swing) * lean;
+  return room > 0 ? swing / room : Math.sign(swing);
 };

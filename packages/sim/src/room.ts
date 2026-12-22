@@ -229,8 +229,14 @@ export const createRoom = (setup: RaceSetup, pilotFromTick: number): Room => {
   const digest = setupDigest(state, setup.track);
   const scratch = createScratch(state);
   const seats = seatsOf(state).map(seatFor);
-  const seatOf = (rider: RiderId): Seat | undefined =>
-    seats.find((seat) => seat.rider.id === rider);
+  const seatOf = (rider: RiderId): Seat | undefined => {
+    for (const seat of seats) {
+      if (seat.rider.id === rider) {
+        return seat;
+      }
+    }
+    return undefined;
+  };
   const hashedNow = new Uint32Array(HASH_WORDS);
   const room: Room = {
     accept: (rider, firstTick, controls) => {
@@ -239,6 +245,9 @@ export const createRoom = (setup: RaceSetup, pilotFromTick: number): Room => {
       tally.accepted = 0;
       tally.late = 0;
       tally.ahead = 0;
+      if (!Number.isInteger(firstTick) || firstTick < 0) {
+        return tally;
+      }
       for (let index = 0; index < controls.length; index += 1) {
         const tick = firstTick + index;
         const slot = tick % INPUT_HORIZON;

@@ -45,6 +45,7 @@ const whenPongsStop = (pongsStopped: boolean): boolean => pongsStopped;
 
 export const createPings = (socket: PingSocket): Pings => {
   const ping = new DataView(new ArrayBuffer(PING_PACKET_BYTES));
+  const pingPacket = new Uint8Array(ping.buffer, 0, PING_PACKET_BYTES);
   const pong: Pong = { roomMs: 0, stamp: 0 };
   const heard = { at: 0, roomMs: 0, rttMs: 0 };
   let lastRttMs: number | null = null;
@@ -70,7 +71,7 @@ export const createPings = (socket: PingSocket): Pings => {
           return;
         }
         writePing(ping, Math.floor(performance.now()), lastRttMs);
-        socket.send(new Uint8Array(ping.buffer, 0, PING_PACKET_BYTES));
+        socket.send(pingPacket);
         unanswered += 1;
         onPinged?.();
       }, PING_EVERY_MS);

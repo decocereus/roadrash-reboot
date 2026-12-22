@@ -1,10 +1,13 @@
 import { hazardKinds } from "@racer/track/hazards";
 
 import {
+  checkCount,
+  checkFlag,
   CHOICE_BYTES,
   COUNT_BYTES,
   cursor,
   FLAG_BYTES,
+  needBytes,
   putCount,
   putFlag,
   refuse,
@@ -13,17 +16,23 @@ import {
 } from "./snapshot-bytes.ts";
 import {
   bytesOf,
+  checkPlainRecord,
   choiceAt,
+  copyRecord,
   floatAt,
+  plainSchemaOf,
   putRecord,
   riderAt,
   riderRefAt,
-  schemaOf,
   takeRecord,
   textAt,
   textOrNoneAt,
 } from "./snapshot-members.ts";
-import type { Member, Schema } from "./snapshot-members.ts";
+import type {
+  PlainFields,
+  PlainMember,
+  PlainSchema,
+} from "./snapshot-members.ts";
 import {
   attackKinds,
   crashCauses,
@@ -43,7 +52,15 @@ type EventOf<Kind extends EventKind> = Extract<
 
 type Mutable<Value> = { -readonly [Key in keyof Value]: Value[Key] };
 
-const tagSchema = schemaOf<HazardTag, HazardTag>({
+type EventRead<Kind extends EventKind> = Omit<EventOf<Kind>, "kind">;
+
+type EventWrite<Kind extends EventKind> = Omit<Mutable<EventOf<Kind>>, "kind">;
+
+const eventSchema = <Kind extends EventKind>(
+  fields: PlainFields<EventRead<Kind>, EventWrite<Kind>>
+): PlainSchema<EventRead<Kind>, EventWrite<Kind>> => plainSchemaOf(fields);
+
+const tagSchema = plainSchemaOf<HazardTag, HazardTag>({
   command: textOrNoneAt("command"),
   id: textAt("id"),
   kind: choiceAt("kind", hazardTagKinds),
@@ -57,13 +74,19 @@ const blankTag = (): HazardTag => ({
 
 const tagAt = <Key extends string>(
   key: Key
-): Member<
+): PlainMember<
   Readonly<Record<Key, HazardTag>>,
   Readonly<Record<Key, HazardTag>>,
   Key
 > => ({
   at: key,
   bytes: (value) => bytesOf(tagSchema, value[key]),
+  check: (from, limit, riderCount) => {
+    checkPlainRecord(from, tagSchema, limit, riderCount);
+  },
+  copy: (source, target) => {
+    copyRecord(tagSchema, source[key], target[key]);
+  },
   put: (out, value) => {
     putRecord(out, tagSchema, value[key]);
   },
@@ -74,7 +97,7 @@ const tagAt = <Key extends string>(
 
 const tagOrNoneAt = <Key extends string>(
   key: Key
-): Member<
+): PlainMember<
   Readonly<Record<Key, HazardTag | null>>,
   Record<Key, HazardTag | null>,
   Key
@@ -85,6 +108,22 @@ const tagOrNoneAt = <Key extends string>(
     bytes: (value) => {
       const tag = value[key];
       return FLAG_BYTES + (tag === null ? 0 : bytesOf(tagSchema, tag));
+    },
+    check: (from, limit, riderCount) => {
+      if (checkFlag(from, limit)) {
+        checkPlainRecord(from, tagSchema, limit, riderCount);
+      }
+    },
+    copy: (source, target) => {
+      const incoming = source[key];
+      if (incoming === null) {
+        target[key] = null;
+        return;
+      }
+      const tag = target[key] ?? warm.get(target) ?? blankTag();
+      copyRecord(tagSchema, incoming, tag);
+      warm.set(target, tag);
+      target[key] = tag;
     },
     put: (out, value) => {
       const tag = value[key];
@@ -107,30 +146,18 @@ const tagOrNoneAt = <Key extends string>(
 };
 
 type EventSchemas = {
-  readonly [Kind in EventKind]: Schema<
-    Omit<EventOf<Kind>, "kind">,
-    Omit<Mutable<EventOf<Kind>>, "kind">
-  >;
+  readonly [Kind in EventKind]: PlainSchema<EventRead<Kind>, EventWrite<Kind>>;
 };
 
 export const eventSchemas: EventSchemas = {
-  attack: schemaOf<
-    Omit<EventOf<"attack">, "kind">,
-    Omit<Mutable<EventOf<"attack">>, "kind">
-  >({
+  attack: eventSchema<"attack">({
     attack: choiceAt("attack", attackKinds),
     rider: riderAt("rider"),
     side: floatAt("side"),
     weapon: choiceAt("weapon", weaponKinds),
   }),
-  bump: schemaOf<
-    Omit<EventOf<"bump">, "kind">,
-    Omit<Mutable<EventOf<"bump">>, "kind">
-  >({ rider: riderAt("rider") }),
-  busted: schemaOf<
-    Omit<EventOf<"busted">, "kind">,
-    Omit<Mutable<EventOf<"busted">>, "kind">
-  >({
+  bump: eventSchema<"bump">({ rider: riderAt("rider") }),
+  busted: eventSchema<"busted">({
     cop: riderAt("cop"),
     fine: floatAt("fine"),
     rider: riderAt("rider"),
@@ -138,112 +165,70 @@ export const eventSchemas: EventSchemas = {
     weapon: choiceAt("weapon", weaponKinds),
     x: floatAt("x"),
   }),
-  crash: schemaOf<
-    Omit<EventOf<"crash">, "kind">,
-    Omit<Mutable<EventOf<"crash">>, "kind">
-  >({
+  crash: eventSchema<"crash">({
     by: riderRefAt("by"),
     cause: choiceAt("cause", crashCauses),
     hazard: tagOrNoneAt("hazard"),
     rider: riderAt("rider"),
     speed: floatAt("speed"),
   }),
-  finish: schemaOf<
-    Omit<EventOf<"finish">, "kind">,
-    Omit<Mutable<EventOf<"finish">>, "kind">
-  >({
+  finish: eventSchema<"finish">({
     rider: riderAt("rider"),
     tick: floatAt("tick"),
   }),
-  glance: schemaOf<
-    Omit<EventOf<"glance">, "kind">,
-    Omit<Mutable<EventOf<"glance">>, "kind">
-  >({
+  glance: eventSchema<"glance">({
     rider: riderAt("rider"),
   }),
-  hazard: schemaOf<
-    Omit<EventOf<"hazard">, "kind">,
-    Omit<Mutable<EventOf<"hazard">>, "kind">
-  >({
+  hazard: eventSchema<"hazard">({
     effect: choiceAt("effect", hazardEffects),
     hazard: tagAt("hazard"),
     rider: riderAt("rider"),
     speed: floatAt("speed"),
   }),
-  hit: schemaOf<
-    Omit<EventOf<"hit">, "kind">,
-    Omit<Mutable<EventOf<"hit">>, "kind">
-  >({
+  hit: eventSchema<"hit">({
     attack: choiceAt("attack", attackKinds),
     rider: riderAt("rider"),
     target: riderAt("target"),
     weapon: choiceAt("weapon", weaponKinds),
   }),
-  knockedDown: schemaOf<
-    Omit<EventOf<"knockedDown">, "kind">,
-    Omit<Mutable<EventOf<"knockedDown">>, "kind">
-  >({
+  knockedDown: eventSchema<"knockedDown">({
     by: riderRefAt("by"),
     rider: riderAt("rider"),
     speed: floatAt("speed"),
   }),
-  land: schemaOf<
-    Omit<EventOf<"land">, "kind">,
-    Omit<Mutable<EventOf<"land">>, "kind">
-  >({
+  land: eventSchema<"land">({
     airSeconds: floatAt("airSeconds"),
     impact: floatAt("impact"),
     rider: riderAt("rider"),
     s: floatAt("s"),
     x: floatAt("x"),
   }),
-  nearMiss: schemaOf<
-    Omit<EventOf<"nearMiss">, "kind">,
-    Omit<Mutable<EventOf<"nearMiss">>, "kind">
-  >({
+  nearMiss: eventSchema<"nearMiss">({
     closingSpeed: floatAt("closingSpeed"),
     hazard: tagOrNoneAt("hazard"),
     rider: riderAt("rider"),
   }),
-  pursuit: schemaOf<
-    Omit<EventOf<"pursuit">, "kind">,
-    Omit<Mutable<EventOf<"pursuit">>, "kind">
-  >({
+  pursuit: eventSchema<"pursuit">({
     rider: riderAt("rider"),
     target: riderAt("target"),
   }),
-  remount: schemaOf<
-    Omit<EventOf<"remount">, "kind">,
-    Omit<Mutable<EventOf<"remount">>, "kind">
-  >({
+  remount: eventSchema<"remount">({
     rider: riderAt("rider"),
   }),
-  riderContact: schemaOf<
-    Omit<EventOf<"riderContact">, "kind">,
-    Omit<Mutable<EventOf<"riderContact">>, "kind">
-  >({
+  riderContact: eventSchema<"riderContact">({
     other: riderAt("other"),
     rider: riderAt("rider"),
   }),
-  weaponBroken: schemaOf<
-    Omit<EventOf<"weaponBroken">, "kind">,
-    Omit<Mutable<EventOf<"weaponBroken">>, "kind">
-  >({
+  weaponBroken: eventSchema<"weaponBroken">({
     rider: riderAt("rider"),
     weapon: choiceAt("weapon", weaponKinds),
   }),
-  weaponTaken: schemaOf<
-    Omit<EventOf<"weaponTaken">, "kind">,
-    Omit<Mutable<EventOf<"weaponTaken">>, "kind">
-  >({
+  weaponTaken: eventSchema<"weaponTaken">({
     rider: riderAt("rider"),
     target: riderAt("target"),
     weapon: choiceAt("weapon", weaponKinds),
   }),
-  wrecked: schemaOf<
-    Omit<EventOf<"wrecked">, "kind">,
-    Omit<Mutable<EventOf<"wrecked">>, "kind">
-  >({
+  wrecked: eventSchema<"wrecked">({
     rider: riderAt("rider"),
   }),
 };
@@ -633,9 +618,119 @@ const slotOf = (
   return made;
 };
 
+type EventGuards = {
+  readonly [Kind in EventKind]: (event: RaceEvent) => event is EventOf<Kind>;
+};
+
+const eventGuards: EventGuards = {
+  attack: (event) => event.kind === "attack",
+  bump: (event) => event.kind === "bump",
+  busted: (event) => event.kind === "busted",
+  crash: (event) => event.kind === "crash",
+  finish: (event) => event.kind === "finish",
+  glance: (event) => event.kind === "glance",
+  hazard: (event) => event.kind === "hazard",
+  hit: (event) => event.kind === "hit",
+  knockedDown: (event) => event.kind === "knockedDown",
+  land: (event) => event.kind === "land",
+  nearMiss: (event) => event.kind === "nearMiss",
+  pursuit: (event) => event.kind === "pursuit",
+  remount: (event) => event.kind === "remount",
+  riderContact: (event) => event.kind === "riderContact",
+  weaponBroken: (event) => event.kind === "weaponBroken",
+  weaponTaken: (event) => event.kind === "weaponTaken",
+  wrecked: (event) => event.kind === "wrecked",
+};
+
+const copyEvent = <Kind extends EventKind>(
+  kind: Kind,
+  source: EventOf<Kind>,
+  target: RaceEvent
+): void => {
+  if (eventGuards[kind](target)) {
+    copyRecord(eventSchemas[kind], source, target);
+  }
+};
+
+const copyInto = (source: RaceEvent, target: RaceEvent): void => {
+  switch (source.kind) {
+    case "attack": {
+      copyEvent("attack", source, target);
+      return;
+    }
+    case "bump": {
+      copyEvent("bump", source, target);
+      return;
+    }
+    case "busted": {
+      copyEvent("busted", source, target);
+      return;
+    }
+    case "crash": {
+      copyEvent("crash", source, target);
+      return;
+    }
+    case "finish": {
+      copyEvent("finish", source, target);
+      return;
+    }
+    case "glance": {
+      copyEvent("glance", source, target);
+      return;
+    }
+    case "hazard": {
+      copyEvent("hazard", source, target);
+      return;
+    }
+    case "hit": {
+      copyEvent("hit", source, target);
+      return;
+    }
+    case "knockedDown": {
+      copyEvent("knockedDown", source, target);
+      return;
+    }
+    case "land": {
+      copyEvent("land", source, target);
+      return;
+    }
+    case "nearMiss": {
+      copyEvent("nearMiss", source, target);
+      return;
+    }
+    case "pursuit": {
+      copyEvent("pursuit", source, target);
+      return;
+    }
+    case "remount": {
+      copyEvent("remount", source, target);
+      return;
+    }
+    case "riderContact": {
+      copyEvent("riderContact", source, target);
+      return;
+    }
+    case "weaponBroken": {
+      copyEvent("weaponBroken", source, target);
+      return;
+    }
+    case "weaponTaken": {
+      copyEvent("weaponTaken", source, target);
+      return;
+    }
+    case "wrecked": {
+      copyEvent("wrecked", source, target);
+      return;
+    }
+    default: {
+      source satisfies never;
+    }
+  }
+};
+
 export const eventsAt = <Key extends string>(
   key: Key
-): Member<
+): PlainMember<
   Readonly<Record<Key, readonly RaceEvent[]>>,
   Readonly<Record<Key, RaceEvent[]>>,
   Key
@@ -647,6 +742,30 @@ export const eventsAt = <Key extends string>(
       total += eventBytes(event);
     }
     return total;
+  },
+  check: (from, limit, riderCount) => {
+    const count = checkCount(from, limit);
+    for (let index = 0; index < count; index += 1) {
+      needBytes(limit, CHOICE_BYTES);
+      const tag = from.getUint8(cursor.byte);
+      cursor.byte += CHOICE_BYTES;
+      checkPlainRecord(from, eventSchemas[kindOfTag(tag)], limit, riderCount);
+    }
+  },
+  copy: (source, target) => {
+    const incoming = source[key];
+    const events = target[key];
+    const mine = heldFor(events);
+    const count = incoming.length;
+    for (let index = 0; index < count; index += 1) {
+      const fromEvent = incoming[index];
+      if (fromEvent) {
+        const intoEvent = slotOf(mine, events, index, fromEvent.kind);
+        copyInto(fromEvent, intoEvent);
+        events[index] = intoEvent;
+      }
+    }
+    events.length = count;
   },
   put: (out, value) => {
     const events = value[key];

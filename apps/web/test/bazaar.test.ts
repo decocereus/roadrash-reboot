@@ -58,7 +58,11 @@ const collapsed = (indices: Int32Array, id: number): boolean =>
 
 const rideTo = (world: World, s: number, x: number): THREE.Vector3 => {
   const chase = createChaseCamera();
-  chase.update(track, { air: 0, s, speed: 20, tuck: 0, x }, 1 / 60);
+  chase.update(
+    track,
+    { air: 0, s, seated: true, speed: 20, tuck: 0, x },
+    1 / 60
+  );
   world.follow(chase.camera, s);
   return chase.camera.position.clone();
 };

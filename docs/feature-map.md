@@ -30,11 +30,11 @@ Every TS, TSX, CSS and SQL file under `apps/`, `packages/`, `tools/` and `script
 - [Frame rate and quality](#frame-rate-and-quality): `frame-pacing`
 - [Market stalls and their crowd](#market-stalls-and-their-crowd): `bazaar`
 - [The roads](#the-roads): `roads`
+- [Dusk to night](#dusk-to-night): `time-of-day`
 - [Walkable bar lobby](#walkable-bar-lobby): `bar-lobby`
 
 ### Platform
 
-- [Madrid corridor and data credits](#madrid-corridor-and-data-credits): `madrid-corridor`
 - [Race simulation core](#race-simulation-core): `race-core`
 - [Race snapshots and the replay hash](#race-snapshots-and-the-replay-hash): `race-snapshot`
 - [Deterministic math and randomness](#deterministic-math-and-randomness): `deterministic-math`
@@ -83,7 +83,6 @@ Source files:
 - `tools/handling/src/acceptance.ts`
 - `tools/handling/src/bends.ts`
 - `tools/handling/src/course.ts`
-- `tools/handling/src/keyboard.ts`
 - `tools/handling/src/probe.ts`
 - `tools/handling/src/report.ts`
 - `tools/handling/src/steering.ts`
@@ -170,15 +169,17 @@ Same-way and oncoming cars in every lane, spawned from each road's traffic densi
 - Docs: [docs/architecture/tracks.md#tracks](architecture/tracks.md#tracks)
 - Verify: none yet
 - Perf: `sim.ticksPerSecond`, `sim.tick.p95`, `sim.tick.p99`, `sim.allocatedBytesPerTick`
-- Owns: `packages/sim/src/carrier.ts`, `packages/sim/src/carrier.test.ts`, `packages/sim/src/traffic.ts`, `packages/sim/src/lanes.test.ts`, `packages/sim/src/lanes-closing.test.ts`
+- Owns: `packages/sim/src/carrier.ts`, `packages/sim/src/carrier-roads.test.ts`, `packages/sim/src/carrier.test.ts`, `packages/sim/src/traffic.ts`, `packages/sim/src/lane-seats.ts`, `packages/sim/src/lanes.test.ts`, `packages/sim/src/lanes-closing.test.ts`
 
 Source files:
 
 - `packages/sim/src/carrier.ts`
+- `packages/sim/src/lane-seats.ts`
 - `packages/sim/src/traffic.ts`
 
 Test files:
 
+- `packages/sim/src/carrier-roads.test.ts`
 - `packages/sim/src/carrier.test.ts`
 - `packages/sim/src/lanes-closing.test.ts`
 - `packages/sim/src/lanes.test.ts`
@@ -192,7 +193,7 @@ Junctions, cross roads and pedestrian crossings a road declares, their lights, t
 - Docs: [docs/architecture/tracks.md#junctions-and-crossings](architecture/tracks.md#junctions-and-crossings), [docs/design/tracks.md#junctions-and-crossings](design/tracks.md#junctions-and-crossings)
 - Verify: [junctions.md](../.claude/skills/verify-rushline/features/junctions.md)
 - Perf: `render.calls.max`, `render.triangles.max`, `render.textures.max`, `roadLife.tick.p95`
-- Owns: `packages/track/src/crossings*.ts`, `packages/sim/src/signals*.ts`, `packages/sim/src/junction-traffic*.ts`, `packages/sim/src/cross-traffic*.ts`, `packages/track/src/walk-sites*.ts`, `packages/sim/src/pedestrians*.ts`, `apps/web/src/game/junctions.ts`, `apps/web/src/game/road-sheet.ts`, `apps/web/src/game/walker*.ts`, `apps/web/test/walker-*.ts`, `tools/perf/road-life.ts`, `tools/perf/src/node-road-life.ts`, `tools/perf/src/road-life.ts`
+- Owns: `packages/track/src/crossings*.ts`, `packages/sim/src/signals*.ts`, `packages/sim/src/junction-traffic*.ts`, `packages/sim/src/cross-traffic*.ts`, `packages/track/src/walk-sites*.ts`, `packages/sim/src/pedestrians*.ts`, `apps/web/src/game/junctions.ts`, `apps/web/src/game/road-sheet.ts`, `apps/web/src/game/walker*.ts`, `apps/web/test/walker-*.ts`, `apps/web/test/junction-*.ts`, `tools/perf/road-life.ts`, `tools/perf/src/node-road-life.ts`, `tools/perf/src/road-life.ts`
 
 Source files:
 
@@ -212,9 +213,11 @@ Source files:
 
 Test files:
 
+- `apps/web/test/junction-lamps.test.ts`
 - `apps/web/test/walker-asset.ts`
 - `apps/web/test/walker-clips.test.ts`
 - `apps/web/test/walker-model.test.ts`
+- `packages/sim/src/cross-traffic-box.test.ts`
 - `packages/sim/src/cross-traffic.test.ts`
 - `packages/sim/src/junction-traffic.test.ts`
 - `packages/sim/src/pedestrians.test.ts`
@@ -283,8 +286,8 @@ Source files:
 - `packages/sim/src/pilot-corners.ts`
 - `packages/sim/src/pilot-crossers.ts`
 - `packages/sim/src/pilot-forecast.ts`
-- `packages/sim/src/pilot-history.ts`
 - `packages/sim/src/pilot-jumps.ts`
+- `packages/sim/src/pilot-landing.ts`
 - `packages/sim/src/pilot-lines.ts`
 - `packages/sim/src/pilot-police.ts`
 - `packages/sim/src/pilot.ts`
@@ -297,7 +300,9 @@ Test files:
 - `apps/web/test/pilot-replay.test.ts`
 - `apps/web/test/pilot-replay.ts`
 - `packages/sim/src/pilot-cornering.test.ts`
-- `packages/sim/src/pilot-flight.test.ts`
+- `packages/sim/src/pilot-costs.test.ts`
+- `packages/sim/src/pilot-jumps.test.ts`
+- `packages/sim/src/pilot-landing.test.ts`
 - `packages/sim/src/pilot-traffic.test.ts`
 
 ### Bike and rider tables
@@ -315,6 +320,7 @@ Source files:
 
 - `packages/content/src/bikes.ts`
 - `packages/content/src/celebrities.ts`
+- `packages/content/src/palette.ts`
 - `packages/content/src/riders.ts`
 - `packages/content/src/rows.ts`
 - `packages/content/src/visuals.ts`
@@ -333,7 +339,7 @@ The sixteen ordinary rivals, the six celebrity rivals and two officers, their co
 - Docs: [docs/architecture/race-setup.md#race-setup-and-cast](architecture/race-setup.md#race-setup-and-cast), [docs/design/game-design.md#9-rival-cast](design/game-design.md#9-rival-cast), [docs/design/game-design.md#10-memory](design/game-design.md#10-memory)
 - Verify: [career.md](../.claude/skills/verify-rushline/features/career.md)
 - Perf: none yet
-- Owns: `packages/sim/src/cast.ts`, `packages/sim/src/palette.ts`, `packages/career/src/field.ts`, `packages/career/src/memory.ts`, `packages/career/src/lines.ts`, `packages/career/src/field-and-rivals.test.ts`
+- Owns: `packages/sim/src/cast.ts`, `packages/career/src/field.ts`, `packages/career/src/memory.ts`, `packages/career/src/lines.ts`, `packages/career/src/field-and-rivals.test.ts`
 
 Source files:
 
@@ -341,7 +347,6 @@ Source files:
 - `packages/career/src/lines.ts`
 - `packages/career/src/memory.ts`
 - `packages/sim/src/cast.ts`
-- `packages/sim/src/palette.ts`
 
 Test files:
 
@@ -405,7 +410,7 @@ Every screen React draws around a race: the first-visit card, the bar's Race, Ga
 - Docs: [docs/design/screens.md#flow](design/screens.md#flow), [docs/design/game-design.md#3-modes](design/game-design.md#3-modes), [DESIGN.md#components](../DESIGN.md#components)
 - Verify: [single-race.md](../.claude/skills/verify-rushline/features/single-race.md), [career.md](../.claude/skills/verify-rushline/features/career.md)
 - Perf: `bytes.route.root.gzip`, `bytes.route.root.raw`
-- Owns: `apps/web/src/components/screens/**`, `apps/web/test/escape-layers.test.ts`, `apps/web/test/hud-layout.test.tsx`, `apps/web/test/career-screens.test.tsx`, `apps/web/src/components/game-shell.tsx`, `apps/web/src/components/solo-door.tsx`, `apps/web/src/components/use-flow.ts`, `apps/web/src/navigation.ts`, `apps/web/test/navigation.test.ts`, `apps/web/test/welcome-navigation.test.ts`, `apps/web/test/navigation-tabs.test.ts`, `apps/web/test/navigation-walk.ts`, `apps/web/src/styles.css`, `apps/web/src/career/bike-stats.ts`, `apps/web/src/career/garage-stand.ts`, `apps/web/src/career/garage-stand.test.ts`, `apps/web/src/career/copy.ts`, `apps/web/src/career/flow.ts`, `apps/web/src/career/format.ts`
+- Owns: `apps/web/src/components/screens/**`, `apps/web/test/escape-layers.test.ts`, `apps/web/test/career-screens.test.tsx`, `apps/web/test/race-order.test.tsx`, `apps/web/src/components/game-shell.tsx`, `apps/web/src/components/solo-door.tsx`, `apps/web/src/components/use-flow.ts`, `apps/web/src/navigation.ts`, `apps/web/test/navigation.test.ts`, `apps/web/test/welcome-navigation.test.ts`, `apps/web/test/navigation-tabs.test.ts`, `apps/web/test/navigation-walk.ts`, `apps/web/src/styles.css`, `apps/web/src/career/bike-stats.ts`, `apps/web/src/career/garage-stand.ts`, `apps/web/src/career/garage-stand.test.ts`, `apps/web/src/career/copy.ts`, `apps/web/src/career/flow.ts`, `apps/web/src/career/format.ts`
 
 Source files:
 
@@ -420,12 +425,11 @@ Source files:
 - `apps/web/src/components/screens/escape-layers.ts`
 - `apps/web/src/components/screens/finish.tsx`
 - `apps/web/src/components/screens/garage-panel.tsx`
-- `apps/web/src/components/screens/hud-layout.ts`
 - `apps/web/src/components/screens/name-card.tsx`
 - `apps/web/src/components/screens/pause.tsx`
 - `apps/web/src/components/screens/race-hud.tsx`
+- `apps/web/src/components/screens/race-order.tsx`
 - `apps/web/src/components/screens/race-panel.tsx`
-- `apps/web/src/components/screens/race-tower.tsx`
 - `apps/web/src/components/screens/rejoin.tsx`
 - `apps/web/src/components/screens/results-panel.tsx`
 - `apps/web/src/components/screens/room-lobby.tsx`
@@ -441,37 +445,49 @@ Test files:
 - `apps/web/src/career/garage-stand.test.ts`
 - `apps/web/test/career-screens.test.tsx`
 - `apps/web/test/escape-layers.test.ts`
-- `apps/web/test/hud-layout.test.tsx`
 - `apps/web/test/navigation-tabs.test.ts`
 - `apps/web/test/navigation-walk.ts`
 - `apps/web/test/navigation.test.ts`
+- `apps/web/test/race-order.test.tsx`
 - `apps/web/test/welcome-navigation.test.ts`
 
 ### Race HUD and notices
 
-The race state the HUD shows and how often it is published: speed, gear, place, progress, the countdown, notices, the cop warning and the timing tower with each racer's interval to the rider ahead, read from the timing lines the race run and the room client keep beside the race; the React HUD screen and the tower sit with the menus.
+The race state the HUD shows and how often it is published: speed, gear, place, progress, the countdown, notices, the cop warning and the timing tower with each racer's interval to the rider ahead, read from the timing lines the race run and the room client keep beside the race. The tower is drawn inside the game canvas from a glyph atlas, after the colour grade, and the window it shows follows the layout rules in hud-layout.ts; the React HUD screen and the tower's offscreen screen-reader list sit with the menus.
 
 - Id: `hud`
-- Start: `apps/web/src/game/race-feedback.ts`, `apps/web/src/game/hud-tower.ts`, `packages/sim/src/timing.ts`
+- Start: `apps/web/src/game/race-feedback.ts`, `apps/web/src/game/hud-tower-pass.ts`, `packages/sim/src/timing.ts`
 - Docs: [docs/architecture/browser-client.md#browser-client](architecture/browser-client.md#browser-client), [docs/design/screens.md#6-race-hud](design/screens.md#6-race-hud), [docs/design/art-direction.md#hud-style](design/art-direction.md#hud-style), [DESIGN.md#speedometer](../DESIGN.md#speedometer)
 - Verify: [riding-and-fighting.md](../.claude/skills/verify-rushline/features/riding-and-fighting.md), [single-race.md](../.claude/skills/verify-rushline/features/single-race.md)
-- Perf: `timing.stamp.p95`, `sim.tick.p95`, `room.rollback.p95`
-- Owns: `apps/web/src/game/hud*.ts`, `apps/web/src/game/race-feedback.test.ts`, `apps/web/src/game/race-feedback.ts`, `apps/web/src/hud-feed.ts`, `apps/web/test/hud-cadence.test.ts`, `apps/web/test/race-tower.test.tsx`, `packages/sim/src/timing*.ts`
+- Perf: `timing.stamp.trimmedMean`, `sim.tick.p95`, `room.rollback.p95`
+- Owns: `apps/web/src/game/hud*.ts`, `apps/web/src/game/race-feedback.test.ts`, `apps/web/src/game/race-feedback.ts`, `apps/web/src/hud-feed.ts`, `apps/web/src/hud-layout.ts`, `apps/web/test/hud-cadence.test.ts`, `apps/web/test/hud-layout.test.ts`, `apps/web/test/hud-tower-rounding.test.ts`, `apps/web/test/timing-tower.test.ts`, `apps/web/test/tower-drawn.ts`, `apps/web/test/tower-pass-stubs.ts`, `apps/web/test/tower-pass.test.ts`, `apps/web/test/tower-publish-heap.test.ts`, `apps/web/test/tower-publish-heap.ts`, `apps/web/test/tower-ride.ts`, `packages/sim/src/timing*.ts`
 
 Source files:
 
 - `apps/web/src/game/hud-cadence.ts`
+- `apps/web/src/game/hud-tower-atlas.ts`
+- `apps/web/src/game/hud-tower-pass.ts`
+- `apps/web/src/game/hud-tower-quads.ts`
 - `apps/web/src/game/hud-tower.ts`
 - `apps/web/src/game/hud.ts`
 - `apps/web/src/game/race-feedback.ts`
 - `apps/web/src/hud-feed.ts`
+- `apps/web/src/hud-layout.ts`
 - `packages/sim/src/timing.ts`
 
 Test files:
 
 - `apps/web/src/game/race-feedback.test.ts`
 - `apps/web/test/hud-cadence.test.ts`
-- `apps/web/test/race-tower.test.tsx`
+- `apps/web/test/hud-layout.test.ts`
+- `apps/web/test/hud-tower-rounding.test.ts`
+- `apps/web/test/timing-tower.test.ts`
+- `apps/web/test/tower-drawn.ts`
+- `apps/web/test/tower-pass-stubs.ts`
+- `apps/web/test/tower-pass.test.ts`
+- `apps/web/test/tower-publish-heap.test.ts`
+- `apps/web/test/tower-publish-heap.ts`
+- `apps/web/test/tower-ride.ts`
 - `packages/sim/src/timing.test.ts`
 
 ### Chase camera
@@ -493,7 +509,7 @@ Test files: none
 
 ### Sound
 
-Every sound in the game from one module: the cue table written as data, rendered offline into buffers after the first input, the menus' interface sounds, the bar's footsteps, actions, door and room bed, the engine per bike class, wind, tyre scrub, four passing voices for the nearest riders and cars, and the race's one-shots, with effects volume and mute in the player's settings. `pnpm sound:audition` renders every cue to WAV and an audition page and fails on clipping or a cue out of range.
+Every sound in the game from one module: the cue table written as data and rendered into buffers after the first input, the menus' interface sounds, the bar's footsteps, actions and door, the three engine voices for the player and the nearest rider on each side, wind, tyre squeal, four passing voices for the nearest cars, and the race's one-shots, with effects volume and mute in the player's settings. `pnpm sound:audition` renders every cue and engine to WAV and an audition page and fails on clipping or a sound out of range.
 
 - Id: `audio`
 - Start: `apps/web/src/sound/sound.ts`, `apps/web/src/sound/recipes.ts`, `apps/web/src/sound/desk.ts`
@@ -505,13 +521,13 @@ Every sound in the game from one module: the cue table written as data, rendered
 Source files:
 
 - `apps/web/src/game/race-cues.ts`
-- `apps/web/src/sound/characters.ts`
 - `apps/web/src/sound/cues.ts`
 - `apps/web/src/sound/desk.ts`
-- `apps/web/src/sound/engine-control.ts`
-- `apps/web/src/sound/engine.ts`
 - `apps/web/src/sound/glide.ts`
 - `apps/web/src/sound/interface.ts`
+- `apps/web/src/sound/motor-controls.ts`
+- `apps/web/src/sound/motor-worklet.ts`
+- `apps/web/src/sound/motor.ts`
 - `apps/web/src/sound/passing.ts`
 - `apps/web/src/sound/race-mix.ts`
 - `apps/web/src/sound/recipes.ts`
@@ -529,6 +545,7 @@ Source files:
 
 Test files:
 
+- `apps/web/src/sound/motor.test.ts`
 - `apps/web/src/sound/passing.test.ts`
 - `apps/web/src/sound/race-mix.test.ts`
 - `apps/web/src/sound/sound.test.ts`
@@ -538,14 +555,14 @@ Test files:
 
 ### Roads, cities and scenery on screen
 
-The road, terrain, sky, city blocks, signs and roadside props drawn from the compiled track, in the look of each region, built in chunks around the player, and the clearance that hides a prop while the chase camera passes it. A plan that carries its own scenery gets a greybox instead: world-space ground under its grass or paved cover, grey blocks, flat water, grass patches and simple trees. The ring of mountains on the horizon stands behind open country and is left out of a city, whether that city is the kit's or a paved greybox.
+The road, terrain, sky, city blocks, signs and roadside props drawn from the compiled track, in the look of each region, built in chunks around the player, and the clearance that hides a prop while the chase camera passes it. The ring of mountains on the horizon stands behind open country and is left out of a city.
 
 - Id: `world`
 - Start: `apps/web/src/game/world.ts`, `apps/web/src/game/looks.ts`, `apps/web/src/game/city.ts`
 - Docs: [docs/architecture/browser-client.md#browser-client](architecture/browser-client.md#browser-client), [docs/design/art-direction.md#palette](design/art-direction.md#palette), [docs/design/art-direction.md#regions](design/art-direction.md#regions)
 - Verify: [roadside-clearance.md](../.claude/skills/verify-rushline/features/roadside-clearance.md)
 - Perf: `render.calls.max`, `render.triangles.max`, `render.textures.max`
-- Owns: `apps/web/src/game/world.ts`, `apps/web/src/game/city-blocks.ts`, `apps/web/src/game/road-strips.ts`, `apps/web/src/game/city.ts`, `apps/web/src/game/clearance.ts`, `apps/web/src/game/ground.ts`, `apps/web/src/game/greybox.ts`, `apps/web/src/game/roadside.ts`, `apps/web/src/game/looks.ts`, `apps/web/src/game/facade-texture.ts`, `apps/web/src/game/road-texture.ts`, `apps/web/src/game/shop-texture.ts`, `apps/web/src/game/sky-texture.ts`, `apps/web/src/game/sign-*.ts`, `apps/web/src/game/texture-canvas.ts`, `apps/web/test/roadside-clearance.test.ts`, `apps/web/test/road-districts.test.ts`
+- Owns: `apps/web/src/game/world.ts`, `apps/web/src/game/city-blocks.ts`, `apps/web/src/game/road-strips.ts`, `apps/web/src/game/city.ts`, `apps/web/src/game/clearance.ts`, `apps/web/src/game/ground.ts`, `apps/web/src/game/roadside.ts`, `apps/web/src/game/looks.ts`, `apps/web/src/game/facade-texture.ts`, `apps/web/src/game/road-texture.ts`, `apps/web/src/game/shop-texture.ts`, `apps/web/src/game/sign-*.ts`, `apps/web/src/game/texture-canvas.ts`, `apps/web/test/roadside-clearance.test.ts`, `apps/web/test/road-districts.test.ts`
 
 Source files:
 
@@ -553,7 +570,6 @@ Source files:
 - `apps/web/src/game/city.ts`
 - `apps/web/src/game/clearance.ts`
 - `apps/web/src/game/facade-texture.ts`
-- `apps/web/src/game/greybox.ts`
 - `apps/web/src/game/ground.ts`
 - `apps/web/src/game/looks.ts`
 - `apps/web/src/game/road-strips.ts`
@@ -562,7 +578,6 @@ Source files:
 - `apps/web/src/game/shop-texture.ts`
 - `apps/web/src/game/sign-atlas.ts`
 - `apps/web/src/game/sign-textures.ts`
-- `apps/web/src/game/sky-texture.ts`
 - `apps/web/src/game/texture-canvas.ts`
 - `apps/web/src/game/world.ts`
 
@@ -573,34 +588,45 @@ Test files:
 
 ### Riders, bikes and cars on screen
 
-The riders, bikes and traffic cars drawn from the race each frame: placement on the road, poses, punches and kicks, falls, weapons in hand, the painted celebrity figures, the `?as` and `?against` flags that dress riders in them and the wardrobe that holds the celebrity figures the race on screen wears, each maker's bike model, and the instanced fleet of cars.
+The riders, bikes and traffic cars drawn from the race each frame: placement on the road, poses, punches and kicks, falls, the walk, run and sprint on foot in the race and the bar, weapons in hand, the painted celebrity figures, the `?as` and `?against` flags that dress riders in them and the wardrobe that holds the celebrity figures the race on screen wears, each maker's bike model with the seat, grip and peg points every rider is fitted to, and the instanced fleet of cars.
 
 - Id: `riders-on-screen`
 - Start: `apps/web/src/game/rider-views.ts`, `apps/web/src/game/rider-figure.ts`, `apps/web/src/game/actors.ts`
 - Docs: [docs/architecture/browser-client.md#browser-client](architecture/browser-client.md#browser-client), [docs/design/art-direction.md#riders-and-bikes](design/art-direction.md#riders-and-bikes), [docs/design/art-direction.md#budget-and-build](design/art-direction.md#budget-and-build)
 - Verify: [riding-and-fighting.md](../.claude/skills/verify-rushline/features/riding-and-fighting.md)
 - Perf: `render.calls.max`, `render.triangles.max`, `render.textures.max`, `riders.cpu.p95`
-- Owns: `apps/web/src/game/actors.ts`, `apps/web/src/game/fleet.ts`, `apps/web/src/game/cross-car-pose.ts`, `apps/web/src/game/bike-models.ts`, `apps/web/test/actor-tables.test.ts`, `apps/web/test/bike-contact.ts`, `apps/web/test/figure-wear.test.ts`, `apps/web/test/figure-shadow.test.ts`, `apps/web/test/planted-hands.test.ts`, `apps/web/test/rider-shade.ts`, `apps/web/src/game/rider-*.ts`, `apps/web/src/game/figure-*.ts`
+- Owns: `apps/web/src/game/actors.ts`, `apps/web/src/game/fleet.ts`, `apps/web/src/game/shadow-reach.ts`, `apps/web/src/game/cross-car-pose.ts`, `apps/web/src/game/bike-*.ts`, `apps/web/test/actor-tables.test.ts`, `apps/web/test/bike-*.ts`, `apps/web/test/shadow-casters*.ts`, `apps/web/test/every-caster.ts`, `apps/web/test/*shadow-pass*.ts`, `apps/web/test/figure-*.ts`, `apps/web/test/planted-hands.test.ts`, `apps/web/test/rider-*.ts`, `apps/web/test/seat*.ts`, `apps/web/test/turned-from.test.ts`, `apps/web/test/shade-flats.ts`, `apps/web/src/game/rider-*.ts`, `apps/web/src/game/figure-*.ts`, `apps/web/src/game/gait.ts`, `apps/web/src/game/strider.ts`, `apps/web/src/game/foot-lock.ts`
 
 Source files:
 
 - `apps/web/src/game/actors.ts`
+- `apps/web/src/game/bike-deck.ts`
+- `apps/web/src/game/bike-fit.ts`
 - `apps/web/src/game/bike-models.ts`
+- `apps/web/src/game/bike-posture.ts`
 - `apps/web/src/game/cross-car-pose.ts`
 - `apps/web/src/game/figure-bounds.ts`
+- `apps/web/src/game/figure-chest.ts`
+- `apps/web/src/game/figure-contacts.ts`
 - `apps/web/src/game/figure-cycle.ts`
 - `apps/web/src/game/figure-ik.ts`
 - `apps/web/src/game/figure-pose.ts`
 - `apps/web/src/game/figure-rig.ts`
+- `apps/web/src/game/figure-seating.ts`
 - `apps/web/src/game/figure-wardrobe.ts`
 - `apps/web/src/game/figure-weapons.ts`
 - `apps/web/src/game/figure-wear.ts`
 - `apps/web/src/game/fleet.ts`
+- `apps/web/src/game/foot-lock.ts`
+- `apps/web/src/game/gait.ts`
 - `apps/web/src/game/rider-blocks.ts`
 - `apps/web/src/game/rider-drift.ts`
 - `apps/web/src/game/rider-fight.ts`
 - `apps/web/src/game/rider-figure.ts`
+- `apps/web/src/game/rider-moves.ts`
 - `apps/web/src/game/rider-views.ts`
+- `apps/web/src/game/shadow-reach.ts`
+- `apps/web/src/game/strider.ts`
 
 Test files:
 
@@ -608,10 +634,24 @@ Test files:
 - `apps/web/src/game/rider-fight.test.ts`
 - `apps/web/test/actor-tables.test.ts`
 - `apps/web/test/bike-contact.ts`
+- `apps/web/test/bike-posture.test.ts`
+- `apps/web/test/bike-shadow-pass.test.ts`
+- `apps/web/test/every-caster.ts`
 - `apps/web/test/figure-shadow.test.ts`
 - `apps/web/test/figure-wear.test.ts`
 - `apps/web/test/planted-hands.test.ts`
+- `apps/web/test/rider-clearance.test.ts`
+- `apps/web/test/rider-gait.test.ts`
+- `apps/web/test/rider-poses.test.ts`
 - `apps/web/test/rider-shade.ts`
+- `apps/web/test/seated-callers.test.ts`
+- `apps/web/test/seated-contacts.ts`
+- `apps/web/test/seating.ts`
+- `apps/web/test/shade-flats.ts`
+- `apps/web/test/shadow-casters.test.ts`
+- `apps/web/test/shadow-casters.ts`
+- `apps/web/test/shadow-pass.ts`
+- `apps/web/test/turned-from.test.ts`
 
 ### Frame rate and quality
 
@@ -664,30 +704,21 @@ Test files:
 
 ### The roads
 
-The roads and their regions: each road's sections, crests, truck starts, roadblock spots, the chevron runs that the riding-speed audit writes for the bends a rider has to brake for, and the blocks that levels 2 to 5 add. Also the two generated Madrid stretches, the Casa de Campo hook and Puerta de Alcalá into Gran Vía, development-only greyboxes outside the career. `pnpm road:test` races the bots to judge a road.
+The roads and their regions: each road's sections, crests, truck starts, roadblock spots, the chevron runs that the riding-speed audit writes for the bends a rider has to brake for, and the blocks that levels 2 to 5 add. `pnpm road:test` races the bots to judge a road.
 
 - Id: `roads`
 - Start: `packages/track/src/tracks/slag-row.ts`, `packages/track/src/regions.ts`, `packages/sim/src/corner-warnings.ts`
 - Docs: [docs/architecture/tracks.md#tracks](architecture/tracks.md#tracks), [docs/design/tracks.md#summary](design/tracks.md#summary)
 - Verify: none yet
 - Perf: none yet
-- Owns: `packages/track/src/tracks/**`, `packages/track/src/regions.ts`, `packages/track/src/roads.test.ts`, `packages/track/src/stretches.ts`, `packages/track/src/chevron-runs.ts`, `packages/sim/src/corner-warnings.ts`, `packages/sim/src/corner-warnings.test.ts`, `tools/road-test/**`
+- Owns: `packages/track/src/tracks/**`, `packages/track/src/regions.ts`, `packages/track/src/roads.test.ts`, `packages/track/src/chevron-runs.ts`, `packages/sim/src/corner-warnings.ts`, `packages/sim/src/corner-warnings.test.ts`, `tools/road-test/**`
 
 Source files:
 
 - `packages/sim/src/corner-warnings.ts`
 - `packages/track/src/chevron-runs.ts`
 - `packages/track/src/regions.ts`
-- `packages/track/src/stretches.ts`
 - `packages/track/src/tracks/breakwater-run.ts`
-- `packages/track/src/tracks/madrid-gran-via-blocks-1.ts`
-- `packages/track/src/tracks/madrid-gran-via-blocks-2.ts`
-- `packages/track/src/tracks/madrid-gran-via-blocks-3.ts`
-- `packages/track/src/tracks/madrid-gran-via-scenery.ts`
-- `packages/track/src/tracks/madrid-gran-via.ts`
-- `packages/track/src/tracks/madrid-hook-blocks-1.ts`
-- `packages/track/src/tracks/madrid-hook-scenery.ts`
-- `packages/track/src/tracks/madrid-hook.ts`
 - `packages/track/src/tracks/ridge-road.ts`
 - `packages/track/src/tracks/slag-row.ts`
 - `tools/road-test/road-test.ts`
@@ -704,6 +735,28 @@ Test files:
 - `tools/road-test/test/road-test.test.ts`
 - `tools/road-test/test/variant-plan.ts`
 
+### Dusk to night
+
+Dusk to night over a race: each look's later hours at shares of the road's nightTick, the sky clock that turns the race tick into one blended hour, the sky shader's gradient, sun, moon, stars and clouds, and lightRace, which steps the world's light and the grade when the hour moves. `?hour=<0..1>` pins it in a development build.
+
+- Id: `time-of-day`
+- Start: `apps/web/src/game/sky-clock.ts`, `apps/web/src/game/sky.ts`
+- Docs: [docs/architecture/browser-client.md#browser-client](architecture/browser-client.md#browser-client), [docs/design/art-direction.md#region-skies](design/art-direction.md#region-skies)
+- Verify: [time-of-day.md](../.claude/skills/verify-rushline/features/time-of-day.md)
+- Perf: `render.calls.max`, `render.triangles.max`, `render.textures.max`, `world.cpu.p95`
+- Owns: `apps/web/src/game/sky*.ts`, `apps/web/test/sky-*.ts`, `apps/web/test/world-light.test.ts`
+
+Source files:
+
+- `apps/web/src/game/sky-clock.ts`
+- `apps/web/src/game/sky.ts`
+
+Test files:
+
+- `apps/web/test/sky-clock.test.ts`
+- `apps/web/test/sky-last.ts`
+- `apps/web/test/world-light.test.ts`
+
 ### Walkable bar lobby
 
 The walkable bar is the game's home: one scene that stays up through home, the queue, invites and the lobby, with the movement rules and floor in the simulation package, three saved cameras, greet, shove, sit and pose, the hidden bike, the stand-in cast with no room and the door cutscene when a lobby starts.
@@ -713,7 +766,7 @@ The walkable bar is the game's home: one scene that stays up through home, the q
 - Docs: [docs/architecture/browser-client.md#the-bar-lobby](architecture/browser-client.md#the-bar-lobby)
 - Verify: [walkable-bar.md](../.claude/skills/verify-rushline/features/walkable-bar.md)
 - Perf: `bar.frame.interval.p50`, `bar.frame.interval.p95`, `bar.frame.interval.p99`, `bar.frame.missedFraction`, `bar.render.calls.max`, `bar.render.triangles.max`, `lobby.tick.p95`
-- Owns: `apps/web/src/bar-view.ts`, `apps/web/src/components/bar-*.tsx`, `apps/web/src/game/bar*.ts`, `apps/web/src/routes/bar.tsx`, `packages/sim/src/lobby*.ts`, `tools/perf/lobby.ts`, `tools/perf/src/lobby-bench.ts`, `tools/perf/src/node-lobby.ts`
+- Owns: `apps/web/src/bar-view.ts`, `apps/web/src/components/bar-*.tsx`, `apps/web/src/game/bar*.ts`, `apps/web/src/routes/bar.tsx`, `apps/web/test/bar-stool.test.ts`, `apps/web/test/stool-sitter.test.ts`, `packages/sim/src/lobby*.ts`, `tools/perf/lobby.ts`, `tools/perf/src/lobby-bench.ts`, `tools/perf/src/node-lobby.ts`
 
 Source files:
 
@@ -729,6 +782,7 @@ Source files:
 - `apps/web/src/game/bar-light.ts`
 - `apps/web/src/game/bar-members.ts`
 - `apps/web/src/game/bar-outside.ts`
+- `apps/web/src/game/bar-pins.ts`
 - `apps/web/src/game/bar-player.ts`
 - `apps/web/src/game/bar-pools.ts`
 - `apps/web/src/game/bar-poses.ts`
@@ -738,6 +792,7 @@ Source files:
 - `apps/web/src/game/bar-sounds.ts`
 - `apps/web/src/game/bar-speech.ts`
 - `apps/web/src/game/bar-stand.ts`
+- `apps/web/src/game/bar-stool.ts`
 - `apps/web/src/game/bar-tags.ts`
 - `apps/web/src/game/bar-walker.ts`
 - `apps/web/src/game/bar.ts`
@@ -755,53 +810,11 @@ Test files:
 - `apps/web/src/game/bar-members.test.ts`
 - `apps/web/src/game/bar-player.test.ts`
 - `apps/web/src/game/bar-sounds.test.ts`
+- `apps/web/test/bar-stool.test.ts`
+- `apps/web/test/stool-sitter.test.ts`
 - `packages/sim/src/lobby.test.ts`
 
 ## Platform
-
-### Madrid corridor and data credits
-
-Pinned, permissively licensed Madrid source data, the offline corridor generator, its connectivity checks, the fitter that turns the corridor centreline into track pieces under a radius limit with slower places, the one builder that writes each stretch's plan with its grade, blocks, landmark massing and ground cover, and the public data credits page. The Casa de Campo hook and the Puerta de Alcalá into Gran Vía stretch ride through development URLs.
-
-- Id: `madrid-corridor`
-- Start: `tools/madrid/generate.ts`, `tools/madrid/stretch.ts`, `apps/web/src/routes/credits.tsx`
-- Docs: [docs/madrid-corridor.md#route-and-coordinates](madrid-corridor.md#route-and-coordinates), [docs/madrid-corridor.md#fitting-track-pieces](madrid-corridor.md#fitting-track-pieces), [docs/madrid-corridor.md#casa-de-campo-hook](madrid-corridor.md#casa-de-campo-hook), [docs/madrid-corridor.md#puerta-de-alcalá-into-gran-vía](madrid-corridor.md#puerta-de-alcalá-into-gran-vía)
-- Verify: [credits.md](../.claude/skills/verify-rushline/features/credits.md), [madrid-gran-via.md](../.claude/skills/verify-rushline/features/madrid-gran-via.md), [madrid-hook.md](../.claude/skills/verify-rushline/features/madrid-hook.md)
-- Perf: none yet
-- Owns: `tools/madrid/**`, `packages/track/src/madrid-*.ts`, `packages/sim/src/madrid-stretches.test.ts`, `apps/web/test/madrid-*.test.ts`, `apps/web/src/routes/credits.tsx`
-
-Source files:
-
-- `apps/web/src/routes/credits.tsx`
-- `packages/track/src/madrid-corridor.ts`
-- `packages/track/src/madrid-schema.ts`
-- `packages/track/src/madrid-sources.ts`
-- `tools/madrid/fit.ts`
-- `tools/madrid/generate.ts`
-- `tools/madrid/src/acquire.ts`
-- `tools/madrid/src/context.ts`
-- `tools/madrid/src/elevation.ts`
-- `tools/madrid/src/fit-system.ts`
-- `tools/madrid/src/fit.ts`
-- `tools/madrid/src/geometry.ts`
-- `tools/madrid/src/grade.ts`
-- `tools/madrid/src/preview.ts`
-- `tools/madrid/src/roads.ts`
-- `tools/madrid/src/scene.ts`
-- `tools/madrid/src/schema.ts`
-- `tools/madrid/src/settings.ts`
-- `tools/madrid/src/smoothness.ts`
-- `tools/madrid/src/stretch.ts`
-- `tools/madrid/stretch.ts`
-
-Test files:
-
-- `apps/web/test/madrid-camera.test.ts`
-- `apps/web/test/madrid-scenery.test.ts`
-- `packages/sim/src/madrid-stretches.test.ts`
-- `tools/madrid/test/corridor.test.ts`
-- `tools/madrid/test/fit.test.ts`
-- `tools/madrid/test/stretch.test.ts`
 
 ### Race simulation core
 
@@ -853,7 +866,6 @@ Source files:
 - `tools/perf/src/node-snapshot.ts`
 - `tools/replay/engines.ts`
 - `tools/replay/src/engines.ts`
-- `tools/replay/src/replay-failed.ts`
 
 Test files:
 
@@ -921,10 +933,11 @@ Test files:
 - Docs: [docs/architecture/browser-client.md#browser-client](architecture/browser-client.md#browser-client), [docs/standards/renderer.md#keep-each-module-to-its-job](standards/renderer.md#keep-each-module-to-its-job), [docs/standards/renderer.md#upload-and-sort-only-what-the-frame-needs](standards/renderer.md#upload-and-sort-only-what-the-frame-needs), [docs/errors.md#shader-preparation](errors.md#shader-preparation)
 - Verify: [single-race.md](../.claude/skills/verify-rushline/features/single-race.md)
 - Perf: `bytes.game.gzip`, `bytes.game.raw`, `bytes.game.incremental.gzip`, `bytes.game.incremental.raw`, `render.programs.max`
-- Owns: `apps/web/src/game/game.ts`, `apps/web/src/game/frame-loop.ts`, `apps/web/src/game/fixed-tick.ts`, `apps/web/src/game/scene-lifecycle.ts`, `apps/web/src/game/staging.ts`, `apps/web/src/game/preparation.ts`, `apps/web/src/game/post.ts`, `apps/web/src/game/cel.ts`, `apps/web/src/game/dispose.ts`, `apps/web/src/game/meshes.ts`, `apps/web/src/game/uploads.ts`, `apps/web/test/fixed-tick.test.ts`, `apps/web/test/preparation.test.ts`, `apps/web/test/canvas-stub.ts`, `apps/web/test/renderer-lifecycle*.ts`, `apps/web/test/outline-sides.ts`, `apps/web/test/hosts.ts`
+- Owns: `apps/web/src/game/canvas-host.ts`, `apps/web/src/game/game.ts`, `apps/web/src/game/frame-loop.ts`, `apps/web/src/game/fixed-tick.ts`, `apps/web/src/game/scene-lifecycle.ts`, `apps/web/src/game/staging.ts`, `apps/web/src/game/preparation.ts`, `apps/web/src/game/post.ts`, `apps/web/src/game/cel.ts`, `apps/web/src/game/dispose.ts`, `apps/web/src/game/meshes.ts`, `apps/web/src/game/uploads.ts`, `apps/web/test/fixed-tick.test.ts`, `apps/web/test/preparation.test.ts`, `apps/web/test/canvas-stub.ts`, `apps/web/test/renderer-lifecycle*.ts`, `apps/web/test/outline-sides.ts`, `apps/web/test/hosts.ts`
 
 Source files:
 
+- `apps/web/src/game/canvas-host.ts`
 - `apps/web/src/game/cel.ts`
 - `apps/web/src/game/dispose.ts`
 - `apps/web/src/game/fixed-tick.ts`
@@ -945,6 +958,8 @@ Test files:
 - `apps/web/test/outline-sides.ts`
 - `apps/web/test/preparation.test.ts`
 - `apps/web/test/renderer-lifecycle-build.test.ts`
+- `apps/web/test/renderer-lifecycle-glow.test.ts`
+- `apps/web/test/renderer-lifecycle-owners.ts`
 - `apps/web/test/renderer-lifecycle.test.ts`
 - `apps/web/test/renderer-lifecycle.ts`
 
@@ -957,7 +972,7 @@ Booting the game module with a dynamic import, downloading and decoding the nine
 - Docs: [docs/architecture/browser-client.md#browser-client](architecture/browser-client.md#browser-client), [docs/errors.md#asset-loading](errors.md#asset-loading)
 - Verify: [frame-rate.md](../.claude/skills/verify-rushline/features/frame-rate.md)
 - Perf: none yet
-- Owns: `apps/web/src/asset-*.ts`, `apps/web/src/assets/load.ts`, `apps/web/src/assets/model-*.ts`, `apps/web/src/assets/font-readiness-failed.ts`, `apps/web/src/game/assets.ts`, `apps/web/src/game/model-slots.ts`, `apps/web/test/asset-load.test.ts`, `apps/web/test/celebrity-load.test.ts`, `apps/web/test/model-slots.test.ts`, `apps/web/test/node-images.ts`, `apps/web/test/pinned-assets.ts`
+- Owns: `apps/web/src/asset-*.ts`, `apps/web/src/assets/load.ts`, `apps/web/src/assets/model-*.ts`, `apps/web/src/assets/font-readiness-failed.ts`, `apps/web/src/game/assets.ts`, `apps/web/src/game/model-slots.ts`, `apps/web/test/asset-load.test.ts`, `apps/web/test/asset-parsing.ts`, `apps/web/test/fake-bike.ts`, `apps/web/test/asset-summary.ts`, `apps/web/test/celebrity-load.test.ts`, `apps/web/test/model-slots.test.ts`, `apps/web/test/node-images.ts`, `apps/web/test/pinned-assets.ts`
 
 Source files:
 
@@ -975,7 +990,10 @@ Source files:
 Test files:
 
 - `apps/web/test/asset-load.test.ts`
+- `apps/web/test/asset-parsing.ts`
+- `apps/web/test/asset-summary.ts`
 - `apps/web/test/celebrity-load.test.ts`
+- `apps/web/test/fake-bike.ts`
 - `apps/web/test/model-slots.test.ts`
 - `apps/web/test/node-images.ts`
 - `apps/web/test/pinned-assets.ts`
@@ -995,7 +1013,6 @@ Source files:
 
 - `apps/web/src/assets/art.ts`
 - `apps/web/src/routes/art/$key.ts`
-- `apps/web/src/server/art-read-failed.ts`
 - `apps/web/src/server/art.ts`
 - `scripts/check-art.ts`
 - `tools/art/pull.ts`
@@ -1044,7 +1061,6 @@ Writing and reading the career save: the versioned schema and its checks, the br
 
 Source files:
 
-- `apps/web/src/career/save-storage-error.ts`
 - `apps/web/src/career/save-storage.ts`
 - `apps/web/src/career/save.ts`
 - `packages/career/src/save-invariants.ts`
@@ -1113,7 +1129,6 @@ Source files:
 - `apps/web/src/diagnostics/recorder.ts`
 - `apps/web/src/diagnostics/settings.ts`
 - `apps/web/src/diagnostics/upload/delivery.ts`
-- `apps/web/src/diagnostics/upload/failure.ts`
 - `apps/web/src/diagnostics/upload/worker.ts`
 - `apps/web/src/diagnostics/uploader-runtime.ts`
 - `apps/web/src/diagnostics/uploader.ts`
@@ -1248,19 +1263,14 @@ The table of what differs per machine, the bench queue that books a machine's tu
 Source files:
 
 - `packages/devtools/src/analysis.ts`
-- `packages/devtools/src/bench-busy.ts`
 - `packages/devtools/src/bench-queue.ts`
 - `packages/devtools/src/bench-turn.ts`
-- `packages/devtools/src/browser-error.ts`
 - `packages/devtools/src/browser-host.ts`
-- `packages/devtools/src/cdp-error.ts`
-- `packages/devtools/src/cdp-protocol.ts`
 - `packages/devtools/src/cdp.ts`
 - `packages/devtools/src/chrome.ts`
 - `packages/devtools/src/claim.ts`
 - `packages/devtools/src/cleanup.ts`
 - `packages/devtools/src/deadline.ts`
-- `packages/devtools/src/desktop-error.ts`
 - `packages/devtools/src/desktop.ts`
 - `packages/devtools/src/process-error.ts`
 - `packages/devtools/src/process.ts`
@@ -1324,7 +1334,7 @@ Test files:
 - Docs: [docs/observability.md#frame-profiles](observability.md#frame-profiles), [docs/standards/tooling.md#the-checks](standards/tooling.md#the-checks)
 - Verify: [frame-rate.md](../.claude/skills/verify-rushline/features/frame-rate.md)
 - Perf: none yet
-- Owns: `tools/perf/gate.ts`, `tools/perf/gpu.ts`, `tools/perf/measure.ts`, `tools/perf/node.ts`, `tools/perf/room.ts`, `tools/perf/src/approved.ts`, `tools/perf/src/baseline.ts`, `tools/perf/src/budgets.ts`, `tools/perf/src/build.ts`, `tools/perf/src/config-invalid.ts`, `tools/perf/src/evaluate.ts`, `tools/perf/src/load.ts`, `tools/perf/src/gate.ts`, `tools/perf/src/glb-textures.ts`, `tools/perf/src/gpu*.ts`, `tools/perf/src/measure*.ts`, `tools/perf/src/node.ts`, `tools/perf/src/node-lane*.ts`, `tools/perf/src/node-room.ts`, `tools/perf/src/result.ts`, `tools/perf/src/scenarios.ts`, `tools/perf/src/select.ts`, `tools/perf/src/sides.ts`, `tools/perf/test/bench-queue*.ts`, `tools/perf/test/load.test.ts`, `tools/perf/test/check.test.ts`, `tools/perf/test/evaluate.test.ts`, `tools/perf/test/fixture-build.ts`, `tools/perf/test/gate.test.ts`, `tools/perf/test/gpu-page.test.ts`, `tools/perf/test/gpu.test.ts`, `tools/perf/test/measure-page.test.ts`, `tools/perf/test/red-cases.ts`
+- Owns: `tools/perf/gate.ts`, `tools/perf/gpu.ts`, `tools/perf/measure.ts`, `tools/perf/node.ts`, `tools/perf/record.ts`, `tools/perf/room.ts`, `tools/perf/src/approved.ts`, `tools/perf/src/baseline.ts`, `tools/perf/src/budgets.ts`, `tools/perf/src/build.ts`, `tools/perf/src/config-invalid.ts`, `tools/perf/src/evaluate.ts`, `tools/perf/src/load.ts`, `tools/perf/src/gate.ts`, `tools/perf/src/glb-textures.ts`, `tools/perf/src/gpu*.ts`, `tools/perf/src/measure*.ts`, `tools/perf/src/node.ts`, `tools/perf/src/node-lane*.ts`, `tools/perf/src/node-room.ts`, `tools/perf/src/protocol.ts`, `tools/perf/src/record.ts`, `tools/perf/src/recorded.ts`, `tools/perf/src/result.ts`, `tools/perf/src/scenarios.ts`, `tools/perf/src/select.ts`, `tools/perf/src/sides.ts`, `tools/perf/test/bench-queue*.ts`, `tools/perf/test/budget-verdicts.test.ts`, `tools/perf/test/load.test.ts`, `tools/perf/test/check.test.ts`, `tools/perf/test/evaluate.test.ts`, `tools/perf/test/fixture-build.ts`, `tools/perf/test/gate.test.ts`, `tools/perf/test/gpu-clock.test.ts`, `tools/perf/test/gpu-fixture.ts`, `tools/perf/test/gpu-page.test.ts`, `tools/perf/test/gpu-observe.test.ts`, `tools/perf/test/gpu-park.test.ts`, `tools/perf/test/gpu-parts.test.ts`, `tools/perf/test/gpu.test.ts`, `tools/perf/test/measure-page.test.ts`, `tools/perf/test/red-cases.ts`, `tools/perf/test/recorded-guard.test.ts`, `tools/perf/test/side-a-missing.test.ts`, `tools/perf/test/steady.test.ts`
 
 Source files:
 
@@ -1332,6 +1342,7 @@ Source files:
 - `tools/perf/gpu.ts`
 - `tools/perf/measure.ts`
 - `tools/perf/node.ts`
+- `tools/perf/record.ts`
 - `tools/perf/room.ts`
 - `tools/perf/src/approved.ts`
 - `tools/perf/src/baseline.ts`
@@ -1343,9 +1354,12 @@ Source files:
 - `tools/perf/src/glb-textures.ts`
 - `tools/perf/src/gpu-bar-capture.ts`
 - `tools/perf/src/gpu-bar.ts`
+- `tools/perf/src/gpu-clock.ts`
 - `tools/perf/src/gpu-frame-reads.ts`
 - `tools/perf/src/gpu-frames.ts`
 - `tools/perf/src/gpu-rv.ts`
+- `tools/perf/src/gpu-sample.ts`
+- `tools/perf/src/gpu-states.ts`
 - `tools/perf/src/gpu.ts`
 - `tools/perf/src/load.ts`
 - `tools/perf/src/measure-model.ts`
@@ -1354,10 +1368,14 @@ Source files:
 - `tools/perf/src/measure-report.ts`
 - `tools/perf/src/measure.ts`
 - `tools/perf/src/measurement-failed.ts`
+- `tools/perf/src/node-lane-room.ts`
 - `tools/perf/src/node-lane-side-b.ts`
 - `tools/perf/src/node-lane.ts`
 - `tools/perf/src/node-room.ts`
 - `tools/perf/src/node.ts`
+- `tools/perf/src/protocol.ts`
+- `tools/perf/src/record.ts`
+- `tools/perf/src/recorded.ts`
 - `tools/perf/src/result.ts`
 - `tools/perf/src/scenarios.ts`
 - `tools/perf/src/select.ts`
@@ -1365,19 +1383,30 @@ Source files:
 
 Test files:
 
+- `tools/perf/test/bench-queue-env.test.ts`
+- `tools/perf/test/bench-queue-env.ts`
 - `tools/perf/test/bench-queue-race.test.ts`
 - `tools/perf/test/bench-queue-rules.test.ts`
 - `tools/perf/test/bench-queue-worker.ts`
 - `tools/perf/test/bench-queue.test.ts`
+- `tools/perf/test/budget-verdicts.test.ts`
 - `tools/perf/test/check.test.ts`
 - `tools/perf/test/evaluate.test.ts`
 - `tools/perf/test/fixture-build.ts`
 - `tools/perf/test/gate.test.ts`
+- `tools/perf/test/gpu-clock.test.ts`
+- `tools/perf/test/gpu-fixture.ts`
+- `tools/perf/test/gpu-observe.test.ts`
 - `tools/perf/test/gpu-page.test.ts`
+- `tools/perf/test/gpu-park.test.ts`
+- `tools/perf/test/gpu-parts.test.ts`
 - `tools/perf/test/gpu.test.ts`
 - `tools/perf/test/load.test.ts`
 - `tools/perf/test/measure-page.test.ts`
+- `tools/perf/test/recorded-guard.test.ts`
 - `tools/perf/test/red-cases.ts`
+- `tools/perf/test/side-a-missing.test.ts`
+- `tools/perf/test/steady.test.ts`
 
 ### Lint plugins
 
@@ -1425,6 +1454,7 @@ Source files:
 - `tools/oxlint/rushline/rules/no-entries-loop.ts`
 - `tools/oxlint/rushline/rules/no-floating-effect.ts`
 - `tools/oxlint/rushline/rules/no-hot-allocation.ts`
+- `tools/oxlint/rushline/rules/no-inline-codec.ts`
 - `tools/oxlint/rushline/rules/no-inline-schema-compile.ts`
 - `tools/oxlint/rushline/rules/no-manual-effect-error-tag.ts`
 - `tools/oxlint/rushline/rules/no-manual-tag-comparison.ts`
@@ -1433,14 +1463,18 @@ Source files:
 - `tools/oxlint/rushline/rules/no-page-move.ts`
 - `tools/oxlint/rushline/rules/no-promise.ts`
 - `tools/oxlint/rushline/rules/no-service-constructor-imports.ts`
+- `tools/oxlint/rushline/rules/no-spread-extrema.ts`
 - `tools/oxlint/rushline/rules/no-swallowed-failure.ts`
 - `tools/oxlint/rushline/rules/no-top-level-await.ts`
+- `tools/oxlint/rushline/rules/no-unbounded-request-body.ts`
+- `tools/oxlint/rushline/rules/no-unguarded-kill.ts`
 - `tools/oxlint/rushline/rules/numeric-draw-sort.ts`
 - `tools/oxlint/rushline/rules/player-copy.ts`
 - `tools/oxlint/rushline/rules/prefer-catch-tags.ts`
 - `tools/oxlint/rushline/rules/prefer-effect-fn.ts`
 - `tools/oxlint/rushline/rules/prefer-effect-match.ts`
 - `tools/oxlint/rushline/rules/ranged-buffer-upload.ts`
+- `tools/oxlint/rushline/rules/require-little-endian.ts`
 - `tools/oxlint/rushline/rules/require-nul-file-list.ts`
 - `tools/oxlint/rushline/rules/require-suppression-reason.ts`
 - `tools/oxlint/rushline/rules/require-wrapped-cause.ts`
@@ -1471,12 +1505,17 @@ Test files:
 - `tools/oxlint/test/no-distance-hide.test.ts`
 - `tools/oxlint/test/no-entries-loop.test.ts`
 - `tools/oxlint/test/no-hot-allocation.test.ts`
+- `tools/oxlint/test/no-inline-codec.test.ts`
 - `tools/oxlint/test/no-page-move.test.ts`
+- `tools/oxlint/test/no-spread-extrema.test.ts`
 - `tools/oxlint/test/no-top-level-await.test.ts`
+- `tools/oxlint/test/no-unbounded-request-body.test.ts`
+- `tools/oxlint/test/no-unguarded-kill.test.ts`
 - `tools/oxlint/test/numeric-draw-sort.test.ts`
 - `tools/oxlint/test/player-copy.test.ts`
 - `tools/oxlint/test/ranged-buffer-upload.test.ts`
 - `tools/oxlint/test/reflect.test.ts`
+- `tools/oxlint/test/require-little-endian.test.ts`
 - `tools/oxlint/test/require-nul-file-list.test.ts`
 - `tools/oxlint/test/rider-by-id.test.ts`
 - `tools/oxlint/test/setup.ts`
@@ -1522,6 +1561,7 @@ Source files:
 - `scripts/room-features.ts`
 - `scripts/rule-ledger.ts`
 - `scripts/rule-routes.ts`
+- `scripts/screen-features.ts`
 - `scripts/session-features.ts`
 - `scripts/setup-effect-reference.ts`
 - `scripts/stale-checkout.ts`
@@ -1547,8 +1587,8 @@ The race room's rules: the setup that seats up to eight humans with pacing off, 
 - Start: `apps/rooms/src/host.ts`, `apps/rooms/src/lobby.ts`, `packages/sim/src/room.ts`
 - Docs: [docs/architecture/race-rooms.md#race-rooms](architecture/race-rooms.md#race-rooms), [docs/standards/simulation.md#keep-the-simulation-deterministic](standards/simulation.md#keep-the-simulation-deterministic), [docs/design/game-design.md#12-multiplayer](design/game-design.md#12-multiplayer)
 - Verify: [race-room.md](../.claude/skills/verify-rushline/features/race-room.md), [netcode-compare.md](../.claude/skills/verify-rushline/features/netcode-compare.md)
-- Perf: `room.tick.p95`, `room.confirm.p95`, `room.rollback.p95`, `room.checkpoint.p95`, `room.allocatedBytesPerTick`, `room.client.allocatedBytesPerTick`, `room.frame.allocatedBytesPerTick`
-- Owns: `packages/sim/src/room*.ts`, `packages/career/src/room-race*.ts`, `apps/rooms/**`, `scripts/rooms-build.test.ts`, `scripts/sim-fingerprint.test.ts`, `apps/web/src/components/guest-name.ts`, `apps/web/test/member-key.test.ts`, `apps/web/test/member-rows.test.tsx`, `apps/web/test/rejoin-cards.test.tsx`, `apps/web/src/components/room-lobby.tsx`, `apps/web/src/components/room-race-screens.tsx`, `apps/web/src/components/use-handoff.ts`, `apps/web/src/prepare-outcome.ts`, `apps/web/src/race-handoff.ts`, `apps/web/src/room-handoff.ts`, `apps/web/test/prepare-outcome.test.ts`, `apps/web/test/race-handoff.test.ts`, `apps/web/test/room-boot-failure.test.tsx`, `apps/web/test/room-limited.test.tsx`, `apps/web/test/finding-riders.test.tsx`, `apps/web/test/room-address.test.ts`, `apps/web/test/room-navigation.test.ts`, `apps/web/test/room-run-stub.ts`, `apps/web/src/components/room-url.ts`, `apps/web/src/components/room-preview.ts`, `apps/web/test/room-preview.test.ts`, `apps/web/test/room-pacing.test.ts`, `apps/web/test/room-screen.test.ts`, `tools/rooms/**`
+- Perf: `room.tick.p95`, `room.confirm.p95`, `room.rollback.p95`, `room.checkpoint.p50`, `room.allocatedBytesPerTick`, `room.client.allocatedBytesPerTick`, `room.frame.allocatedBytesPerTick`
+- Owns: `packages/sim/src/room*.ts`, `packages/career/src/room-race*.ts`, `apps/rooms/**`, `scripts/rooms-build.test.ts`, `scripts/sim-fingerprint.test.ts`, `apps/web/src/components/guest-name.ts`, `apps/web/test/member-key.test.ts`, `apps/web/test/member-rows.test.tsx`, `apps/web/test/rejoin-cards.test.tsx`, `apps/web/src/components/room-lobby.tsx`, `apps/web/src/components/room-race-screens.tsx`, `apps/web/src/components/use-handoff.ts`, `apps/web/src/prepare-outcome.ts`, `apps/web/src/race-handoff.ts`, `apps/web/src/room-handoff.ts`, `apps/web/test/race-handoff.test.ts`, `apps/web/test/room-boot-failure.test.tsx`, `apps/web/test/room-limited.test.tsx`, `apps/web/test/finding-riders.test.tsx`, `apps/web/test/room-address.test.ts`, `apps/web/test/room-navigation.test.ts`, `apps/web/test/room-run-stub.ts`, `apps/web/src/components/room-url.ts`, `apps/web/src/components/room-preview.ts`, `apps/web/test/room-preview.test.ts`, `apps/web/test/room-pacing.test.ts`, `apps/web/test/room-screen.test.ts`, `tools/rooms/**`
 
 Source files:
 
@@ -1565,7 +1605,6 @@ Source files:
 - `apps/rooms/src/lobby.ts`
 - `apps/rooms/src/manifest.ts`
 - `apps/rooms/src/messages.ts`
-- `apps/rooms/src/not-web-socket.ts`
 - `apps/rooms/src/notes.ts`
 - `apps/rooms/src/present.ts`
 - `apps/rooms/src/queue-client.ts`
@@ -1605,7 +1644,6 @@ Source files:
 - `packages/sim/src/room-clock.ts`
 - `packages/sim/src/room-frame.ts`
 - `packages/sim/src/room-hits.ts`
-- `packages/sim/src/room-pace.ts`
 - `packages/sim/src/room-tape.ts`
 - `packages/sim/src/room-wire.ts`
 - `packages/sim/src/room.ts`
@@ -1683,7 +1721,6 @@ Test files:
 - `apps/web/test/finding-riders.test.tsx`
 - `apps/web/test/member-key.test.ts`
 - `apps/web/test/member-rows.test.tsx`
-- `apps/web/test/prepare-outcome.test.ts`
 - `apps/web/test/race-handoff.test.ts`
 - `apps/web/test/rejoin-cards.test.tsx`
 - `apps/web/test/room-address.test.ts`

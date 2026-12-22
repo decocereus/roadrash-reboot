@@ -11,14 +11,14 @@ import { TelemetryStore } from "./store.ts";
 
 export const jsonlStoreLayer = (
   directory: string
-): Layer.Layer<TelemetryStore, never, FileSystem.FileSystem | Path.Path> => {
-  const known = new Map<string, Set<number>>();
-  const gate = Semaphore.makeUnsafe(1);
-
-  return Layer.effect(TelemetryStore)(
+): Layer.Layer<TelemetryStore, never, FileSystem.FileSystem | Path.Path> =>
+  Layer.effect(TelemetryStore)(
     Effect.gen(function* makeJsonlStore() {
       const fs = yield* FileSystem.FileSystem;
       const path = yield* Path.Path;
+      const known = new Map<string, Set<number>>();
+      const gate = Semaphore.makeUnsafe(1);
+      let dirReady = false;
 
       const readIds = Effect.fn("telemetry.store.readIds")(function* readIds(
         file: string
@@ -84,16 +84,19 @@ export const jsonlStoreLayer = (
           if (ids.has(batch.batchId)) {
             return "duplicate";
           }
-          yield* fs.makeDirectory(directory, { recursive: true }).pipe(
-            Effect.mapError(
-              (cause) =>
-                new TelemetryStoreError({
-                  cause,
-                  operation: "mkdir",
-                  path: directory,
-                })
-            )
-          );
+          if (!dirReady) {
+            yield* fs.makeDirectory(directory, { recursive: true }).pipe(
+              Effect.mapError(
+                (cause) =>
+                  new TelemetryStoreError({
+                    cause,
+                    operation: "mkdir",
+                    path: directory,
+                  })
+              )
+            );
+            dirReady = true;
+          }
           yield* append(file, line, ids, batch.batchId);
           return "saved";
         },
@@ -103,4 +106,3 @@ export const jsonlStoreLayer = (
       return TelemetryStore.of({ save });
     })
   );
-};

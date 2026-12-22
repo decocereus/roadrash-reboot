@@ -1,20 +1,37 @@
 import { perfEnvironments } from "@racer/devtools/browser-host";
 
-import { requiredRows } from "../src/budgets.ts";
-import type { Budgets, Limit } from "../src/budgets.ts";
+import {
+  SIDE_A_METRIC,
+  UNSCOPED_SIDE_A,
+  limitUnit,
+  recordedRule,
+  requiredRows,
+} from "../src/budgets.ts";
+import type { Budgets, Limit, Observation } from "../src/budgets.ts";
 import { glbNames } from "../src/build.ts";
 import type { BuildRecord } from "../src/build.ts";
 import { evaluateBaseline } from "../src/evaluate.ts";
 import type { Samples } from "../src/evaluate.ts";
 import { LOBBY_BENCH } from "../src/lobby-bench.ts";
 import type { SideBLane } from "../src/node-lane-side-b.ts";
-import type { NodeLane, NodeSample } from "../src/node-lane.ts";
-import { CALIBRATION_ROUNDS } from "../src/node.ts";
+import type {
+  NodeLane,
+  NodeSample,
+  RoomSample,
+  SnapshotSample,
+} from "../src/node-lane.ts";
+import { CALIBRATION_ROUNDS, TIMED_WINDOWS } from "../src/node.ts";
 import type { ChildRecord } from "../src/node.ts";
 import { RACE_SOUND_BENCH } from "../src/race-sound-bench.ts";
+import { median } from "../src/result.ts";
 import { ROAD_LIFE } from "../src/road-life.ts";
-import { scenarioHash, scenarios, WINDOW_TICKS } from "../src/scenarios.ts";
-import type { Scenario, WorkloadRows } from "../src/scenarios.ts";
+import {
+  roomPartSeeds,
+  scenarioHash,
+  scenarios,
+  WINDOW_TICKS,
+} from "../src/scenarios.ts";
+import type { RoomPart, Scenario, WorkloadRows } from "../src/scenarios.ts";
 
 const runtime = {
   arch: "x",
@@ -31,6 +48,7 @@ const CHECKSUM = 1;
 const CALIBRATION_MS = 8;
 const CALIBRATION_SAMPLES = 31;
 const TICK_MS = 0.3;
+export const COLD_TICK_MS = 1.2;
 const SPREAD_STEP = 37;
 const SPREAD_SPAN = 101;
 export const ALLOCATED_PER_TICK = 1_000_000;
@@ -41,7 +59,6 @@ const hashes = new Map(
 const TIMING_PAIRS = 5;
 const ALLOCATION_PAIRS = 3;
 const SIDE_B_RUNS = 5;
-const SNAPSHOT_RUNS = 3;
 const SNAPSHOT_WRITE_MS = 0.05;
 const SNAPSHOT_RESTORE_MS = 0.04;
 const SNAPSHOT_HASH_MS = 0.08;
@@ -78,6 +95,24 @@ export interface Slowdown {
   readonly sim: number;
 }
 
+const warmWindows = (factor: number) => [
+  {
+    mean: TICK_MS * factor * 2,
+    p95: TICK_MS * factor * 3,
+    p99: COLD_TICK_MS * factor,
+  },
+  {
+    mean: TICK_MS * factor,
+    p95: TICK_MS * factor * 2,
+    p99: TICK_MS * factor * 2,
+  },
+  {
+    mean: TICK_MS * factor,
+    p95: TICK_MS * factor * 2,
+    p99: TICK_MS * factor * 2,
+  },
+];
+
 const tickDurations = (factor: number): number[] =>
   Array.from(
     { length: WINDOW_TICKS },
@@ -113,14 +148,17 @@ export const syntheticLane = (
 ): NodeLane => {
   const rows = validRows(scenario);
   const workload = { police: scenario.police, racers: scenario.racers };
-  const timed = (side: NodeSample["side"], pair: number) =>
-    sampleOf(scenario, side, "time", `time-${pair}-${side}.json`, {
+  const timed = (side: NodeSample["side"], pair: number) => {
+    const factor = slowdown.runner * (side === "B" ? slowdown.sim : 1);
+    return sampleOf(scenario, side, "time", `time-${pair}-${side}.json`, {
       ...workload,
-      durations: tickDurations(
-        slowdown.runner * (side === "B" ? slowdown.sim : 1)
-      ),
+      durations: Array.from({ length: TIMED_WINDOWS }, () =>
+        tickDurations(factor)
+      ).flat(),
       rows: side === "B" ? rowsB : rows,
+      warmup: warmWindows(factor),
     });
+  };
   const allocated = (side: NodeSample["side"], pair: number) =>
     sampleOf(scenario, side, "alloc", `alloc-${pair}-${side}.json`, {
       ...workload,
@@ -130,31 +168,42 @@ export const syntheticLane = (
         tree: {},
       },
       rows: side === "B" ? rowsB : rows,
+      warmup: warmWindows(slowdown.runner),
     });
-  const snapshotted = (run: number) =>
-    sampleOf(scenario, "B", "snapshot", `snapshot-${run}-B.json`, {
-      ...workload,
-      rows: rowsB,
-      snapshot: {
-        bytes: Array.from({ length: WINDOW_TICKS }, () => SNAPSHOT_BYTES),
-        hash: tickDurations(SNAPSHOT_HASH_MS * slowdown.runner),
-        restore: tickDurations(SNAPSHOT_RESTORE_MS * slowdown.runner),
-        stamp: tickDurations(TIMING_STAMP_MS * slowdown.runner),
-        write: tickDurations(SNAPSHOT_WRITE_MS * slowdown.runner),
-      },
+  const snapshotted = (run: number): SnapshotSample => {
+    const snapshot = {
+      bytes: Array.from({ length: WINDOW_TICKS }, () => SNAPSHOT_BYTES),
+      hash: tickDurations(SNAPSHOT_HASH_MS * slowdown.runner),
+      restore: tickDurations(SNAPSHOT_RESTORE_MS * slowdown.runner),
+      stamp: tickDurations(TIMING_STAMP_MS * slowdown.runner),
+      write: tickDurations(SNAPSHOT_WRITE_MS * slowdown.runner),
+    };
+    const sample = sampleOf(
+      scenario,
+      "B",
+      "snapshot",
+      `snapshot-${run}-B.json`,
+      { ...workload, rows: rowsB, snapshot }
+    );
+    return { ...sample, record: { ...sample.record, snapshot } };
+  };
+  const roomed = (part: RoomPart): RoomSample => {
+    const room = {
+      allocated: { client: 900, frame: 200, server: 900 },
+      checkpoint: tickDurations(ROOM_CHECKPOINT_MS * slowdown.runner),
+      checkpointBytes: [40_000],
+      confirm: tickDurations(ROOM_CONFIRM_MS * slowdown.runner),
+      part,
+      resimulated: [5],
+      rollback: tickDurations(ROOM_ROLLBACK_MS * slowdown.runner),
+      seeds: roomPartSeeds(scenario.bench, part),
+      tick: tickDurations(ROOM_TICK_MS * slowdown.runner),
+    };
+    const sample = sampleOf(scenario, "B", "room", `room-${part}-B.json`, {
+      room,
     });
-  const roomed = (run: number) =>
-    sampleOf(scenario, "B", "room", `room-${run}-B.json`, {
-      room: {
-        allocated: { client: 900, frame: 200, server: 900 },
-        checkpoint: tickDurations(ROOM_CHECKPOINT_MS * slowdown.runner),
-        checkpointBytes: [40_000],
-        confirm: tickDurations(ROOM_CONFIRM_MS * slowdown.runner),
-        resimulated: [5],
-        rollback: tickDurations(ROOM_ROLLBACK_MS * slowdown.runner),
-        tick: tickDurations(ROOM_TICK_MS * slowdown.runner),
-      },
-    });
+    return { ...sample, record: { ...sample.record, room } };
+  };
   return {
     allocation: pairs(ALLOCATION_PAIRS).map((pair) => ({
       a: allocated("A", pair),
@@ -174,9 +223,9 @@ export const syntheticLane = (
         },
       })
     ),
-    rooms: pairs(SNAPSHOT_RUNS).map(roomed),
+    rooms: [roomed(0), roomed(1), roomed(2)],
     scenario: scenario.id,
-    snapshots: pairs(SNAPSHOT_RUNS).map(snapshotted),
+    snapshots: [snapshotted(0), snapshotted(1), snapshotted(2)],
     timing: pairs(TIMING_PAIRS).map((pair) => ({
       a: timed("A", pair),
       b: timed("B", pair),
@@ -315,7 +364,12 @@ export const syntheticRaceSound = (
     slowdown,
     (durations) => ({
       durations,
-      raceSound: { fewestHeard: 0, mostHeard, scheduled: 1 },
+      raceSound: {
+        fewestHeard: 0,
+        mostHeard,
+        posted: WINDOW_TICKS,
+        scheduled: 1,
+      },
     }),
     "raceSound"
   );
@@ -361,11 +415,50 @@ const unusedGpuLimits = (): Limit[] =>
     })
   );
 
+const SYNTHETIC_P99_MARGIN = 1.2;
+
+const recordedLimits = (
+  observations: readonly Observation[],
+  environments: readonly string[]
+): Limit[] =>
+  requiredRows(["node"], environments, [])
+    .filter(({ kind }) => kind.rule === "normalised" || kind.rule === "paired")
+    .map(({ environment, kind, scenario }) => {
+      const of = (metric: string, at: string | null) =>
+        observations.find(
+          (each) =>
+            each.metric === metric &&
+            each.scenario === at &&
+            each.environment === environment
+        );
+      const sideA = median(
+        of(SIDE_A_METRIC, scenario ?? UNSCOPED_SIDE_A)?.runs.a ?? []
+      );
+      const normalised =
+        (of(kind.metric, scenario)?.value ?? Number.NaN) / sideA;
+      const value =
+        kind.rule === "paired"
+          ? (kind.paired ?? SYNTHETIC_P99_MARGIN)
+          : normalised * recordedRule.headroom;
+      return {
+        baseline: kind.rule === "paired" ? 1 : normalised,
+        derivation: "synthetic",
+        direction: kind.direction,
+        environment,
+        metric: kind.metric,
+        paired: kind.paired,
+        scenario,
+        source: "synthetic",
+        unit: limitUnit(kind),
+        value,
+      };
+    });
+
 export const syntheticBudgets = (build: {
   readonly A: BuildRecord;
   readonly B: BuildRecord;
 }): Budgets => {
-  const { proposal } = evaluateBaseline({
+  const { observations, proposal } = evaluateBaseline({
     ...samplesOf("baseline", steadyLanes({ runner: 1, sim: 1 }), build),
     mode: "baseline",
   });
@@ -376,7 +469,11 @@ export const syntheticBudgets = (build: {
       summary: "summary.json",
       summarySha256: "0",
     },
-    limits: [...proposal.limits, ...unusedGpuLimits()],
+    limits: [
+      ...proposal.limits,
+      ...recordedLimits(observations, Object.keys(proposal.nodeProfiles)),
+      ...unusedGpuLimits(),
+    ],
     nodeProfiles: proposal.nodeProfiles,
     version: 1,
   };

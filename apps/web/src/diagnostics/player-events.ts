@@ -55,7 +55,7 @@ export const createPlayerEvents = ({
         JSON.stringify({
           build,
           events: leaving.map(({ at, event }) => ({
-            agoMs: sentAt - at,
+            agoMs: Math.max(0, sentAt - at),
             event,
           })),
           playerId: playerId(),
@@ -107,10 +107,16 @@ export const browserFamilyOf = (userAgent: string): BrowserFamily => {
   return marks.find(([mark]) => userAgent.includes(mark))?.[1] ?? "other";
 };
 
+let cachedGraphicsCard: string | null = null;
+
 export const graphicsCard = (): string => {
+  if (cachedGraphicsCard !== null) {
+    return cachedGraphicsCard;
+  }
   const gl = document.createElement("canvas").getContext("webgl2");
   if (!gl) {
-    return "none";
+    cachedGraphicsCard = "none";
+    return cachedGraphicsCard;
   }
   const name = String(
     gl.getParameter(
@@ -120,14 +126,17 @@ export const graphicsCard = (): string => {
     )
   );
   gl.getExtension("WEBGL_lose_context")?.loseContext();
-  return name.slice(0, CARD_LENGTH);
+  cachedGraphicsCard = name.slice(0, CARD_LENGTH);
+  return cachedGraphicsCard;
 };
+
+const PLAYER_ID_MAX = 64;
 
 export const storedPlayerId = (device: Storage | null): string => {
   const fresh = crypto.randomUUID();
   try {
     const known = device?.getItem(PLAYER_KEY) ?? "";
-    if (known !== "") {
+    if (known !== "" && known.length <= PLAYER_ID_MAX) {
       return known;
     }
     device?.setItem(PLAYER_KEY, fresh);

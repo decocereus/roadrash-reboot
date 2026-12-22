@@ -1,11 +1,10 @@
-import type { RaceView } from "@racer/sim/race-view";
-import type { BikeClass, RiderId } from "@racer/sim/state";
+import type { RaceView, RiderView } from "@racer/sim/race-view";
+import type { RiderId } from "@racer/sim/state";
 
-import { engineCharacters } from "./characters.ts";
 import { cues } from "./cues.ts";
 import type { Cue } from "./cues.ts";
-import { engineVoice } from "./engine.ts";
-import type { EngineVoice } from "./engine.ts";
+import { gainGlide, pitchGlide } from "./glide.ts";
+import type { MotorMix } from "./motor.ts";
 import { PASSING_VOICES } from "./passing.ts";
 import {
   bandControl,
@@ -15,11 +14,12 @@ import {
   passingOut,
   rideMix,
 } from "./race-mix.ts";
-import type { BandParams, PassingParams, Ride } from "./race-mix.ts";
+import type { BandParams, PassingParams } from "./race-mix.ts";
 import { priorities, recipes } from "./recipes.ts";
 import { cueJob, fillNoise, noiseBuffer, seeded } from "./render.ts";
 import type { Random } from "./render.ts";
 
+const noTransfers: Transferable[] = [];
 const CHANNELS = 8;
 const NOISE_CHUNK = 16_384;
 const LATE_SECONDS = 0.4;
@@ -62,11 +62,13 @@ export interface Level {
 
 export interface Desk {
   readonly play: (cue: Cue, pan: number, gain: number) => void;
-  readonly prepare: (bikeClass: BikeClass) => void;
-  readonly ride: (ride: Ride) => void;
+  readonly ride: (
+    me: RiderView | null,
+    riders: readonly RiderView[],
+    open: boolean
+  ) => void;
   readonly hear: (view: RaceView, me: RiderId) => void;
   readonly hush: () => void;
-  readonly shift: () => void;
   readonly level: (level: Level) => void;
   readonly heard: () => ReadonlyMap<Cue, number>;
   readonly stats: () => RenderStats;
@@ -163,8 +165,6 @@ const passingVoiceOf = (
   high.type = "sawtooth";
   const low = context.createOscillator();
   low.type = "square";
-  const mix = context.createGain();
-  mix.gain.value = 0.5;
   const tone = context.createBiquadFilter();
   tone.type = "lowpass";
   const level = context.createGain();
@@ -173,7 +173,7 @@ const passingVoiceOf = (
   gate.gain.value = 1;
   const pan = context.createStereoPanner();
   high.connect(tone);
-  low.connect(mix).connect(tone);
+  low.connect(tone);
   tone.connect(level).connect(gate).connect(pan).connect(out);
   high.start();
   low.start();
@@ -182,10 +182,49 @@ const passingVoiceOf = (
     high: high.frequency,
     level: level.gain,
     low: low.frequency,
-    mix: mix.gain,
     pan: pan.pan,
     tone: tone.frequency,
   };
+};
+
+const spareMotor = (
+  context: BaseAudioContext,
+  out: AudioNode
+): ((mix: MotorMix) => void) => {
+  const tone = context.createOscillator();
+  tone.type = "triangle";
+  const gain = context.createGain();
+  gain.gain.value = 0;
+  tone.connect(gain).connect(out);
+  tone.start();
+  const pitch = pitchGlide(tone.frequency, 0.03);
+  const level = gainGlide(gain.gain, 0.05);
+  return ({ player }) => {
+    pitch.to(52 + player.revs * 248, context.currentTime);
+    level.to(player.level * 0.12, context.currentTime);
+  };
+};
+
+const motorsOf = async (
+  context: BaseAudioContext,
+  out: AudioNode,
+  failed: (message: string) => void
+): Promise<(mix: MotorMix) => void> => {
+  try {
+    const { default: url } = await import("./motor-worklet.ts?worker&url");
+    await context.audioWorklet.addModule(url);
+    const node = new AudioWorkletNode(context, "motors", {
+      numberOfInputs: 0,
+      outputChannelCount: [2],
+    });
+    node.connect(out);
+    return (mix) => {
+      node.port.postMessage(mix, noTransfers);
+    };
+  } catch (error) {
+    failed(messageOf(error));
+    return spareMotor(context, out);
+  }
 };
 
 export const openDesk = (
@@ -217,8 +256,6 @@ export const openDesk = (
 
   const random: Random = seeded(41);
   const noise = noiseBuffer(context);
-  let engine: EngineVoice | null = null;
-  let engineClass: BikeClass | null = null;
   const mix = createRaceMix();
   let waiting: Cue | null = null;
   let waitingPan = 0;
@@ -297,7 +334,6 @@ export const openDesk = (
   const renderFrom = async (index: number): Promise<void> => {
     const cue = cues[index];
     if (cue === undefined) {
-      waitedMs = performance.now() - started;
       return;
     }
     const recipe = recipes[cue];
@@ -324,6 +360,9 @@ export const openDesk = (
     }
     await renderFrom(index + 1);
   };
+  const startMotors = async (): Promise<void> => {
+    mix.motors = await motorsOf(context, effects, failed);
+  };
   const renderBank = async (): Promise<void> => {
     try {
       await nextTask();
@@ -336,9 +375,9 @@ export const openDesk = (
       await fillFrom(0);
       timed(() => {
         mix.wind = bandControl(bandOf(context, noise, 0.5, 0, effects), 0.15);
-        mix.scrub = bandControl(
-          bandOf(context, noise, 1.4, 0.5, effects),
-          0.06
+        mix.tyres = bandControl(
+          bandOf(context, noise, 14, 0.5, effects),
+          0.035
         );
       });
       await nextTask();
@@ -347,7 +386,10 @@ export const openDesk = (
           mix.outs.push(passingOut(passingVoiceOf(context, effects)));
         }
       });
+      const motors = startMotors();
       await renderFrom(0);
+      await motors;
+      waitedMs = performance.now() - started;
     } catch (error) {
       failed(messageOf(error));
     }
@@ -406,21 +448,8 @@ export const openDesk = (
       master.gain.setTargetAtTime(next.muted ? 0 : 1, now, MUTE_SECONDS);
     },
     play,
-    prepare(bikeClass) {
-      if (bikeClass === engineClass) {
-        return;
-      }
-      engine?.stop();
-      engine = engineVoice(context, engineCharacters[bikeClass], effects);
-      engineClass = bikeClass;
-      mix.engine = engine;
-    },
-    ride(ride) {
-      rideMix(mix, ride, context.currentTime);
-    },
-    shift() {
-      engine?.dip(context.currentTime);
-      play("shift", 0, 1);
+    ride(me, riders, open) {
+      rideMix(mix, me, riders, open, context.currentTime);
     },
     stats,
   };

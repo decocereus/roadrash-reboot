@@ -50,6 +50,7 @@ const checks: readonly Check[] = [
     stage: "static",
   },
   { command: ["pnpm", "check:art"], name: "art", stage: "static" },
+  { command: ["pnpm", "check:seating"], name: "seat table", stage: "static" },
   {
     command: ["pnpm", "check:renderer-imports"],
     name: "renderer imports",
@@ -67,11 +68,6 @@ const checks: readonly Check[] = [
     stage: "static",
   },
   { command: ["pnpm", "check:dead"], name: "dead code", stage: "static" },
-  {
-    command: ["pnpm", "check:madrid"],
-    name: "madrid stretches",
-    stage: "static",
-  },
   { command: ["pnpm", "check:handling"], name: "handling", stage: "static" },
   { command: ["pnpm", "check:perf"], name: "perf budgets", stage: "static" },
   { command: ["pnpm", "typecheck"], name: "typecheck", stage: "static" },

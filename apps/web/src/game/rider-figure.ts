@@ -4,32 +4,44 @@ import { MeshoptSimplifier } from "meshoptimizer/simplifier";
 import * as THREE from "three";
 import { clone as cloneRig } from "three/addons/utils/SkeletonUtils.js";
 
-import type { PoseName, RiderAsset } from "./assets.ts";
+import type { RiderAsset } from "./assets.ts";
+import type { BikeDeck } from "./bike-deck.ts";
+import type { BikeFit } from "./bike-fit.ts";
+import { bikeModelIds } from "./bike-models.ts";
+import type { BikeModelId } from "./bike-models.ts";
+import { bikePostures } from "./bike-posture.ts";
 import type { Shading } from "./cel.ts";
 import { disposeTree } from "./dispose.ts";
 import { reachOfPoses } from "./figure-bounds.ts";
+import { chestBones, chestOf, clothOf, forearmBones } from "./figure-chest.ts";
+import { contactsOf as measureContacts } from "./figure-contacts.ts";
+import type { Contacts } from "./figure-contacts.ts";
 import { cycleFor, strikeName, striking } from "./figure-cycle.ts";
 import type { Cycle } from "./figure-cycle.ts";
 import {
-  flinchTurns,
-  hangTurns,
   kickedFrom,
   HANG_SHIFT,
   kneeOut,
   planterOf,
+  restTurns,
   riseOffset,
   risenTurns,
+  seatPlanterOf,
   sideOf,
-  TUCK_TURNS,
   turnedFrom,
 } from "./figure-pose.ts";
-import type { RiderPose, Riding, Sided, Turn } from "./figure-pose.ts";
+import type { RiderPose, Sided, Turn } from "./figure-pose.ts";
 import { posed, PosedSkeleton } from "./figure-rig.ts";
 import type { Rig } from "./figure-rig.ts";
+import { seatFitOn, seatingFrom, unpackSeat } from "./figure-seating.ts";
+import type { Seated, SeatFit, Seating } from "./figure-seating.ts";
 import { weaponMesh } from "./figure-weapons.ts";
+import { createFootLock } from "./foot-lock.ts";
 import { isSkinnedMesh } from "./meshes.ts";
 import { paintPrimitives } from "./model-slots.ts";
 import type { Palette } from "./model-slots.ts";
+import seatJson from "./seat-table.json" with { type: "json" };
+import type { Footing } from "./strider.ts";
 
 export interface Stance {
   pose: RiderPose;
@@ -47,23 +59,26 @@ export interface Stance {
 
 const BLEND_RATE = 16;
 const HOLD_RATE = 9;
+const FOOT_FADE_SECONDS = 0.25;
 
 export interface RiderFigure {
   readonly root: THREE.Group;
-  readonly seat: THREE.Vector3;
   readonly standHeight: number;
+  mount: (bike: THREE.Object3D, fit: BikeFit, sag: number) => void;
+  seatOn: (fit: BikeFit) => void;
   dispose: () => void;
   animate: (stance: Stance, seconds: number) => void;
   rest: () => void;
   readonly judgeFar: (pixelsTall: number) => void;
   holdEveryWeapon: () => () => void;
-  bakePose: (base: PoseName, turns: readonly Turn[]) => number[];
+  bakePose: (base: readonly number[], turns: readonly Turn[]) => number[];
   holdPose: (
     from: number[],
     to: number[],
     blend: number,
     seconds: number
   ) => void;
+  onFoot: (footing: Footing, weapon: WeaponKind, seconds: number) => void;
 }
 
 const FAR_TRIANGLES = 4000;
@@ -120,12 +135,53 @@ const farBodyOf = (
 };
 
 const reachByAsset = new WeakMap<RiderAsset, THREE.Sphere>();
+const [firstModel] = bikeModelIds;
+const contactsByAsset = new WeakMap<RiderAsset, Contacts>();
+const seatingsByAsset = new WeakMap<
+  RiderAsset,
+  Readonly<Record<BikeModelId, Seating>>
+>();
 
-export const createRiderFigure = (
-  asset: RiderAsset,
-  shading: Shading,
-  palette: Palette
-): RiderFigure => {
+const seatTable: Readonly<
+  Record<string, Readonly<Record<BikeModelId, readonly number[]>> | undefined>
+> = seatJson;
+
+const perModel = <Each>(of: (model: BikeModelId) => Each) =>
+  ({
+    classic: of("classic"),
+    ghost: of("ghost"),
+    oni: of("oni"),
+    seraph: of("seraph"),
+  }) satisfies Record<BikeModelId, Each>;
+
+const tableFit = (url: string, model: BikeModelId): SeatFit => {
+  const fit = seatTable[url]?.[model];
+  if (!fit) {
+    throw new Error(
+      `The seat table has no fit for ${url} on the ${model}; run pnpm seating.`
+    );
+  }
+  return unpackSeat(fit);
+};
+
+const slerpPose = (
+  out: number[],
+  from: number[],
+  to: number[],
+  weight: number
+): void => {
+  for (let offset = 0; offset < out.length; offset += 4) {
+    THREE.Quaternion.slerpFlat(out, offset, from, offset, to, offset, weight);
+  }
+};
+
+const copyPose = (into: number[], from: readonly number[]): void => {
+  for (let index = 0; index < into.length; index += 1) {
+    into[index] = from[index] ?? 0;
+  }
+};
+
+const buildRig = (asset: RiderAsset, shading: Shading, palette: Palette) => {
   const root = new THREE.Group();
   const model = cloneRig(asset.scene);
   model.rotation.y = Math.PI;
@@ -147,8 +203,6 @@ export const createRiderFigure = (
     first.skeleton.boneInverses
   );
   const near = painted.cel;
-  const farBody = farBodyOf(asset, near);
-  let far = false;
   const body = new THREE.SkinnedMesh(near, shading.figure(asset.atlas));
   body.castShadow = true;
   body.receiveShadow = true;
@@ -170,44 +224,98 @@ export const createRiderFigure = (
   const rig: Rig = { bones, names: asset.bones, root, skeleton };
   const bake = (base: readonly number[], turns: readonly Turn[]) =>
     turnedFrom(rig, base, turns);
-  const tucked = bake(seated, TUCK_TURNS);
   const risen = {
     left: bake(seated, risenTurns(-1)),
     right: bake(seated, risenTurns(1)),
   };
+  const kicked = {
+    left: kickedFrom(rig, risen.left, kickLeft, -1),
+    right: kickedFrom(rig, risen.right, kickRight, 1),
+  };
+  const seatedRig: Seated = {
+    bake,
+    kicked,
+    risen,
+    seated,
+    spine: asset.bones.indexOf("spine_01"),
+  };
+  const rests = perModel((bike) => bake(seated, restTurns(bikePostures[bike])));
+  posed(rig, seated);
+  const contacts = contactsByAsset.get(asset) ?? measureContacts(body, root);
+  contactsByAsset.set(asset, contacts);
+  return { body, contacts, model, near, rests, rig, root, seatedRig, skeleton };
+};
+
+export const fitSeat = (
+  asset: RiderAsset,
+  shading: Shading,
+  palette: Palette,
+  bikes: readonly {
+    readonly deck: BikeDeck;
+    readonly fit: BikeFit;
+    readonly model: BikeModelId;
+  }[]
+): Record<string, SeatFit> => {
+  const { body, contacts, model, rests, rig, seatedRig } = buildRig(
+    asset,
+    shading,
+    palette
+  );
+  const { giveAt } = clothOf(body);
+  const points = {
+    chest: chestOf(rig, body, chestBones, giveAt),
+    forearms: chestOf(rig, body, forearmBones, giveAt),
+  };
+  const planter = seatPlanterOf(rig, seatedRig.seated, () => points);
+  const hip = new THREE.Vector3();
+  const fitted = Object.fromEntries(
+    bikes.map(({ deck, fit, model: name }) => {
+      planter.seatOn(fit, contacts, rests[fit.model], hip);
+      return [name, seatFitOn(fit, deck, planter, seatedRig)];
+    })
+  );
+  disposeTree(model);
+  rig.skeleton.dispose();
+  return fitted;
+};
+
+export const createRiderFigure = (
+  asset: RiderAsset,
+  shading: Shading,
+  palette: Palette
+): RiderFigure => {
+  const { body, contacts, model, near, rests, rig, root, seatedRig, skeleton } =
+    buildRig(asset, shading, palette);
+  const { bones } = rig;
+  const { bake, seated } = seatedRig;
+  let farBody: THREE.BufferGeometry | null = null;
+  let far = false;
   const lifts = { left: riseOffset(-1), right: riseOffset(1) };
   const lift = new THREE.Vector3();
   const planter = planterOf(rig, seated);
-  const riding: Riding = {
-    flinch: {
-      left: bake(seated, flinchTurns(-1)),
-      right: bake(seated, flinchTurns(1)),
-    },
-    hang: {
-      left: bake(seated, hangTurns(-1)),
-      right: bake(seated, hangTurns(1)),
-    },
-    kicked: {
-      left: kickedFrom(rig, risen.left, kickLeft, -1),
-      right: kickedFrom(rig, risen.right, kickRight, 1),
-    },
-    risen,
-    seated,
-    tucked,
-    tuckedHang: {
-      left: bake(tucked, hangTurns(-1)),
-      right: bake(tucked, hangTurns(1)),
-    },
-  };
+  const seatings =
+    seatingsByAsset.get(asset) ??
+    perModel((bike) =>
+      seatingFrom(tableFit(asset.url, bike), bikePostures[bike], seatedRig)
+    );
+  seatingsByAsset.set(asset, seatings);
+  let { riding, tuckSlide } = seatings[firstModel];
   const current = [...seated];
   const wanted = [...current];
   const base = [...current];
   const upright = [...current];
   const bent = [...current];
   const written = current.map(() => Number.NaN);
+  const fadeFrom = [...current];
+  let footing = 0;
+  let onFootLast = false;
+  const lock = createFootLock(root, asset.bones, asset.standHeight);
   const turn = new THREE.Quaternion();
   const cycle: Cycle = { blend: 0, from: "seated", to: "seated" };
   let resting = false;
+  let drawn = false;
+  let seatedOn: BikeFit | null = null;
+  const hip = new THREE.Vector3();
 
   const hands = [
     skeleton.getBoneByName("hand_l"),
@@ -217,8 +325,10 @@ export const createRiderFigure = (
     reachByAsset.get(asset) ??
     reachOfPoses(rig, body, hands, [
       ...asset.poses.values(),
-      ...Object.values(riding).flatMap((pose: number[] | Sided<number[]>) =>
-        Array.isArray(pose) ? [pose] : [pose.left, pose.right]
+      ...Object.values(seatings).flatMap(({ riding: set }) =>
+        Object.values(set).flatMap((pose: number[] | Sided<number[]>) =>
+          Array.isArray(pose) ? [pose] : [pose.left, pose.right]
+        )
       ),
     ]);
   reachByAsset.set(asset, reach);
@@ -233,9 +343,7 @@ export const createRiderFigure = (
   );
   let holding: THREE.Group | null = null;
 
-  const showWeapon = (weapon: WeaponKind, pose: RiderPose, side: number) => {
-    const swinging = pose === "windup" || pose === "swing" || pose === "swung";
-    const weaponHand = swinging && side < 0 ? 0 : 1;
+  const showWeapon = (weapon: WeaponKind, weaponHand: number) => {
     const next = held[weaponHand]?.[weaponKinds.indexOf(weapon)] ?? null;
     if (next === holding) {
       return;
@@ -255,6 +363,13 @@ export const createRiderFigure = (
     }
   };
   composeBones(false);
+  const composed = <Result>(run: () => Result): Result => {
+    composeBones(true);
+    const result = run();
+    posed(rig, written);
+    composeBones(false);
+    return result;
+  };
 
   const apply = () => {
     let offset = -4;
@@ -291,55 +406,73 @@ export const createRiderFigure = (
     const tuckedHang = sideOf(riding.tuckedHang, hangSide);
     const flinched = sideOf(riding.flinch, flinchSide);
     const risenPose = sideOf(riding.risen, side);
-    for (let offset = 0; offset < base.length; offset += 4) {
-      THREE.Quaternion.slerpFlat(
-        upright,
-        offset,
-        riding.seated,
-        offset,
-        seatedHang,
-        offset,
-        hang
-      );
-      THREE.Quaternion.slerpFlat(
-        bent,
-        offset,
-        riding.tucked,
-        offset,
-        tuckedHang,
-        offset,
-        hang
-      );
-      THREE.Quaternion.slerpFlat(
-        base,
-        offset,
-        upright,
-        offset,
-        bent,
-        offset,
-        tuck
-      );
-      if (rise > 0) {
+    const uprightSource = hang === 0 ? riding.seated : upright;
+    const bentSource = hang === 0 ? riding.tucked : bent;
+    if (hang > 0) {
+      for (let offset = 0; offset < base.length; offset += 4) {
+        THREE.Quaternion.slerpFlat(
+          upright,
+          offset,
+          riding.seated,
+          offset,
+          seatedHang,
+          offset,
+          hang
+        );
+        if (tuck > 0) {
+          THREE.Quaternion.slerpFlat(
+            bent,
+            offset,
+            riding.tucked,
+            offset,
+            tuckedHang,
+            offset,
+            hang
+          );
+        }
+      }
+    }
+    if (tuck === 0) {
+      copyPose(base, uprightSource);
+    } else if (tuck === 1) {
+      copyPose(base, bentSource);
+    } else {
+      for (let offset = 0; offset < base.length; offset += 4) {
         THREE.Quaternion.slerpFlat(
           base,
           offset,
-          base,
+          uprightSource,
           offset,
-          risenPose,
+          bentSource,
           offset,
-          rise
+          tuck
         );
       }
-      if (flinch > 0) {
-        THREE.Quaternion.slerpFlat(
-          base,
-          offset,
-          base,
-          offset,
-          flinched,
-          offset,
-          flinch
-        );
+    }
+    if (rise > 0 || flinch > 0) {
+      for (let offset = 0; offset < base.length; offset += 4) {
+        if (rise > 0) {
+          THREE.Quaternion.slerpFlat(
+            base,
+            offset,
+            base,
+            offset,
+            risenPose,
+            offset,
+            rise
+          );
+        }
+        if (flinch > 0) {
+          THREE.Quaternion.slerpFlat(
+            base,
+            offset,
+            base,
+            offset,
+            flinched,
+            offset,
+            flinch
+          );
+        }
       }
     }
   };
@@ -382,6 +515,19 @@ export const createRiderFigure = (
     return from && to ? between(from, to, cycle.blend) : null;
   };
 
+  const plantOn = (fit: BikeFit) => {
+    planter.seatOn(fit, contacts, rests[fit.model], hip);
+  };
+
+  const seatOn = (fit: BikeFit) => {
+    if (fit === seatedOn) {
+      return;
+    }
+    plantOn(fit);
+    ({ riding, tuckSlide } = seatings[fit.model]);
+    seatedOn = fit;
+  };
+
   return {
     animate(stance, seconds) {
       skeleton.stale = true;
@@ -389,7 +535,9 @@ export const createRiderFigure = (
       lift.x +=
         Math.sign(stance.lean) *
         HANG_SHIFT *
-        kneeOut(stance.lean, stance.speed);
+        kneeOut(stance.lean, stance.speed) *
+        (1 - stance.rise);
+      lift.addScaledVector(tuckSlide, stance.tuck * (1 - stance.rise));
       const target = aim(stance);
       if (!target) {
         return;
@@ -402,16 +550,11 @@ export const createRiderFigure = (
           ? 1
           : Math.min(1, BLEND_RATE * seconds);
       resting = false;
-      for (let offset = 0; offset < current.length; offset += 4) {
-        THREE.Quaternion.slerpFlat(
-          current,
-          offset,
-          current,
-          offset,
-          target,
-          offset,
-          blend
-        );
+      drawn = true;
+      if (blend >= 1) {
+        copyPose(current, target);
+      } else {
+        slerpPose(current, current, target, blend);
       }
       planter.plant(
         current,
@@ -423,22 +566,17 @@ export const createRiderFigure = (
       );
       apply();
       model.position.copy(lift);
+      const { pose, side } = stance;
+      const swinging =
+        pose === "windup" || pose === "swing" || pose === "swung";
       showWeapon(
-        stance.pose === "surrender" ? "none" : stance.weapon,
-        stance.pose,
-        stance.side
+        pose === "surrender" ? "none" : stance.weapon,
+        swinging && side < 0 ? 0 : 1
       );
+      onFootLast = false;
     },
     bakePose(from, turns) {
-      const pose = asset.poses.get(from);
-      if (!pose) {
-        throw new Error(`The rider model has no ${from} pose.`);
-      }
-      composeBones(true);
-      const baked = bake(pose, turns);
-      posed(rig, written);
-      composeBones(false);
-      return baked;
+      return composed(() => bake(from, turns));
     },
     dispose() {
       holding?.removeFromParent();
@@ -451,7 +589,14 @@ export const createRiderFigure = (
         }
       }
       body.geometry = near;
-      farBody.dispose();
+      if (farBody) {
+        farBody.setIndex(null);
+        for (const name of Object.keys(farBody.attributes)) {
+          farBody.deleteAttribute(name);
+        }
+        farBody.dispose();
+        farBody = null;
+      }
       disposeTree(model);
       skeleton.dispose();
     },
@@ -479,33 +624,57 @@ export const createRiderFigure = (
     },
     holdPose(from, to, blend, seconds) {
       skeleton.stale = true;
+      drawn = true;
       const follow = Math.min(1, HOLD_RATE * seconds);
-      for (let offset = 0; offset < current.length; offset += 4) {
-        THREE.Quaternion.slerpFlat(
-          wanted,
-          offset,
-          from,
-          offset,
-          to,
-          offset,
-          blend
-        );
-        THREE.Quaternion.slerpFlat(
-          current,
-          offset,
-          current,
-          offset,
-          wanted,
-          offset,
-          follow
-        );
-      }
+      slerpPose(wanted, from, to, blend);
+      slerpPose(current, current, wanted, follow);
       apply();
       model.position.set(0, 0, 0);
+      onFootLast = false;
     },
     judgeFar(pixelsTall) {
       far = staysFar(far, pixelsTall);
-      body.geometry = far ? farBody : near;
+      if (far) {
+        farBody ??= farBodyOf(asset, near);
+        body.geometry = farBody;
+      } else {
+        body.geometry = near;
+      }
+    },
+    mount(bike, fit, sag) {
+      seatOn(fit);
+      root.quaternion.copy(bike.quaternion);
+      root.position
+        .set(hip.x, hip.y - sag, hip.z)
+        .applyQuaternion(bike.quaternion)
+        .add(bike.position);
+    },
+    onFoot({ lift: footLift, planted, pose }, weapon, seconds) {
+      skeleton.stale = true;
+      const fresh = resting || !drawn;
+      if (resting) {
+        root.add(model);
+        resting = false;
+      }
+      drawn = true;
+      if (!onFootLast) {
+        onFootLast = true;
+        footing = fresh ? 1 : 0;
+        lock.free();
+        copyPose(fadeFrom, current);
+      }
+      footing = Math.min(1, footing + seconds / FOOT_FADE_SECONDS);
+      const eased = footing * footing * (3 - 2 * footing);
+      if (eased >= 1) {
+        copyPose(current, pose);
+      } else {
+        slerpPose(current, fadeFrom, pose, eased);
+      }
+      model.position.copy(footLift);
+      apply();
+      lock.hold(current, planted, seconds);
+      apply();
+      showWeapon(weapon, 1);
     },
     rest() {
       if (!resting) {
@@ -514,7 +683,7 @@ export const createRiderFigure = (
       }
     },
     root,
-    seat: asset.seat,
+    seatOn,
     standHeight: asset.standHeight,
   };
 };

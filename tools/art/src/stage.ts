@@ -23,6 +23,7 @@ export interface StagedArt {
 }
 
 const isArtName = Schema.is(ArtName);
+const utf8Encoder = new TextEncoder();
 
 export const stageArt = Effect.fn("art.stage")(function* stageArt(
   entries: readonly StagedArt[]
@@ -49,10 +50,7 @@ export const stageArt = Effect.fn("art.stage")(function* stageArt(
     );
     next[name] = key;
   }
-  yield* replaceFile(
-    manifestFile,
-    new TextEncoder().encode(manifestText(next))
-  );
+  yield* replaceFile(manifestFile, utf8Encoder.encode(manifestText(next)));
   return [
     ...lines,
     `Wrote ${path.relative(repositoryRoot, manifestFile)}. Run pnpm art:upload before you push.`,

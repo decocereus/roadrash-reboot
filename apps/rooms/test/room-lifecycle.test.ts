@@ -4,11 +4,15 @@ import { SEAT_LEFT, SEAT_QUIT, SEAT_SILENT } from "../src/messages.ts";
 import {
   advanceHearing,
   AWAY_MS,
+  fakeSocket,
   HOLD_MS,
   lastLobby,
+  nearby,
+  pingPacket,
   readyAll,
   readyPacket,
   room,
+  sameBuild,
   START_DELAY_MS,
   startedOf,
   TICK_MS,
@@ -104,18 +108,49 @@ describe("RoomLifecycle.tla counterexamples on the real host", () => {
     ]);
   });
 
-  it("known defect lateQuitRejoins: puts a racer whose failed preparation quit back on the bike when the new page's seat beats the quit", () => {
+  it("releases a racer's bike when a failed preparation's next seat arrives skipping that race before the old quit", () => {
     const { clock, host, seated } = room();
     const ann = seated("ann", "Ann");
     const bo = seated("bo", "Bo");
     readyAll(host, [ann, bo]);
-    const again = seated("ann", "Ann");
+    const { raceId } = startedOf(ann).manifest;
+    const again = fakeSocket();
+    host.seat(again, "Ann", nearby, {
+      ...sameBuild("ann"),
+      skipRace: raceId,
+    });
+    host.message(again, pingPacket());
     host.gone(ann, SEAT_QUIT);
-    expect(startedOf(again)).toMatchObject({ you: 0 });
+    expect(again.messages.map(({ kind }) => kind)).not.toContain("started");
     expect(
       clock.notes
         .filter(({ kind }) => ["held", "left", "rejoined"].includes(kind))
         .map(({ kind }) => kind)
-    ).toStrictEqual(["held", "rejoined"]);
+    ).toStrictEqual(["held", "left"]);
+  });
+
+  it("ignores a stale skip from an earlier race once a newer race has started", () => {
+    const { clock, host, seated } = room();
+    const ann1 = seated("ann", "Ann");
+    readyAll(host, [ann1]);
+    const firstRace = startedOf(ann1).manifest.raceId;
+    host.gone(ann1, SEAT_QUIT);
+    clock.advance(START_DELAY_MS + 1000);
+    const ann2 = seated("ann", "Ann");
+    readyAll(host, [ann2]);
+    const secondRace = startedOf(ann2).manifest.raceId;
+    expect(secondRace).not.toBe(firstRace);
+    const stale = fakeSocket();
+    host.seat(stale, "Ann", nearby, {
+      ...sameBuild("ann"),
+      skipRace: firstRace,
+    });
+    expect(startedOf(stale).manifest.raceId).toBe(secondRace);
+    host.gone(stale, ABNORMAL_CLOSE);
+    expect(
+      clock.notes
+        .filter(({ kind }) => ["held", "left", "rejoined"].includes(kind))
+        .map(({ kind }) => kind)
+    ).toStrictEqual(["left", "held", "rejoined", "held"]);
   });
 });

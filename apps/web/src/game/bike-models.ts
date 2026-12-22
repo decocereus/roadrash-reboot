@@ -1,26 +1,25 @@
 import { bikeDefinitions } from "@racer/content/bikes";
-import { byId, idsOf } from "@racer/content/rows";
+import { idsOf } from "@racer/content/rows";
 import { bikeVisuals } from "@racer/content/visuals";
 import type { BikeVisual } from "@racer/content/visuals";
-import type { BikeId } from "@racer/sim/bikes";
 
 export const bikeModelIds = idsOf<BikeVisual>(bikeVisuals);
 
 export type BikeModelId = (typeof bikeModelIds)[number];
 
-export const bikeModelOf: Readonly<Record<BikeId, BikeModelId>> = byId(
-  bikeDefinitions,
-  ({ looks }) => looks.model
+interface BikeLook {
+  readonly model: BikeModelId;
+  readonly livery: { readonly bike: number; readonly trim: number };
+}
+
+const looksById: ReadonlyMap<string, BikeLook> = new Map(
+  bikeDefinitions.map(({ id, looks }) => [id, looks])
 );
 
-const modelById: ReadonlyMap<string, BikeModelId> = new Map(
-  Object.entries(bikeModelOf)
-);
-
-export const bikeModelFor = (bikeId: string): BikeModelId => {
-  const model = modelById.get(bikeId);
-  if (model === undefined) {
+export const bikeLookFor = (bikeId: string): BikeLook => {
+  const look = looksById.get(bikeId);
+  if (look === undefined) {
     throw new Error(`No bike model draws the bike ${bikeId}.`);
   }
-  return model;
+  return look;
 };

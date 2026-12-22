@@ -8,7 +8,7 @@ import * as Option from "effect/Option";
 import { describe, expect, it } from "vitest";
 
 import { SEAT_WATCH_MS, SILENT_SEAT_MS } from "../src/heartbeat.ts";
-import { SEAT_SILENT } from "../src/messages.ts";
+import { SEAT_FLOODED, SEAT_SILENT } from "../src/messages.ts";
 import { decodeQueueMessage } from "../src/queue-messages.ts";
 import type { QueueMessage } from "../src/queue-messages.ts";
 import { createQueue } from "../src/queue.ts";
@@ -234,6 +234,23 @@ describe("one member queued from two tabs", () => {
       queue.enter(tab, member);
     }
     expect(tabs.map(placedIn).filter(Boolean)).toHaveLength(0);
+    expect(queue.status().waiting).toBe(1);
+  });
+
+  it("cuts a ticket that floods messages on the queue socket", () => {
+    const { queue, ticket } = openQueue();
+    const flooder = ticket();
+    const other = ticket();
+    queue.enter(flooder, claim());
+    queue.enter(other, claim());
+    for (let sent = 0; sent < 100; sent += 1) {
+      queue.message(flooder, "flood");
+    }
+    expect(flooder.closedWith()).toBe(SEAT_FLOODED);
+    expect(flooder.heard.at(-1)).toStrictEqual({
+      kind: "refused",
+      reason: "flooded",
+    });
     expect(queue.status().waiting).toBe(1);
   });
 });

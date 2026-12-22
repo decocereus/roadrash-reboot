@@ -25,7 +25,6 @@ export interface TagLayer {
   readonly name: (label: string) => Tag;
   readonly bubble: (line: string) => Tag;
   readonly prompt: (label: string, key: string) => Tag;
-  readonly reveal: (visible: boolean) => void;
   readonly dispose: () => void;
 }
 
@@ -81,8 +80,5 @@ export const createTagLayer = (canvas: HTMLCanvasElement): TagLayer => {
     },
     name: (label) => made(label, NAME_STYLE, 0),
     prompt: (label, key) => made(label, PROMPT_STYLE, 0, key),
-    reveal(visible) {
-      layer.style.display = visible ? "block" : "none";
-    },
   };
 };

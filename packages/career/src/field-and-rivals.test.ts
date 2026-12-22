@@ -1,7 +1,6 @@
 import { bikes } from "@racer/sim/bikes";
 import {
   bikeAt,
-  celebrityRivalIds,
   isCelebrity,
   rivalIds,
   rivals,
@@ -31,11 +30,17 @@ import {
   takeWeaponFrom,
 } from "./career-fixtures.ts";
 import type { Entered } from "./career-fixtures.ts";
-import { fieldFor, practiceSetup, roadsFor, setupFor } from "./field.ts";
+import {
+  fieldFor,
+  madridSetup,
+  practiceSetup,
+  roadsFor,
+  setupFor,
+} from "./field.ts";
 import { preRaceLine, rivalLines } from "./lines.ts";
 import { outcomeOf, recordTick } from "./outcome.ts";
 import type { RaceRules } from "./rules.ts";
-import { quitRace, resumeCareer } from "./settle.ts";
+import { resumeCareer, settleRace } from "./settle.ts";
 import { newCareer } from "./state.ts";
 import type { CareerState } from "./state.ts";
 import { tiers, roadList } from "./tables.ts";
@@ -119,32 +124,31 @@ const junoAggression = (roadId: RoadId): number | undefined => {
 };
 
 describe("the field", () => {
-  it("rides each celebrity on its home road, and on no other road, when the rules turn the cast on", () => {
+  it("keeps guests out of regular fields even when showdowns are enabled", () => {
     const served: RaceRules = {
       ...recordedRules,
       celebrities: true,
       fieldSize: 10,
     };
-    const seen = roadList.map((entry) => [
-      entry.id,
-      [
-        ...new Set(
-          [1, 2, 3].flatMap((seed) =>
-            fieldFor(served, entry.id, 1, seed).filter(isCelebrity)
-          )
-        ),
-      ].toSorted(),
+    for (const { id } of roadList) {
+      for (const tier of tiers) {
+        const field = fieldFor(served, id, tier, 3);
+        expect(field.filter(isCelebrity)).toStrictEqual([]);
+        expect(field).toHaveLength(served.fieldSize - 1);
+      }
+    }
+  });
+
+  it("runs Madrid as a three-way sprint with a loaner and no patrol", () => {
+    const setup = madridSetup(3);
+    expect(setup.field).toStrictEqual([
+      "captain-penaldo",
+      "supreme-leader-mbosse",
     ]);
-    expect(seen).toStrictEqual([
-      ["breakwater-run", ["kylip-jetner", "ranwear-bling"]],
-      ["slag-row", ["captain-penaldo", "supreme-leader-mbosse"]],
-      ["ridge-road", ["elongated-muskrat", "slam-altruman"]],
-    ]);
-    expect(
-      celebrityRivalIds.flatMap((rival) =>
-        fieldFor(recordedRules, "slag-row", 1, 3).filter((one) => one === rival)
-      )
-    ).toStrictEqual([]);
+    expect(setup.track).toHaveLength(2420);
+    expect(setup.player.bike.id).toBe("ostra-sette-750");
+    expect(setup.police.count).toBe(0);
+    expect(createRace(setup).riders).toHaveLength(3);
   });
 
   it("always fills the field with different rivals, the road's home riders among them", () => {
@@ -488,7 +492,7 @@ describe("memory", () => {
       );
     }
     const outcome = outcomeOf(race.state, race.setup, race.log);
-    const { career } = quitRace(race.career, outcome);
+    const { career } = settleRace(race.career, outcome);
     const incidents = outcome.incidents.find(
       (incident) => incident.rival === "dee-santangelo"
     );

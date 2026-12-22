@@ -21,6 +21,140 @@ export interface RoadSurface extends Lit {
   readonly half: number;
 }
 
+const asphalt = (
+  context: CanvasRenderingContext2D,
+  random: Random,
+  look: Look,
+  width: number
+): void => {
+  context.fillStyle = look.road;
+  context.fillRect(0, 0, width, ROAD_TILE);
+  if (look.kit === "city" && !look.wet) {
+    context.fillStyle = "rgba(20,15,39,.26)";
+    context.fillRect(0, 0, width, ROAD_TILE);
+  }
+  const density = width / ROAD_TEXELS;
+  for (let patch = 0; patch < 6 * density; patch += 1) {
+    const wide = 32 + random() * 68;
+    const long = 50 + random() * 170;
+    const left = random() * (width - wide);
+    const top = random() * (ROAD_TILE - long);
+    context.fillStyle = "rgba(19,13,33,.12)";
+    context.fillRect(left, top, wide, long);
+    if (patch % 3 === 0) {
+      context.strokeStyle = "rgba(18,10,28,.58)";
+      context.lineWidth = 1.3;
+      context.strokeRect(left, top, wide, long);
+      context.fillStyle = "rgba(255,183,131,.23)";
+      context.fillRect(left + 1, top + 1, wide * 0.7, 0.8);
+    }
+  }
+  for (const [tone, count, size] of [
+    ["rgba(21,11,28,.15)", 3000, 2.5],
+    ["rgba(255,210,164,.15)", 6500, 1],
+    ["rgba(14,9,29,.28)", 9000, 1],
+  ] as const) {
+    context.fillStyle = tone;
+    for (let grain = 0; grain < count * density; grain += 1) {
+      context.fillRect(
+        Math.floor(random() * width),
+        Math.floor(random() * ROAD_TILE),
+        size,
+        size
+      );
+    }
+  }
+};
+
+const sealCracks = (
+  context: CanvasRenderingContext2D,
+  random: Random,
+  width: number
+): void => {
+  for (let crack = 0; crack < (7 * width) / ROAD_TEXELS; crack += 1) {
+    const across = crack % 3 === 0;
+    let x = random() * width;
+    let y = random() * (ROAD_TILE - 260) + 30;
+    const drift = random() - 0.5;
+    context.beginPath();
+    context.moveTo(x, y);
+    for (let step = 0; step < 18; step += 1) {
+      const along = 4 + random() * 9;
+      const jog = (random() - 0.5) * 7 + drift * along;
+      x += across ? along : jog;
+      y += across ? jog : along;
+      context.lineTo(x, y);
+    }
+    context.strokeStyle = "rgba(23,10,30,.17)";
+    context.lineWidth = 2.6;
+    context.stroke();
+    context.strokeStyle = "rgba(14,8,23,.54)";
+    context.lineWidth = 0.85;
+    context.stroke();
+  }
+};
+
+const tyreWear = (
+  context: CanvasRenderingContext2D,
+  centre: number,
+  scale: number
+): void => {
+  const edge = centre - 1.5 * scale;
+  const wear = context.createLinearGradient(edge, 0, centre + 1.5 * scale, 0);
+  wear.addColorStop(0, "rgba(20,10,30,0)");
+  wear.addColorStop(0.23, "rgba(20,10,30,.17)");
+  wear.addColorStop(0.5, "rgba(20,10,30,.03)");
+  wear.addColorStop(0.77, "rgba(20,10,30,.14)");
+  wear.addColorStop(1, "rgba(20,10,30,0)");
+  context.fillStyle = wear;
+  context.fillRect(edge, 0, 3 * scale, ROAD_TILE);
+};
+
+const skid = (
+  context: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  bend: number
+): void => {
+  const fade = context.createLinearGradient(0, y, 0, y + 330);
+  fade.addColorStop(0, "rgba(15,9,29,0)");
+  fade.addColorStop(0.35, "rgba(15,9,29,.48)");
+  fade.addColorStop(1, "rgba(15,9,29,0)");
+  context.strokeStyle = fade;
+  for (const offset of [0, 2.4]) {
+    context.lineWidth = offset === 0 ? 1.7 : 0.9;
+    context.beginPath();
+    context.moveTo(x + offset, y);
+    context.bezierCurveTo(
+      x + bend + offset,
+      y + 100,
+      x + offset,
+      y + 160,
+      x + bend * 0.3 + offset,
+      y + 330
+    );
+    context.stroke();
+  }
+};
+
+const stripe = (
+  context: CanvasRenderingContext2D,
+  random: Random,
+  colour: string,
+  [centre, top, width, length]: readonly [number, number, number, number]
+): void => {
+  const left = centre - width / 2;
+  context.fillStyle = colour;
+  context.fillRect(left, top, width, length);
+  context.fillStyle = "rgba(60,33,49,.48)";
+  for (let chip = 0; chip < length / 14; chip += 1) {
+    const x = left + random() * width;
+    const y = top + random() * length;
+    context.fillRect(x, y, 0.7 + random() * 1.4, 1 + random() * 2);
+    context.fillRect(x - 0.8, y + 3, 1, 1);
+  }
+};
+
 const paintRoad = (
   random: Random,
   look: Look,
@@ -30,51 +164,28 @@ const paintRoad = (
 ): RoadSurface => {
   const { laneWidth } = track.plan;
   const width = lanesEachWay > 1 ? ROAD_TEXELS_WIDE : ROAD_TEXELS;
-  const density = width / ROAD_TEXELS;
   const { canvas, context } = sheet(width, ROAD_TILE);
   const light = sheet(width, ROAD_TILE);
   const across = (metres: number): number =>
     ((metres + half) / (half * 2)) * width;
   const scale = width / (half * 2);
-  context.fillStyle = look.road;
-  context.fillRect(0, 0, width, ROAD_TILE);
-  for (let speck = 0; speck < 6000 * density; speck += 1) {
-    context.fillStyle =
-      random() < 0.5 ? "rgba(255,255,255,.03)" : "rgba(0,0,0,.1)";
-    context.fillRect(
-      random() * width,
-      random() * ROAD_TILE,
-      1 + random() * 2,
-      1 + random() * 3
-    );
+  asphalt(context, random, look, width);
+  sealCracks(context, random, width);
+  for (let lane = 0; lane < lanesEachWay; lane += 1) {
+    const centre = laneWidth * (lane + 0.5);
+    tyreWear(context, across(centre), scale);
+    tyreWear(context, across(-centre), scale);
   }
-  for (let patch = 0; patch < 5 * density; patch += 1) {
-    context.fillStyle = "rgba(0,0,0,.07)";
-    context.fillRect(
-      random() * (width - 112),
-      random() * 900,
-      40 + random() * 70,
-      60 + random() * 120
-    );
-  }
-  context.strokeStyle = "rgba(0,0,0,.2)";
-  context.lineWidth = 1.2;
-  for (let crack = 0; crack < 4 * density; crack += 1) {
-    context.beginPath();
-    let x = random() * width;
-    let y = random() * ROAD_TILE;
-    context.moveTo(x, y);
-    for (let step = 0; step < 6; step += 1) {
-      x += (random() - 0.5) * 50;
-      y += 20 + random() * 40;
-      context.lineTo(x, y);
-    }
-    context.stroke();
-  }
+  skid(context, across(-laneWidth * 0.28), 70, -scale * 1.3);
+  skid(context, across(laneWidth * 0.7), 548, scale * 0.85);
   const paved = lanesEachWay * laneWidth;
-  context.fillStyle = look.line;
   for (const edge of [-paved, paved]) {
-    context.fillRect(across(edge) - 0.075 * scale, 0, 0.15 * scale, ROAD_TILE);
+    stripe(context, random, look.line, [
+      across(edge),
+      0,
+      0.15 * scale,
+      ROAD_TILE,
+    ]);
   }
   for (let inner = 1; inner < lanesEachWay; inner += 1) {
     for (const divider of [-inner * laneWidth, inner * laneWidth]) {
@@ -83,30 +194,22 @@ const paintRoad = (
         start < ROAD_TILE_METRES;
         start += DASH_PERIOD_METRES
       ) {
-        context.fillRect(
-          across(divider) - 0.06 * scale,
+        stripe(context, random, look.line, [
+          across(divider),
           start * ROAD_TEXELS_PER_METRE,
           0.12 * scale,
-          DASH_METRES * ROAD_TEXELS_PER_METRE
-        );
+          DASH_METRES * ROAD_TEXELS_PER_METRE,
+        ]);
       }
     }
   }
-  context.fillStyle = look.centre;
   for (const offset of [-0.17, 0.17]) {
-    context.fillRect(
-      across(offset) - 0.065 * scale,
+    stripe(context, random, look.centre, [
+      across(offset),
       0,
       0.13 * scale,
-      ROAD_TILE
-    );
-  }
-  context.fillStyle = "rgba(0,0,0,.06)";
-  for (const centre of [
-    ...track.oncomingLanes.slice(0, lanesEachWay),
-    ...track.sameWayLanes.slice(0, lanesEachWay),
-  ]) {
-    context.fillRect(across(centre) - 0.5 * scale, 0, scale, ROAD_TILE);
+      ROAD_TILE,
+    ]);
   }
   light.context.fillStyle = "#000";
   light.context.fillRect(0, 0, width, ROAD_TILE);
@@ -114,7 +217,7 @@ const paintRoad = (
     const bands = 16;
     for (let streak = 0; streak < 7; streak += 1) {
       const x = random() * width;
-      const reach = (24 + random() * 40) * density;
+      const reach = (24 + random() * 40) * (width / ROAD_TEXELS);
       const phase = random() * FULL_TURN;
       const fade = light.context.createLinearGradient(
         x - reach,
@@ -173,15 +276,19 @@ export const paveTexture = (look: Look): THREE.CanvasTexture => {
   const { canvas, context } = sheet(128, 128);
   context.fillStyle = look.walk;
   context.fillRect(0, 0, 128, 128);
-  context.strokeStyle = "rgba(0,0,0,.3)";
-  context.lineWidth = 2;
-  for (let line = 0; line <= 128; line += 32) {
-    context.beginPath();
-    context.moveTo(line, 0);
-    context.lineTo(line, 128);
-    context.moveTo(0, line);
-    context.lineTo(128, line);
-    context.stroke();
+  for (let row = 0; row < 4; row += 1) {
+    const top = row * 32;
+    for (let x = -32 * (row % 2); x < 128; x += 64) {
+      context.fillStyle = "rgba(38,17,56,.32)";
+      context.fillRect(x, top, 64, 1.5);
+      context.fillRect(x, top, 1.5, 32);
+      context.fillStyle = "rgba(255,199,153,.38)";
+      context.fillRect(x + 2, top + 1.5, 62, 1);
+      context.fillStyle = "rgba(49,21,64,.09)";
+      if ((row * 32 + x) % 96 === 0) {
+        context.fillRect(x + 2, top + 3, 62, 29);
+      }
+    }
   }
   return textureOf(canvas, true);
 };

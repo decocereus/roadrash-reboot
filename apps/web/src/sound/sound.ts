@@ -1,11 +1,10 @@
 import type { RaceView } from "@racer/sim/race-view";
-import type { BikeClass, RiderId } from "@racer/sim/state";
+import type { RiderId } from "@racer/sim/state";
 
 import { diagnostics } from "../diagnostics/hub.ts";
 import type { EffectsVolume, SettingsStore } from "../diagnostics/settings.ts";
 import type { Cue } from "./cues.ts";
 import type { Desk, Level } from "./desk.ts";
-import type { Ride } from "./race-mix.ts";
 
 export const GESTURES = [
   "keydown",
@@ -26,11 +25,9 @@ const effectsGain = {
 
 export interface Sound {
   readonly play: (cue: Cue, pan?: number, gain?: number) => void;
-  readonly prepare: (bikeClass: BikeClass) => void;
-  readonly ride: (ride: Ride) => void;
+  readonly ride: Desk["ride"];
   readonly hear: (view: RaceView, me: RiderId) => void;
   readonly hush: () => void;
-  readonly shift: () => void;
   readonly toggleMute: () => void;
   readonly muted: () => boolean;
   readonly desk: () => Desk | null;
@@ -64,7 +61,6 @@ export const createSound = <Context extends Unlockable>({
   let early: Cue | null = null;
   let earlyPan = 0;
   let earlyGain = 1;
-  let prepared: BikeClass | null = null;
   let { muted } = settings.read();
 
   const levelOf = (): Level => {
@@ -89,9 +85,6 @@ export const createSound = <Context extends Unlockable>({
   const load = async (audio: Context): Promise<void> => {
     try {
       desk = await open(audio, levelOf());
-      if (prepared !== null) {
-        desk.prepare(prepared);
-      }
       if (early !== null) {
         desk.play(early, earlyPan, earlyGain);
         early = null;
@@ -140,15 +133,8 @@ export const createSound = <Context extends Unlockable>({
         earlyGain = gain;
       }
     },
-    prepare(bikeClass) {
-      prepared = bikeClass;
-      desk?.prepare(bikeClass);
-    },
-    ride(ride) {
-      desk?.ride(ride);
-    },
-    shift() {
-      desk?.shift();
+    ride(me, riders, throttleOpen) {
+      desk?.ride(me, riders, throttleOpen);
     },
     toggleMute() {
       settings.change({ muted: !settings.read().muted });

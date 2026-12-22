@@ -253,12 +253,37 @@ const clearOfSolid = (cell: number, solid: Solid): boolean => {
         Math.abs(dz) >= solid.halfZ + ROUTE_CLEARANCE;
 };
 
+const CELL_COUNT = COLUMNS * ROWS;
+
 const OPEN_CELLS: readonly boolean[] = Array.from(
-  { length: COLUMNS * ROWS },
+  { length: CELL_COUNT },
   (_, cell) => SOLIDS.every((solid) => clearOfSolid(cell, solid))
 );
 
-const openAt = ({ x, z }: Spot): boolean => {
+const OPEN_CELL_LIST: Int32Array = (() => {
+  let open = 0;
+  for (let cell = 0; cell < CELL_COUNT; cell += 1) {
+    if (OPEN_CELLS[cell] === true) {
+      open += 1;
+    }
+  }
+  const list = new Int32Array(open);
+  let slot = 0;
+  for (let cell = 0; cell < CELL_COUNT; cell += 1) {
+    if (OPEN_CELLS[cell] === true) {
+      list[slot] = cell;
+      slot += 1;
+    }
+  }
+  return list;
+})();
+
+const bfsParent = new Int32Array(CELL_COUNT);
+const bfsSeen = new Int32Array(CELL_COUNT);
+const bfsQueue = new Int32Array(CELL_COUNT);
+let bfsStamp = 0;
+
+const openAtCoords = (x: number, z: number): boolean => {
   const column = Math.round((x - FLOOR.minX) / CELL);
   const row = Math.round((z - FLOOR.minZ) / CELL);
   return (
@@ -270,10 +295,30 @@ const openAt = ({ x, z }: Spot): boolean => {
   );
 };
 
-const nearestCell = (spot: Spot, candidates: Iterable<number>): number => {
+const uniqueNearestOpen = (x: number, z: number): number => {
+  const column = Math.round((x - FLOOR.minX) / CELL);
+  const row = Math.round((z - FLOOR.minZ) / CELL);
+  if (column >= 0 && column < COLUMNS && row >= 0 && row < ROWS) {
+    const cell = row * COLUMNS + column;
+    if (
+      OPEN_CELLS[cell] === true &&
+      Math.abs(FLOOR.minX + column * CELL - x) < CELL / 2 &&
+      Math.abs(FLOOR.minZ + row * CELL - z) < CELL / 2
+    ) {
+      return cell;
+    }
+  }
+  return -1;
+};
+
+const nearestOpenCell = (spot: Spot): number => {
+  const exact = uniqueNearestOpen(spot.x, spot.z);
+  if (exact >= 0) {
+    return exact;
+  }
   let best = 0;
   let nearest = Number.POSITIVE_INFINITY;
-  for (const cell of candidates) {
+  for (const cell of OPEN_CELL_LIST) {
     const away = hypot2(cellX(cell) - spot.x, cellZ(cell) - spot.z);
     if (away < nearest) {
       nearest = away;
@@ -283,26 +328,80 @@ const nearestCell = (spot: Spot, candidates: Iterable<number>): number => {
   return best;
 };
 
-const sideCells = (cell: number): readonly number[] => {
-  const column = cell % COLUMNS;
-  return [
-    column > 0 ? cell - 1 : -1,
-    column < COLUMNS - 1 ? cell + 1 : -1,
-    cell - COLUMNS,
-    cell + COLUMNS,
-  ];
+const nearestQueuedCell = (spot: Spot, count: number): number => {
+  let best = 0;
+  let nearest = Number.POSITIVE_INFINITY;
+  for (let index = 0; index < count; index += 1) {
+    const cell = bfsQueue[index] ?? 0;
+    const away = hypot2(cellX(cell) - spot.x, cellZ(cell) - spot.z);
+    if (away < nearest) {
+      nearest = away;
+      best = cell;
+    }
+  }
+  return best;
 };
 
-const reachableFrom = (start: number): Map<number, number> => {
-  const cameFrom = new Map([[start, start]]);
-  for (const cell of cameFrom.keys()) {
-    for (const side of sideCells(cell)) {
-      if (OPEN_CELLS[side] === true && !cameFrom.has(side)) {
-        cameFrom.set(side, cell);
+const pushCell = (
+  side: number,
+  from: number,
+  stamp: number,
+  tail: number
+): number => {
+  if (OPEN_CELLS[side] !== true || bfsSeen[side] === stamp) {
+    return tail;
+  }
+  bfsSeen[side] = stamp;
+  bfsParent[side] = from;
+  bfsQueue[tail] = side;
+  return tail + 1;
+};
+
+const searchFloor = (start: number, goal: number): number => {
+  bfsStamp += 1;
+  if (bfsStamp >= 0x7f_ff_ff_ff) {
+    bfsSeen.fill(0);
+    bfsStamp = 1;
+  }
+  const stamp = bfsStamp;
+  bfsSeen[start] = stamp;
+  bfsParent[start] = start;
+  bfsQueue[0] = start;
+  let head = 0;
+  let tail = 1;
+  if (start === goal) {
+    return tail;
+  }
+  while (head < tail) {
+    const cell = bfsQueue[head] ?? 0;
+    head += 1;
+    const column = cell % COLUMNS;
+    if (column > 0) {
+      tail = pushCell(cell - 1, cell, stamp, tail);
+      if (bfsSeen[goal] === stamp) {
+        return tail;
+      }
+    }
+    if (column < COLUMNS - 1) {
+      tail = pushCell(cell + 1, cell, stamp, tail);
+      if (bfsSeen[goal] === stamp) {
+        return tail;
+      }
+    }
+    if (cell >= COLUMNS) {
+      tail = pushCell(cell - COLUMNS, cell, stamp, tail);
+      if (bfsSeen[goal] === stamp) {
+        return tail;
+      }
+    }
+    if (cell + COLUMNS < CELL_COUNT) {
+      tail = pushCell(cell + COLUMNS, cell, stamp, tail);
+      if (bfsSeen[goal] === stamp) {
+        return tail;
       }
     }
   }
-  return cameFrom;
+  return tail;
 };
 
 const inSight = (from: Spot, to: Spot): boolean => {
@@ -311,7 +410,7 @@ const inSight = (from: Spot, to: Spot): boolean => {
     const share = step / steps;
     const x = from.x + (to.x - from.x) * share;
     const z = from.z + (to.z - from.z) * share;
-    if (!openAt({ x, z })) {
+    if (!openAtCoords(x, z)) {
       return false;
     }
   }
@@ -319,20 +418,22 @@ const inSight = (from: Spot, to: Spot): boolean => {
 };
 
 export const routeAcrossFloor = (from: Spot, to: Spot): Spot[] => {
-  const openCells = OPEN_CELLS.flatMap((isOpen, cell) =>
-    isOpen ? [cell] : []
-  );
-  const cameFrom = reachableFrom(nearestCell(from, openCells));
+  const start = nearestOpenCell(from);
+  const exactGoal = uniqueNearestOpen(to.x, to.z);
+  const reached = searchFloor(start, exactGoal);
+  let cell =
+    exactGoal >= 0 && bfsSeen[exactGoal] === bfsStamp
+      ? exactGoal
+      : nearestQueuedCell(to, reached);
   const walked: Spot[] = [];
-  let cell = nearestCell(to, cameFrom.keys());
-  let parent = cameFrom.get(cell);
-  while (parent !== undefined && parent !== cell) {
+  let parent = bfsParent[cell] ?? cell;
+  while (parent !== cell) {
     walked.push({ x: cellX(cell), z: cellZ(cell) });
     cell = parent;
-    parent = cameFrom.get(cell);
+    parent = bfsParent[cell] ?? cell;
   }
   walked.reverse();
-  if (openAt(to)) {
+  if (openAtCoords(to.x, to.z)) {
     walked.push({ x: to.x, z: to.z });
   }
   const route: Spot[] = [];

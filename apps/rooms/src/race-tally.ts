@@ -78,23 +78,33 @@ export const createRaceTally = (sharing: boolean): RaceTally => {
   let frameCount = 0;
   const frameMsCounts = new Uint32Array(LONGEST_COUNTED_FRAME_MS + 1);
 
-  const rows = new Uint32Array(MOST_TRACE_ROWS * TRACE_ROW_FIELDS);
+  let rows: Uint32Array | null = sharing
+    ? new Uint32Array(MOST_TRACE_ROWS * TRACE_ROW_FIELDS)
+    : null;
   let rowsUsed = 0;
   let rowsTaken = 0;
   let firstFrameAt = 0;
   let rowStartedAt = 0;
   let lastTickAt = 0;
   const open = new Uint32Array(TRACE_ROW_FIELDS);
+  let openSlowedMs = 0;
   let tracing = sharing;
+
+  const ensureRows = (): Uint32Array => {
+    rows ??= new Uint32Array(MOST_TRACE_ROWS * TRACE_ROW_FIELDS);
+    return rows;
+  };
 
   const closeRow = (now: number, confirmedTick: number): void => {
     if (rowsUsed < MOST_TRACE_ROWS) {
-      open[TraceField.atMs] = now - firstFrameAt;
+      open[TraceField.atMs] = Math.max(0, now - firstFrameAt);
       open[TraceField.tick] = confirmedTick;
-      rows.set(open, rowsUsed * TRACE_ROW_FIELDS);
+      open[TraceField.slowedMs] = Math.round(openSlowedMs);
+      ensureRows().set(open, rowsUsed * TRACE_ROW_FIELDS);
       rowsUsed += 1;
     }
     open.fill(0);
+    openSlowedMs = 0;
     rowStartedAt = now;
   };
 
@@ -104,13 +114,16 @@ export const createRaceTally = (sharing: boolean): RaceTally => {
     }
     const from = rowsTaken;
     rowsTaken = rowsUsed;
+    if (rows === null || from === rowsUsed) {
+      return [];
+    }
     return [
       ...rows.subarray(from * TRACE_ROW_FIELDS, rowsUsed * TRACE_ROW_FIELDS),
     ];
   };
 
   const lastRows = (): readonly number[] | null => {
-    if (tracing && open.some((value) => value > 0)) {
+    if (tracing && (openSlowedMs > 0 || open.some((value) => value > 0))) {
       closeRow(lastFrameAt, lastConfirmedTick);
     }
     return takeRows();
@@ -132,7 +145,7 @@ export const createRaceTally = (sharing: boolean): RaceTally => {
         firstFrameAt = now;
         rowStartedAt = now;
       } else {
-        const frameMs = now - lastFrameAt;
+        const frameMs = Math.max(0, now - lastFrameAt);
         slowFrames += frameMs >= SLOW_FRAME_MS ? 1 : 0;
         frameCount += 1;
         const counted = Math.min(LONGEST_COUNTED_FRAME_MS, Math.floor(frameMs));
@@ -156,7 +169,7 @@ export const createRaceTally = (sharing: boolean): RaceTally => {
           rivalOffMetres
         );
         if (tracing) {
-          open[TraceField.slowedMs] = (open[TraceField.slowedMs] ?? 0) + slowed;
+          openSlowedMs += slowed;
           open[TraceField.surgedFrames] =
             (open[TraceField.surgedFrames] ?? 0) + surged;
           open[TraceField.frames] = (open[TraceField.frames] ?? 0) + 1;

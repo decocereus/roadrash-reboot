@@ -59,6 +59,7 @@ const feedbackOn = (race: RaceRun, track: Track, session: () => Session) => {
       toggleMute: vi.fn<() => void>(),
     },
     stage: { colours: new Map(), me: PLAYER_RIDER, race, track },
+    towerPass: { bake: vi.fn<() => void>(), show: vi.fn<() => void>() },
   });
   return { hush, owners, play, player, race, react, report, settled };
 };

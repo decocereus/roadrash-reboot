@@ -56,7 +56,7 @@ export interface Clearance {
   ) => void;
   addObject: (root: THREE.Object3D) => void;
   addSpans: (spans: readonly IndexSpan[], extents: readonly Extent[]) => void;
-  follow: (eye: THREE.Vector3) => void;
+  follow: (eye: THREE.Vector3, sight?: THREE.Vector3) => void;
 }
 
 const HIDDEN = new THREE.Matrix4().makeScale(0, 0, 0);
@@ -103,8 +103,21 @@ const gapTo = (extent: Extent, eye: THREE.Vector3): number =>
     Math.max(0, extent.bottom - eye.y, eye.y - extent.top)
   );
 
-const reaches = (unit: Unit, eye: THREE.Vector3): boolean =>
-  unit.extents.some((extent) => gapTo(extent, eye) <= CLEARANCE);
+const reaches = (
+  unit: Unit,
+  eye: THREE.Vector3,
+  sight?: THREE.Vector3
+): boolean => {
+  for (const extent of unit.extents) {
+    if (
+      gapTo(extent, eye) <= CLEARANCE ||
+      (sight && gapTo(extent, sight) <= CLEARANCE)
+    ) {
+      return true;
+    }
+  }
+  return false;
+};
 
 const cellOf = (metres: number): number => Math.floor(metres / CELL);
 
@@ -185,6 +198,19 @@ export const createClearance = (): Clearance => {
     }
   };
 
+  const hideNear = (eye: THREE.Vector3): void => {
+    const near = cells.get(keyOf(cellOf(eye.x), cellOf(eye.z)));
+    if (!near) {
+      return;
+    }
+    for (const unit of near) {
+      if (!unit.hidden && reaches(unit, eye)) {
+        show(unit, false);
+        hidden.push(unit);
+      }
+    }
+  };
+
   return {
     addInstance(meshes, index, pose) {
       file({
@@ -222,10 +248,10 @@ export const createClearance = (): Clearance => {
         spans,
       });
     },
-    follow(eye) {
+    follow(eye, sight) {
       for (let index = hidden.length - 1; index >= 0; index -= 1) {
         const unit = hidden[index];
-        if (unit && !reaches(unit, eye)) {
+        if (unit && !reaches(unit, eye, sight)) {
           show(unit, true);
           const last = hidden.pop();
           if (last && index < hidden.length) {
@@ -233,15 +259,9 @@ export const createClearance = (): Clearance => {
           }
         }
       }
-      const near = cells.get(keyOf(cellOf(eye.x), cellOf(eye.z)));
-      if (!near) {
-        return;
-      }
-      for (const unit of near) {
-        if (!unit.hidden && reaches(unit, eye)) {
-          show(unit, false);
-          hidden.push(unit);
-        }
+      hideNear(eye);
+      if (sight) {
+        hideNear(sight);
       }
     },
   };

@@ -17,9 +17,11 @@ import { pageOf } from "./page.ts";
 
 const REPO_ROOT = path.resolve(import.meta.dirname, "../../..");
 const ENTRY = path.join(REPO_ROOT, "apps/web/test/sound-bundle.ts");
+const WORKLET = path.join(REPO_ROOT, "apps/web/src/sound/motor-worklet.ts");
 const DEFAULT_OUT = path.join(REPO_ROOT, "tools/sound/results");
 const ORIGIN = "https://audition.lowside.test";
 const BUNDLE_URL = `${ORIGIN}/sound.js`;
+const WORKER_QUERY = "?worker&url";
 const PAGE_HTML = "<!doctype html><title>Lowside audition</title>";
 
 const engineNames = ["chromium", "webkit"] as const;
@@ -58,9 +60,9 @@ const decodeClips = Schema.decodeUnknownEffect(
 
 const BRIGHTER: readonly (readonly [string, string])[] = [
   ["back", "press"],
-  ["heavyweight-redline", "middleweight-redline"],
-  ["middleweight-redline", "featherweight-redline"],
-  ["heavyweight-idle", "featherweight-idle"],
+  ["big-redline", "twin-redline"],
+  ["twin-redline", "four-redline"],
+  ["big-idle", "twin-idle"],
 ];
 
 const USAGE = `Usage:
@@ -98,25 +100,42 @@ const readOptions = (args: readonly string[]) =>
 const failed = (message: string) => (cause: unknown) =>
   new AuditionFailed({ cause, message });
 
-const buildBundle = Effect.tryPromise({
-  catch: failed(`esbuild could not bundle ${ENTRY}`),
-  try: async () =>
-    await esbuild.build({
-      bundle: true,
-      conditions: ["import"],
-      entryPoints: [ENTRY],
-      format: "esm",
-      platform: "neutral",
-      target: "es2023",
-      write: false,
-    }),
-}).pipe(
-  Effect.flatMap((built) => {
-    const [file] = built.outputFiles;
-    return file === undefined
-      ? Effect.fail(new AuditionFailed({ message: "esbuild wrote no bundle." }))
-      : Effect.succeed(file.text);
-  })
+const bundleOf = (entry: string) =>
+  Effect.tryPromise({
+    catch: failed(`esbuild could not bundle ${entry}`),
+    try: async () =>
+      await esbuild.build({
+        bundle: true,
+        conditions: ["import"],
+        entryPoints: [entry],
+        external: [`*${WORKER_QUERY}`],
+        format: "esm",
+        platform: "neutral",
+        target: "es2023",
+        write: false,
+      }),
+  }).pipe(
+    Effect.flatMap((built) => {
+      const [file] = built.outputFiles;
+      return file === undefined
+        ? Effect.fail(
+            new AuditionFailed({ message: "esbuild wrote no bundle." })
+          )
+        : Effect.succeed(file.text);
+    })
+  );
+
+const buildScripts = Effect.all([bundleOf(ENTRY), bundleOf(WORKLET)]).pipe(
+  Effect.map(
+    ([sound, worklet]): ReadonlyMap<string, string> =>
+      new Map([
+        [BUNDLE_URL, sound],
+        [
+          `${ORIGIN}/motor-worklet.ts${WORKER_QUERY}`,
+          `export default "data:text/javascript;base64,${Buffer.from(worklet).toString("base64")}";`,
+        ],
+      ])
+  )
 );
 
 const browserFor = (engine: EngineName) =>
@@ -138,7 +157,7 @@ const browserFor = (engine: EngineName) =>
 
 const renderIn = Effect.fnUntraced(function* renderIn(
   engine: EngineName,
-  bundle: string
+  scripts: ReadonlyMap<string, string>
 ) {
   const browser = yield* browserFor(engine);
   const text = yield* Effect.tryPromise({
@@ -147,10 +166,10 @@ const renderIn = Effect.fnUntraced(function* renderIn(
       const opened = await browser.newContext();
       const page = await opened.newPage();
       await page.route(`${ORIGIN}/**`, async (route) => {
-        const wanted = route.request().url() === BUNDLE_URL;
+        const script = scripts.get(route.request().url());
         await route.fulfill({
-          body: wanted ? bundle : PAGE_HTML,
-          contentType: wanted ? "text/javascript" : "text/html",
+          body: script ?? PAGE_HTML,
+          contentType: script === undefined ? "text/html" : "text/javascript",
         });
       });
       await page.goto(`${ORIGIN}/`);
@@ -173,8 +192,8 @@ const samplesOf = (clip: Clip): Float32Array => {
 
 const auditionAll = Effect.fnUntraced(function* auditionAll(options: Options) {
   const fs = yield* FileSystem.FileSystem;
-  const bundle = yield* buildBundle;
-  const clips = yield* Effect.scoped(renderIn(options.engine, bundle));
+  const scripts = yield* buildScripts;
+  const clips = yield* Effect.scoped(renderIn(options.engine, scripts));
   const out = path.join(options.out, options.engine);
   yield* fs
     .makeDirectory(out, { recursive: true })

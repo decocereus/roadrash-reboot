@@ -309,6 +309,12 @@ export const newestSourceChange = Effect.fn("rv.newestSourceChange")(
       ),
       { concurrency: "unbounded" }
     );
-    return Math.max(0, ...times);
+    let latest = 0;
+    for (const time of times) {
+      if (time > latest) {
+        latest = time;
+      }
+    }
+    return latest;
   }
 );

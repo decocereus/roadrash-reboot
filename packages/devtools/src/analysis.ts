@@ -19,7 +19,6 @@ export type TraceEvent = typeof traceEvent.Type;
 
 const isText = Schema.is(Schema.String);
 
-const GC_NAMES = new Set(["MinorGC", "MajorGC"]);
 const CLOCK_MARK = "rushline-clock";
 const STALL_EVENT_MICROS = 1000;
 const LONG_TASK_MS = 50;
@@ -39,11 +38,17 @@ export interface TraceSummary {
   readonly spanMs: number;
 }
 
-const pauses = (durations: readonly number[]): PauseSummary => ({
-  count: durations.length,
-  maxMs: Math.max(0, ...durations),
-  totalMs: durations.reduce((sum, each) => sum + each, 0),
-});
+const pauses = (durations: readonly number[]): PauseSummary => {
+  let maxMs = 0;
+  let totalMs = 0;
+  for (const duration of durations) {
+    if (duration > maxMs) {
+      maxMs = duration;
+    }
+    totalMs += duration;
+  }
+  return { count: durations.length, maxMs, totalMs };
+};
 
 export const summariseTrace = (events: readonly TraceEvent[]): TraceSummary => {
   const mainThreads = new Set(
@@ -63,23 +68,37 @@ export const summariseTrace = (events: readonly TraceEvent[]): TraceSummary => {
       .map((event) => (event.dur ?? 0) / 1000);
   const outermost: number[] = [];
   let coveredUntil = Number.NEGATIVE_INFINITY;
-  for (const event of onMain.toSorted((a, b) => a.ts - b.ts)) {
+  for (const event of onMain.toSorted(
+    (a, b) => a.ts - b.ts || (b.dur ?? 0) - (a.dur ?? 0)
+  )) {
     const end = event.ts + (event.dur ?? 0);
     if (event.ts >= coveredUntil) {
       outermost.push((event.dur ?? 0) / 1000);
       coveredUntil = end;
     }
   }
-  const stamps = onMain.map((event) => event.ts);
+  let longestTaskMs = 0;
+  for (const duration of outermost) {
+    if (duration > longestTaskMs) {
+      longestTaskMs = duration;
+    }
+  }
+  let earliest = Number.POSITIVE_INFINITY;
+  let latest = Number.NEGATIVE_INFINITY;
+  for (const event of onMain) {
+    if (event.ts < earliest) {
+      earliest = event.ts;
+    }
+    if (event.ts > latest) {
+      latest = event.ts;
+    }
+  }
   return {
     longTasks: pauses(outermost.filter((each) => each > LONG_TASK_MS)),
-    longestTaskMs: Math.max(0, ...outermost),
+    longestTaskMs,
     majorGc: pauses(millis("MajorGC")),
     minorGc: pauses(millis("MinorGC")),
-    spanMs:
-      stamps.length > 0
-        ? (Math.max(...stamps) - Math.min(...stamps)) / 1000
-        : 0,
+    spanMs: onMain.length > 0 ? (latest - earliest) / 1000 : 0,
   };
 };
 
@@ -158,8 +177,6 @@ export const eventsDuring = (
 
 export const gcNamesSeen = (events: readonly TraceEvent[]): string[] => [
   ...new Set(
-    events
-      .map((event) => event.name)
-      .filter((name) => GC_NAMES.has(name) || name.includes("GC"))
+    events.map((event) => event.name).filter((name) => name.includes("GC"))
   ),
 ];

@@ -145,9 +145,17 @@ const passing = (cop: RiderState, rider: RiderState): boolean => {
   return ahead > -BIKE_HALF_LENGTH * 2 && ahead < WAKE_RANGE;
 };
 
-const stillParked = (state: RaceState, cop: RiderState): boolean =>
-  cop.parked &&
-  !state.riders.some((rider) => wanted(rider) && passing(cop, rider));
+const stillParked = (state: RaceState, cop: RiderState): boolean => {
+  if (!cop.parked) {
+    return false;
+  }
+  for (const rider of state.riders) {
+    if (wanted(rider) && passing(cop, rider)) {
+      return false;
+    }
+  }
+  return true;
+};
 
 const updateChase = (state: RaceState, cop: RiderState) => {
   if (cop.mode !== "riding") {
@@ -160,13 +168,15 @@ const updateChase = (state: RaceState, cop: RiderState) => {
   if (cop.parked) {
     return;
   }
-  const current = riderOf(state.riders, cop.chase);
-  const next = pickTarget(state, cop);
-  let quarry = current && stillChasing(state, cop, current) ? current : next;
-  if (next && isDown(next)) {
-    quarry = next;
+  let quarry: RiderState | undefined = offender;
+  if (quarry === undefined) {
+    const current = riderOf(state.riders, cop.chase);
+    const next = pickTarget(state, cop);
+    quarry = current && stillChasing(state, cop, current) ? current : next;
+    if (next && isDown(next)) {
+      quarry = next;
+    }
   }
-  quarry = offender ?? quarry;
   if (!(onBeat(state, cop) || (quarry && isDown(quarry)))) {
     quarry = undefined;
   }
@@ -231,24 +241,26 @@ export const chaserGap = (state: RaceView, chased: RiderId): number | null => {
   return gap;
 };
 
-const stoppedPast = (cop: RiderState, rider: RiderState): boolean =>
+const stoppedPast = (
+  cop: RiderState,
+  rider: RiderState,
+  reach: number
+): boolean =>
   cop.chase === rider.id &&
   cop.speed < WALKING_PACE &&
   bodyAhead(cop, rider) < 0 &&
-  hypot2(rider.bodyS - cop.s, rider.bodyX - cop.x) < OVERSHOOT_REACH;
+  reach < OVERSHOOT_REACH;
 
 const catchDowned = (state: RaceState, track: Track, cop: RiderState) => {
   if (cop.mode !== "riding" || cop.airborne) {
     return;
   }
   for (const rider of state.riders) {
-    const reach = hypot2(rider.bodyS - cop.s, rider.bodyX - cop.x);
-    if (
-      wanted(rider) &&
-      arrestable(rider) &&
-      (reach < BUST_REACH || stoppedPast(cop, rider))
-    ) {
-      bust(state, track, rider, cop);
+    if (wanted(rider) && arrestable(rider)) {
+      const reach = hypot2(rider.bodyS - cop.s, rider.bodyX - cop.x);
+      if (reach < BUST_REACH || stoppedPast(cop, rider, reach)) {
+        bust(state, track, rider, cop);
+      }
     }
   }
 };

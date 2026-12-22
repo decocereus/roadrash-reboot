@@ -1,6 +1,5 @@
-import { PACE_SLEW_PER_SECOND } from "./room-pace.ts";
 import { INPUT_HORIZON, MOST_LEAD_TICKS } from "./room.ts";
-import { TICK_SECONDS } from "./state.ts";
+import { PACE_SLEW_PER_SECOND, TICK_SECONDS } from "./state.ts";
 
 const TICK_MS = TICK_SECONDS * 1000;
 const FIRST_LEAD_TICKS = 8;
@@ -27,6 +26,21 @@ const SILENT_EASE_MS = 500;
 
 const clampTo = (value: number, most: number): number =>
   Math.min(most, Math.max(-most, value));
+
+const ascending = (left: number, right: number): number => left - right;
+
+const insertSorted = (
+  values: Float64Array,
+  count: number,
+  sample: number
+): void => {
+  let slot = count;
+  while (slot > 0 && (values[slot - 1] ?? 0) > sample) {
+    values[slot] = values[slot - 1] ?? 0;
+    slot -= 1;
+  }
+  values[slot] = sample;
+};
 
 const steerFor = (
   predictedTick: number,
@@ -75,6 +89,7 @@ export interface RoomClock {
 
 export const createRoomClock = (): RoomClock => {
   let startsAt = 0;
+  let hasArrival = false;
   let lastArrival = 0;
   let offset = 0;
   let placed = false;
@@ -98,7 +113,6 @@ export const createRoomClock = (): RoomClock => {
   const arrivedAt = new Float64Array(ARRIVAL_WINDOW).fill(
     Number.NEGATIVE_INFINITY
   );
-  const ordered = new Float64Array(ARRIVAL_WINDOW);
   const settled = new Float64Array(ARRIVAL_WINDOW);
   let arrivalAt = 0;
   const jitterOfSecond = new Float64Array(JITTER_SECONDS);
@@ -119,46 +133,49 @@ export const createRoomClock = (): RoomClock => {
       jitterOfSecond[jitterSlot] = windowMs;
       jitterSeconds = Math.min(JITTER_SECONDS, jitterSeconds + 1);
     }
-    recentJitter.set(jitterOfSecond);
-    recentJitter.fill(Number.NaN, jitterSeconds);
-    recentJitter.sort();
+    for (let index = 0; index < jitterSeconds; index += 1) {
+      insertSorted(recentJitter, index, jitterOfSecond[index] ?? 0);
+    }
     jitterMs = recentJitter[Math.floor((jitterSeconds - 1) / 2)] ?? windowMs;
   };
   const heardArrival = (sample: number, now: number): void => {
     arrivals[arrivalAt] = sample;
     arrivedAt[arrivalAt] = now;
     arrivalAt = (arrivalAt + 1) % ARRIVAL_WINDOW;
-    ordered.fill(Number.NaN);
-    settled.fill(Number.NaN);
+    const cutoff = now - ARRIVAL_WINDOW_MS;
+    let earliest = Number.NEGATIVE_INFINITY;
     let count = 0;
     let steady = 0;
     for (let at = 0; at < ARRIVAL_WINDOW; at += 1) {
       const heardAt = arrivedAt[at] ?? 0;
-      if (heardAt > now - ARRIVAL_WINDOW_MS) {
+      if (heardAt > cutoff) {
         const heardSample = arrivals[at] ?? sample;
-        ordered[count] = heardSample;
+        if (count === 0 || heardSample > earliest) {
+          earliest = heardSample;
+        }
         count += 1;
         if (heardAt - heldEndedAt >= ARRIVAL_WINDOW_MS) {
-          settled[steady] = heardSample;
+          insertSorted(settled, steady, heardSample);
           steady += 1;
         }
       }
     }
-    ordered.sort();
-    settled.sort();
     if (steady === 0 && placed) {
       return;
     }
     placed = true;
-    const earliest = ordered[count - 1] ?? sample;
-    const late = settled[Math.floor(EARLY_SHARE * (steady - 1))] ?? sample;
-    offset = earliest;
-    heardJitter(Math.floor(earliest - late), now);
+    const best = count > 0 ? earliest : sample;
+    const late =
+      steady > 0
+        ? (settled[Math.floor(EARLY_SHARE * (steady - 1))] ?? sample)
+        : sample;
+    offset = best;
+    heardJitter(Math.floor(best - late), now);
   };
   const serverTick = (now: number): number =>
-    lastArrival === 0
-      ? Math.floor((now - startsAt) / TICK_MS)
-      : Math.floor((now + offset) / TICK_MS);
+    hasArrival
+      ? Math.floor((now + offset) / TICK_MS)
+      : Math.floor((now - startsAt) / TICK_MS);
   const raisedAbove = (now: number): number =>
     Math.max(0, raisedRtt - typicalRtt) *
     Math.max(0, 1 - (now - raisedAt) / RAISE_FADE_MS);
@@ -177,7 +194,7 @@ export const createRoomClock = (): RoomClock => {
     serverTick(now) +
     Math.min(MOST_LEAD_TICKS - LEAD_MARGIN_TICKS, leadFor(raisedAbove(now)));
   const silentMs = (now: number): number =>
-    now - (lastArrival === 0 ? startsAt : lastArrival);
+    now - (hasArrival ? lastArrival : startsAt);
   const silentShare = (now: number): number =>
     Math.min(
       1,
@@ -206,18 +223,19 @@ export const createRoomClock = (): RoomClock => {
           sorted.push(rtt);
         }
       }
-      sorted.sort((left, right) => left - right);
+      sorted.sort(ascending);
       typicalRtt = sorted[Math.floor(sorted.length / 2)] ?? typicalRtt;
       lastRtt = bunched ? lastRtt : rttMs;
     },
     heardTick: (tick, now) => {
-      if (now - (lastArrival === 0 ? startsAt : lastArrival) >= HELD_FROM_MS) {
+      if (now - (hasArrival ? lastArrival : startsAt) >= HELD_FROM_MS) {
         if (now - gapEndedAt >= HOLDS_RECUR_WITHIN_MS) {
           heldEndedAt = now;
         }
         gapEndedAt = now;
       }
       heardArrival(tick * TICK_MS - now, now);
+      hasArrival = true;
       lastArrival = now;
     },
     inputDelay: (predictedTick, now) =>

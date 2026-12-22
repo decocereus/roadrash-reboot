@@ -31,12 +31,16 @@ import { RiderChip } from "./shared.tsx";
 const SHOWN_PLACES = 5;
 
 const gapFrom = (rows: readonly ResultRow[]): number => {
-  if (rows.some((row) => row.fate === "finished")) {
-    return 0;
+  let closest = Number.POSITIVE_INFINITY;
+  for (const row of rows) {
+    if (row.fate === "finished") {
+      return 0;
+    }
+    if (row.fate === "racing" && row.metresLeft < closest) {
+      closest = row.metresLeft;
+    }
   }
-  return Math.min(
-    ...rows.filter((row) => row.fate === "racing").map((row) => row.metresLeft)
-  );
+  return closest;
 };
 
 const resultOf = (row: ResultRow, reference: number): string => {
@@ -62,6 +66,9 @@ const headlineOf = (report: RaceReport): string => {
       return "Wrecked";
     }
     case "finished": {
+      if (report.mode === "madrid" && report.place === 1) {
+        return "Madrid is yours";
+      }
       return `${ordinal(report.place)} of ${report.summary.rows.length}`;
     }
     default: {
@@ -243,7 +250,9 @@ const RaceSheet = ({
       <PanelTitle>{headlineOf(report)}</PanelTitle>
       <PanelRule />
       <PanelLine>
-        {roads[report.roadId].name}
+        {report.mode === "madrid"
+          ? "Madrid showdown"
+          : roads[report.roadId].name}
         {report.ledger ? `, tier ${report.tier}` : ""}
       </PanelLine>
       {verdict !== null && <PanelLine tone="quiet">{verdict}</PanelLine>}
@@ -283,29 +292,38 @@ export const SoloResults = ({
   readonly repeatRun: boolean;
   readonly onContinue: () => void;
   readonly onRaceAgain: () => void;
-}) => (
-  <>
-    <RaceSheet report={report} riding={riding} />
-    <SkewButton
-      detail={continueDetail(report)}
-      onClick={onContinue}
-      title="Continue"
-      tone="primary"
-    />
-    {canRaceAgain && (
+}) =>
+  report.mode === "madrid" ? (
+    <>
+      <RaceSheet report={report} riding={riding} />
+      <SkewButton title="Rematch" tone="primary" onClick={onRaceAgain} />
+      <TextLinks>
+        <TextButton onClick={onContinue}>Back to the bar</TextButton>
+      </TextLinks>
+    </>
+  ) : (
+    <>
+      <RaceSheet report={report} riding={riding} />
       <SkewButton
-        detail={repeatRun ? "Same road, half pay." : "Same road."}
-        onClick={onRaceAgain}
-        title="Race again"
+        detail={continueDetail(report)}
+        onClick={onContinue}
+        title="Continue"
+        tone="primary"
       />
-    )}
-    {report.ledger && (
-      <PanelLine tone="quiet">
-        {report.unsaved ? "Settled, not saved" : "Settled and saved"}
-      </PanelLine>
-    )}
-  </>
-);
+      {canRaceAgain && (
+        <SkewButton
+          detail={repeatRun ? "Same road, half pay." : "Same road."}
+          onClick={onRaceAgain}
+          title="Race again"
+        />
+      )}
+      {report.ledger && (
+        <PanelLine tone="quiet">
+          {report.unsaved ? "Settled, not saved" : "Settled and saved"}
+        </PanelLine>
+      )}
+    </>
+  );
 
 export const RoomResults = ({
   report,

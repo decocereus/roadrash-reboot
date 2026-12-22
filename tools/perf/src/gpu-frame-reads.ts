@@ -53,5 +53,12 @@ export const frameReaders = {
 export const peakOf = (
   samples: readonly Framed[],
   read: (frame: GpuFrame) => number
-): number =>
-  Math.max(...samples.flatMap((sample) => sample.capture.frames.map(read)));
+): number => {
+  let best = Number.NEGATIVE_INFINITY;
+  for (const sample of samples) {
+    for (const frame of sample.capture.frames) {
+      best = Math.max(best, read(frame));
+    }
+  }
+  return best;
+};

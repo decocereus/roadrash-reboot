@@ -1,6 +1,5 @@
 import { roadHalfWidthAt } from "@racer/track/districts";
 import { hypot2, sin } from "@racer/track/math";
-import { curvatureAt, slopeAt, slopeRateAt } from "@racer/track/track";
 import type { Track } from "@racer/track/track";
 
 import { CONTROL_RAMP, dragOf, stepDrive } from "./engine.ts";
@@ -115,11 +114,20 @@ export const ride = (
   input: RiderInput
 ): void => {
   const { bike } = rider;
-  const curvature = curvatureAt(track, rider.s);
-  const slope = slopeAt(track, rider.s);
+  const position = Math.min(
+    track.sampleCount - 1,
+    Math.max(0, rider.s - track.startS)
+  );
+  const at = Math.min(track.sampleCount - 2, Math.floor(position));
+  const blend = position - at;
+  const c0 = track.curvature[at] ?? 0;
+  const curvature = c0 + ((track.curvature[at + 1] ?? c0) - c0) * blend;
+  const s0 = track.slope[at] ?? 0;
+  const slope = s0 + ((track.slope[at + 1] ?? s0) - s0) * blend;
+  const d0 = track.slopeRate[at] ?? 0;
+  const slopeRate = d0 + ((track.slopeRate[at + 1] ?? d0) - d0) * blend;
   const forwardRate = forwardRateOf(rider, curvature);
-  const verticalAcceleration =
-    slopeRateAt(track, rider.s) * forwardRate * forwardRate;
+  const verticalAcceleration = slopeRate * forwardRate * forwardRate;
 
   if (verticalAcceleration < -GRAVITY && rider.speed > TAKEOFF_SPEED) {
     rider.airborne = true;
@@ -201,6 +209,11 @@ export const ride = (
     (rider.lateralSpeed - push + swayOf(rider) * WOBBLE_SWAY) * TICK_SECONDS;
   rider.s += forwardRate * TICK_SECONDS;
   settleVisuals(rider, 1, push);
-  rider.heading += rider.slip * SLIDE_YAW * sin(rider.modeTicks * SLIDE_SWING);
+  if (rider.slip !== 0) {
+    rider.heading +=
+      rider.slip * SLIDE_YAW * sin(rider.modeTicks * SLIDE_SWING);
+  } else if (rider.heading === 0) {
+    rider.heading = 0;
+  }
   rider.air = 0;
 };

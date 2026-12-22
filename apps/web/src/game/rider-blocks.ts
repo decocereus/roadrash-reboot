@@ -1,5 +1,5 @@
-import { riderBlocks } from "@racer/sim/palette";
-import type { RiderBlocks } from "@racer/sim/palette";
+import { riderBlocks } from "@racer/content/palette";
+import type { RiderBlocks } from "@racer/content/palette";
 import type { RiderId } from "@racer/sim/state";
 
 import type { Palette, Slot } from "./model-slots.ts";

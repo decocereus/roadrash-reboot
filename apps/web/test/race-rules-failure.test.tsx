@@ -45,6 +45,7 @@ describe("the bar after the race rules failed to load", () => {
         failure={FAILURE}
         onFind={vi.fn<() => void>()}
         onFriends={vi.fn<() => void>()}
+        onMadrid={vi.fn<() => void>()}
         onSolo={vi.fn<() => void>()}
         rules={null}
         save={{ status: "loading" }}

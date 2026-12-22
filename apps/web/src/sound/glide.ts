@@ -48,7 +48,7 @@ const pitchMoved = (from: number, to: number): boolean =>
   Math.abs(to - from) > Math.abs(from) * PITCH_STEP;
 
 const gainMoved = (from: number, to: number): boolean =>
-  Math.abs(to - from) > GAIN_STEP;
+  to === 0 ? from !== 0 : Math.abs(to - from) > GAIN_STEP;
 
 export const pitchGlide = (param: Param, seconds: number): Glide =>
   glide(param, seconds, pitchMoved);

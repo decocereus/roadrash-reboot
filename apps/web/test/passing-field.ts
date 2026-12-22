@@ -1,13 +1,15 @@
 import { createRace, defaultSetup } from "@racer/sim/race";
-import { PLAYER_RIDER, riderIdAt, riderOf } from "@racer/sim/state";
-import type { RaceState, RiderId } from "@racer/sim/state";
+import { PLAYER_RIDER, riderOf } from "@racer/sim/state";
+import type { BikeSpec, RaceState } from "@racer/sim/state";
 import { trackFor } from "@racer/track/roads";
 
 const AT = 400;
 const OUT_OF_EARSHOT = 2000;
 
-export const passingField = (): RaceState => {
-  const race = createRace(defaultSetup(trackFor("ridge-road"), 7));
+const setup = defaultSetup(trackFor("ridge-road"), 7);
+
+export const passingField = (bike: BikeSpec = setup.player.bike): RaceState => {
+  const race = createRace({ ...setup, player: { ...setup.player, bike } });
   for (const rider of race.riders) {
     rider.s = AT + OUT_OF_EARSHOT;
     rider.x = 0;
@@ -22,16 +24,17 @@ export const passingField = (): RaceState => {
   return race;
 };
 
-export const placeAhead = (
+export const placeCar = (
   race: RaceState,
   index: number,
-  gap: number
-): RiderId => {
-  const id = riderIdAt(index);
-  const rider = riderOf(race.riders, id);
-  if (rider) {
-    rider.s = AT + gap;
-    rider.x = 0;
+  gap: number,
+  speed = 0
+): void => {
+  const car = race.cars[index];
+  if (!car) {
+    throw new Error(`The race has no car ${String(index)}.`);
   }
-  return id;
+  car.s = AT + gap;
+  car.x = 0;
+  car.speed = speed;
 };

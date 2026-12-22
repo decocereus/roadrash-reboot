@@ -20,6 +20,8 @@ export const GUARDS = [
   "GuardTakenStaysPut",
   "GuardHoldDeadline",
   "GuardRestoreHolds",
+  "GuardLeaveNoRejoin",
+  "GuardSkipSameRace",
 ] as const;
 
 export type Guard = (typeof GUARDS)[number];
@@ -100,6 +102,21 @@ export const CHECKS = {
     rules: SAFETY,
     says: "one seat in a public room, three actions",
   },
+  lateQuit: {
+    bounds: {
+      kind: "custom",
+      maxRaces: 1,
+      mostSeats: 2,
+      oldPageFirst: false,
+      restarts: 0,
+      riders: 1,
+      slots: 2,
+      twins: false,
+      userActs: 3,
+    },
+    rules: [...SAFETY, ...LIVENESS],
+    says: "one rider with out-of-order sockets, never stuck",
+  },
   newMember: {
     bounds: {
       kind: "public",
@@ -175,6 +192,21 @@ export const CHECKS = {
     rules: [...SAFETY, ...LIVENESS],
     says: "one rider racing twice, never stuck",
   },
+  staleSkip: {
+    bounds: {
+      kind: "custom",
+      maxRaces: 2,
+      mostSeats: 2,
+      oldPageFirst: false,
+      restarts: 0,
+      riders: 1,
+      slots: 2,
+      twins: false,
+      userActs: 4,
+    },
+    rules: SAFETY,
+    says: "one rider racing twice with out-of-order sockets",
+  },
   twins: {
     bounds: {
       kind: "public",
@@ -194,24 +226,6 @@ export const CHECKS = {
 
 export type CheckName = keyof typeof CHECKS;
 
-interface Defect {
-  readonly bounds: Bounds;
-  readonly breaks: Rule;
-  readonly rules: readonly Rule[];
-  readonly says: string;
-}
-
-export const KNOWN_DEFECTS = {
-  lateQuitRejoins: {
-    bounds: { ...CHECKS.solo.bounds, oldPageFirst: false },
-    breaks: "NeverStuck",
-    rules: CHECKS.solo.rules,
-    says: "a failed preparation's quit that reaches the room after the next seat puts the rider back on the bike, for Multiplayer core, whose fix deletes this entry and the oldPageFirst bound",
-  },
-} as const satisfies Record<string, Defect>;
-
-export type DefectName = keyof typeof KNOWN_DEFECTS;
-
 interface GuardOff {
   readonly breaks: Rule;
   readonly on: CheckName;
@@ -228,6 +242,7 @@ export const GUARD_OFFS = {
   GuardJoinByKey: { breaks: "RejoinKeepsSpot", on: "solo" },
   GuardLateRoomRacing: { breaks: "ReadyRiderRides", on: "solo" },
   GuardLeaveCode: { breaks: "LeaveFreesSpot", on: "solo" },
+  GuardLeaveNoRejoin: { breaks: "NeverStuck", on: "lateQuit" },
   GuardNeverArrived: { breaks: "LeaveFreesSpot", on: "solo" },
   GuardRejoin: { breaks: "BackOnBike", on: "solo" },
   GuardRejoinCountdown: { breaks: "ReadyRiderRides", on: "solo" },
@@ -236,6 +251,7 @@ export const GUARD_OFFS = {
   GuardRestoreHolds: { breaks: "RideSurvivesRestart", on: "restart" },
   GuardRetireReplaced: { breaks: "OneSocketPerMember", on: "solo" },
   GuardSameRun: { breaks: "FairStart", on: "solo" },
+  GuardSkipSameRace: { breaks: "BikeHeldForHold", on: "staleSkip" },
   GuardSweepWaits: { breaks: "HoldLastsAway", on: "solo" },
   GuardTakenStaysPut: { breaks: "TakenTabStaysPut", on: "twins" },
   GuardWaitForLoads: { breaks: "FairStart", on: "pair" },

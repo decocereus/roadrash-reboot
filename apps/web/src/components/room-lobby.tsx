@@ -189,6 +189,20 @@ const useDoorMoment = ({
   }, [doorMoment, inLobby, roomId, seat, send]);
 };
 
+const skipRaceOf = (rejoin: RoomVisit["rejoin"]): string | null => {
+  switch (rejoin) {
+    case null:
+    case "try":
+    case "taken":
+    case "flooded": {
+      return null;
+    }
+    default: {
+      return rejoin.raceId;
+    }
+  }
+};
+
 const SeatedLobby = ({
   bootFailed,
   name,
@@ -212,7 +226,7 @@ const SeatedLobby = ({
   const [opening, reopen] = useReducer((count: number) => count + 1, 0);
   const { arrival, rejoin, roomId } = visit;
   const lostTold = useRef(false);
-  const gaveUp = useRef(rejoin === "no");
+  const skipRace = useRef(skipRaceOf(rejoin));
   const joinedTold = useRef(false);
   const lost = useEffectEvent(onLost);
   const seated = useEffectEvent(onSeat);
@@ -228,7 +242,8 @@ const SeatedLobby = ({
     switch (effect.kind) {
       case "leave": {
         ridden.leave();
-        moveIn(null);
+        const raceId = plan.room?.raceId ?? ridden.race()?.raceId ?? null;
+        moveIn(raceId === null ? null : { kind: "skip", raceId });
         break;
       }
       case "prepare": {
@@ -268,7 +283,7 @@ const SeatedLobby = ({
           graphics: `quality rung ${diagnostics().qualityRung()}`,
         }),
       },
-      !gaveUp.current
+      skipRace.current
     );
     const tellLost = () => {
       if (!lostTold.current) {
@@ -304,6 +319,9 @@ const SeatedLobby = ({
           }
           case "reopen": {
             tellLost();
+            if (reopening !== null) {
+              clearTimeout(reopening);
+            }
             reopening = setTimeout(reopen, REOPEN_MS);
             break;
           }
@@ -327,7 +345,7 @@ const SeatedLobby = ({
         }
       },
       onOpen: () => {
-        gaveUp.current = false;
+        skipRace.current = null;
       },
     });
     setSeat(opened);

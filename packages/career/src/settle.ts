@@ -1,5 +1,6 @@
 import type { BikeId } from "@racer/sim/bikes";
 import { rivalIds } from "@racer/sim/cast";
+import type { RivalId } from "@racer/sim/cast";
 import { tierAfter } from "@racer/sim/difficulty";
 
 import { finaleOpen, isFinale, roadOpen } from "./field.ts";
@@ -273,11 +274,10 @@ const memoryAfter = (
   career: CareerState,
   outcome: RaceOutcome
 ): CareerState["memory"] => {
+  const raced = new Set<RivalId>();
   const memory = { ...career.memory };
-  for (const rival of rivalIds) {
-    memory[rival] = sitOut(career.memory[rival]);
-  }
   for (const incidents of outcome.incidents) {
+    raced.add(incidents.rival);
     memory[incidents.rival] = remember(
       career.memory[incidents.rival],
       incidents,
@@ -285,6 +285,11 @@ const memoryAfter = (
       outcome.result === "finished" &&
         placeOf(outcome, incidents.rival) > outcome.place
     );
+  }
+  for (const rival of rivalIds) {
+    if (!raced.has(rival)) {
+      memory[rival] = sitOut(career.memory[rival]);
+    }
   }
   return memory;
 };
@@ -397,8 +402,8 @@ const allyAfter = (
   outcome: RaceOutcome,
   progress: Progress
 ): boolean => {
-  if (progress.promoted) {
-    return progress.tier >= ALLY_TIER;
+  if (progress.promoted && progress.tier === ALLY_TIER) {
+    return true;
   }
   const knockdowns =
     outcome.incidents.find((incident) => incident.rival === ALLY)
@@ -517,11 +522,6 @@ export const settleRace = (
   };
 };
 
-export const quitRace = (
-  career: CareerState,
-  outcome: RaceOutcome
-): Settlement => settleRace(career, outcome);
-
 export const resumeCareer = (
   rules: RaceRules,
   save: CareerState
@@ -539,6 +539,7 @@ export const resumeCareer = (
     career: {
       ...settlement.career,
       board: [leftRace, ...settlement.career.board].slice(0, BOARD_NOTES),
+      memory: save.memory,
       story: { ...settlement.career.story, leftRace: true },
     },
   };

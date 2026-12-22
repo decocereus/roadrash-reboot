@@ -1,17 +1,13 @@
-import type { RaceView } from "@racer/sim/race-view";
-import { riderIdAt, riderOf } from "@racer/sim/state";
+import type { RaceView, RiderView } from "@racer/sim/race-view";
+import { riderOf } from "@racer/sim/state";
 import type { RiderId } from "@racer/sim/state";
-
-import { engineCharacters } from "./characters.ts";
 
 export const PASSING_VOICES = 4;
 const RANGE = 70;
-const CAR_KEY = 1000;
 export const NOBODY = -1;
 const SOUND_SPEED = 343;
 const DOPPLER = 2.5;
 const MOST_DOPPLER = 0.35;
-const BIKE_GAIN = 0.07;
 const CAR_GAIN = 0.05;
 const WIDEST_PAN = 0.85;
 const NEAR_SIDE = 6;
@@ -20,7 +16,6 @@ const HELD_SHARE = 0.8;
 
 export interface Passing {
   key: number;
-  bike: boolean;
   hertz: number;
   cutoff: number;
   gain: number;
@@ -29,7 +24,6 @@ export interface Passing {
 
 export const passingVoices = (): readonly Passing[] =>
   Array.from({ length: PASSING_VOICES }, () => ({
-    bike: false,
     cutoff: 0,
     gain: 0,
     hertz: 0,
@@ -84,68 +78,27 @@ const chosenIndexOf = (key: number): number => {
   return NOBODY;
 };
 
-const place = (
-  voice: Passing,
-  ds: number,
-  dx: number,
-  closing: number,
-  gain: number
-): void => {
-  const away = Math.hypot(ds, dx);
-  const fade = Math.max(0, 1 - away / RANGE);
-  const approach = (-Math.sign(ds) * closing) / SOUND_SPEED;
+const tune = (voice: Passing, view: RaceView, listener: RiderView): void => {
+  const car = view.cars[voice.key];
+  if (!car) {
+    voice.gain = 0;
+    return;
+  }
+  const speed = Math.abs(car.speed);
+  const ds = car.s - listener.s;
+  const dx = car.x - listener.x;
+  const fade = Math.max(0, 1 - Math.hypot(ds, dx) / RANGE);
+  const closing = -Math.sign(ds) * (car.speed - listener.speed);
   const shift = Math.max(
     -MOST_DOPPLER,
-    Math.min(MOST_DOPPLER, approach * DOPPLER)
+    Math.min(MOST_DOPPLER, (closing / SOUND_SPEED) * DOPPLER)
   );
-  voice.hertz *= 1 + shift;
-  voice.gain = gain * fade * fade;
+  voice.hertz =
+    ((car.halfLength > LONG_CAR ? 30 : 42) + speed * 0.9) * (1 + shift);
+  voice.cutoff = 260 + speed * 10;
+  voice.gain = CAR_GAIN * fade * fade;
   voice.pan =
     Math.max(-1, Math.min(1, dx / (Math.abs(ds) + NEAR_SIDE))) * WIDEST_PAN;
-};
-
-const tune = (view: RaceView, voice: Passing, me: RiderId): void => {
-  const listener = riderOf(view.riders, me);
-  if (!listener) {
-    voice.gain = 0;
-    return;
-  }
-  if (voice.key >= CAR_KEY) {
-    const car = view.cars[voice.key - CAR_KEY];
-    if (!car) {
-      voice.gain = 0;
-      return;
-    }
-    const speed = Math.abs(car.speed);
-    voice.bike = false;
-    voice.hertz = (car.halfLength > LONG_CAR ? 30 : 42) + speed * 0.9;
-    voice.cutoff = 260 + speed * 10;
-    place(
-      voice,
-      car.s - listener.s,
-      car.x - listener.x,
-      car.speed - listener.speed,
-      CAR_GAIN
-    );
-    return;
-  }
-  const rider = riderOf(view.riders, riderIdAt(voice.key));
-  if (!rider) {
-    voice.gain = 0;
-    return;
-  }
-  const character = engineCharacters[rider.bike.bikeClass];
-  voice.bike = true;
-  voice.hertz =
-    character.idle + (character.redline - character.idle) * rider.revs ** 1.1;
-  voice.cutoff = character.tone + rider.revs * 900;
-  place(
-    voice,
-    rider.s - listener.s,
-    rider.x - listener.x,
-    rider.speed - listener.speed,
-    BIKE_GAIN
-  );
 };
 
 export const hearPassing = (
@@ -159,19 +112,10 @@ export const hearPassing = (
   }
   const listener = riderOf(view.riders, me);
   if (listener) {
-    for (let index = 0; index < view.riders.length; index += 1) {
-      const rider = view.riders[index];
-      if (rider && rider !== listener && rider.mode === "riding") {
-        consider(index, Math.hypot(rider.s - listener.s, rider.x - listener.x));
-      }
-    }
     for (let index = 0; index < view.cars.length; index += 1) {
       const car = view.cars[index];
       if (car) {
-        consider(
-          CAR_KEY + index,
-          Math.hypot(car.s - listener.s, car.x - listener.x)
-        );
+        consider(index, Math.hypot(car.s - listener.s, car.x - listener.x));
       }
     }
   }
@@ -194,10 +138,10 @@ export const hearPassing = (
         }
       }
     }
-    if (voice.key === NOBODY) {
+    if (voice.key === NOBODY || !listener) {
       voice.gain = 0;
     } else {
-      tune(view, voice, me);
+      tune(voice, view, listener);
     }
   }
 };

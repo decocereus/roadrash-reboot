@@ -211,12 +211,15 @@ const runStep = Effect.fn("rooms.load.step")(function* runStep(
 
 const summaryOf = (reports: readonly StepReport[]) => {
   const counted = reports.filter((report) => report.counted);
+  let mostHeldRooms = 0;
+  for (const report of counted) {
+    if (report.held && report.rooms > mostHeldRooms) {
+      mostHeldRooms = report.rooms;
+    }
+  }
   return {
     firstMissedRooms: counted.find((report) => !report.held)?.rooms ?? null,
-    mostHeldRooms: Math.max(
-      0,
-      ...counted.filter((report) => report.held).map((report) => report.rooms)
-    ),
+    mostHeldRooms,
     stepsNotCounted: reports.length - counted.length,
   };
 };

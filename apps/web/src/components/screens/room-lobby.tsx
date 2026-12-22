@@ -420,6 +420,9 @@ const queueRefusalLine = (refusal: QueueRefusal): string => {
     case "build": {
       return UPDATED_LINE;
     }
+    case "flooded": {
+      return "The queue threw you out for sending too much at once.";
+    }
     case "limited": {
       return LIMITED_LINE;
     }

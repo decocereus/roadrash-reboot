@@ -113,10 +113,29 @@ const only = <Kind extends TelemetryEvent["kind"]>(
 
 const missingIds = (batches: readonly Batch[]): number[] => {
   const have = new Set(batches.map((batch) => batch.batchId));
-  const highest = Math.max(-1, ...have);
+  let highest = -1;
+  for (const id of have) {
+    if (id > highest) {
+      highest = id;
+    }
+  }
   return Array.from({ length: highest + 1 }, (_, id) => id).filter(
     (id) => !have.has(id)
   );
+};
+
+const maxDropped = (
+  batches: readonly Batch[],
+  pick: (dropped: Batch["dropped"]) => number
+): number => {
+  let worst = Number.NEGATIVE_INFINITY;
+  for (const batch of batches) {
+    const value = pick(batch.dropped);
+    if (value > worst) {
+      worst = value;
+    }
+  }
+  return worst;
 };
 
 const mergedHistogram = (batches: readonly Batch[]): Bucket[] => {
@@ -294,11 +313,9 @@ export const summarise = (
       0
     ),
     dropped: {
-      batches: Math.max(
-        ...loaded.batches.map((batch) => batch.dropped.batches)
-      ),
-      events: Math.max(...loaded.batches.map((batch) => batch.dropped.events)),
-      faults: Math.max(...loaded.batches.map((batch) => batch.dropped.faults)),
+      batches: maxDropped(loaded.batches, (dropped) => dropped.batches),
+      events: maxDropped(loaded.batches, (dropped) => dropped.events),
+      faults: maxDropped(loaded.batches, (dropped) => dropped.faults),
     },
     faults: only(events, "fault"),
     firstReceived: loaded.received[0] ?? "",

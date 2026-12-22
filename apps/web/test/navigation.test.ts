@@ -150,6 +150,15 @@ describe("the way into the game", () => {
       ).toBe(view);
     }
   });
+
+  it("moves non-room screens to elsewhere if another tab claims the career after boot", () => {
+    expect(
+      stepNavigation(home, entered(rulesReady, ELSEWHERE)).state.screen
+    ).toBe("elsewhere");
+    expect(
+      stepNavigation(roomLobby, entered(rulesReady, ELSEWHERE)).state
+    ).toBe(roomLobby);
+  });
 });
 
 describe("the bar", () => {
@@ -269,6 +278,9 @@ describe("leaving each screen", () => {
       "bar/lobby": "bar/home",
       "bar/lobby/garage": "bar/lobby",
       "bar/lobby/settings": "bar/lobby",
+      "bar/madrid": "bar/home",
+      "bar/madrid/garage": "bar/madrid",
+      "bar/madrid/settings": "bar/madrid",
       "bar/over": "bar/home",
       "bar/over/garage": "bar/over",
       "bar/over/settings": "bar/over",

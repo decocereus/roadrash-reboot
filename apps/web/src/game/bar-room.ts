@@ -8,31 +8,77 @@ export const GARAGE_LAMPS = [
   [10.2, -0.9],
 ] as const;
 
-const WALL = "#57307a";
-const WALL_LOW = "#44245e";
+const WALL = "#43335e";
+const WALL_LOW = "#332943";
 const FRONT_BAND = 2.6;
 const FRONT_NEON = "#19e6ff";
 const STEEL = "#33204a";
 const STEEL_LIGHT = "#59456f";
 const LAMP_HOUSE = "#2a1a38";
 const LAMP = "#ffd27a";
-const TILES = ["#70457a", "#684070", "#784c80", "#6c4274", "#624068"] as const;
+const TILES = ["#393a48", "#343543", "#40404c", "#383845", "#353744"] as const;
 
-const hash = (x: number, z: number): number =>
-  Math.floor(Math.abs(Math.sin(x * 12.9898 + z * 78.233) * 43_758.5453) * 1000);
+const hash = (x: number, z: number): number => {
+  const value = Math.sin(x * 12.9898 + z * 78.233) * 43_758.5453;
+  return value - Math.floor(value);
+};
 
-const tileOf = (x: number, z: number): string =>
-  TILES[hash(x, z) % TILES.length] ?? TILES[0];
+const slab = (kit: Kit, x: number, z: number, span: number): void => {
+  const tint = TILES[Math.floor(hash(x, z) * TILES.length)] ?? TILES[0];
+  const end = x + span;
+  const back = z + span;
+  const shade = (u: number, v: number): number =>
+    (0.68 + hash(u, v) * 0.58) *
+    (1 - 0.52 * Math.max(0, 1 - (ROOM.rightX - u) / 2));
+  const midX = x + span * (0.27 + hash(z, x) * 0.46);
+  const midZ = z + span * (0.27 + hash(x, z) * 0.46);
+  for (const [left, right] of [
+    [x, midX],
+    [midX, end],
+  ] as const) {
+    for (const [near, far] of [
+      [z, midZ],
+      [midZ, back],
+    ] as const) {
+      kit.facet(
+        [left, 0, near, tint, shade(left, near)],
+        [left, 0, far, tint, shade(left, far)],
+        [right, 0, far, tint, shade(right, far)],
+        [right, 0, near, tint, shade(right, near)]
+      );
+    }
+  }
+  kit.facet(
+    [x, 0, z, tint, 1.7],
+    [end, 0, z, tint, 1.15],
+    [end, 0, z - 0.009, tint, 1.6],
+    [x, 0, z - 0.009, tint, 2]
+  );
+  for (let i = 0; i < 7; i += 1) {
+    const u = x + 0.12 + hash(x + i, z) * (span - 0.24);
+    const v = z + 0.1 + hash(z - i, x) * (span - 0.2);
+    const length = 0.012 + 0.094 * hash(v, u);
+    const value = shade(u, v);
+    kit.facet(
+      [u - length, 0.002, v, tint, value],
+      [u, 0.002, v + length * 0.46, tint, value * (0.42 + hash(u, v) * 1.26)],
+      [u + length, 0.002, v - length * 0.28, tint, value]
+    );
+  }
+};
 
 export const buildFloor = (kit: Kit): void => {
   const tile = 1.6;
-  for (let x = ROOM.leftX; x < ROOM.rightX; x += tile) {
-    for (let z = ROOM.backZ; z < ROOM.frontZ; z += tile) {
-      kit.box(
-        [x + tile / 2, -0.05, z + tile / 2],
-        [tile, 0.1, tile],
-        tileOf(x, z)
-      );
+  const { leftX, rightX, backZ, frontZ } = ROOM;
+  kit.panel(
+    [(leftX + rightX) / 2, -0.003, (backZ + frontZ) / 2],
+    [rightX - leftX, frontZ - backZ],
+    "#11111c",
+    { tilt: -Math.PI / 2 }
+  );
+  for (let x = leftX; x < rightX; x += tile) {
+    for (let z = backZ; z < frontZ; z += tile) {
+      slab(kit, x, z, tile - 0.022);
     }
   }
 };

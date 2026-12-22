@@ -1,9 +1,11 @@
 import { rivalIds } from "@racer/sim/cast";
 import { weapons } from "@racer/sim/weapons";
+import { roadIds } from "@racer/track/road";
 
 import { memoryRows } from "./memory.ts";
 import type { SaveError } from "./save-schema.ts";
 import type { CareerState } from "./state.ts";
+import { creditLimitOf } from "./tables.ts";
 
 const holdsWeapon = (career: CareerState): boolean => {
   const { weapon, weaponHits } = career;
@@ -46,6 +48,15 @@ const raceNumberClash = (career: CareerState): string | null => {
 const clashOf = (career: CareerState): string | null => {
   if (!career.garage.includes(career.bikeId)) {
     return "garage";
+  }
+  if (!career.gameOver && -career.cash > creditLimitOf(career.bikeId)) {
+    return "cash";
+  }
+  if (
+    career.tier < 3 &&
+    roadIds.every((road) => career.qualified[career.tier][road] !== undefined)
+  ) {
+    return "qualified";
   }
   return activeRaceClash(career) ?? raceNumberClash(career);
 };

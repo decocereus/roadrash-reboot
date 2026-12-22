@@ -151,6 +151,22 @@ describe("a socket's message budget", () => {
     ]);
   });
 
+  it("caps a short trace flood by the trace bucket even when shorter than a lobby command", () => {
+    const { clock, host, rider } = racing();
+    const shortTrace = traceOf(1);
+    expect(shortTrace.length).toBeLessThanOrEqual(MOST_COMMAND_CHARS);
+    for (let sent = 0; sent < 100; sent += 1) {
+      host.message(rider, shortTrace);
+    }
+    expect(rider.closed).toBe(SEAT_FLOODED);
+    const saved = decodeRiderTrace(
+      clock.tape.get("tapes/race-1/rider-0.trace.json")
+    );
+    expect(saved.connections.map((rows) => rows.length)).toStrictEqual([
+      socketAllowances.trace.burst * TRACE_ROW_FIELDS,
+    ]);
+  });
+
   it("drops a binary message longer than any packet a client sends, unread", () => {
     const { host, rider } = racing();
     rider.pongs.length = 0;

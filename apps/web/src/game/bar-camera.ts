@@ -8,11 +8,11 @@ import * as THREE from "three";
 
 import type { BarCamera } from "../bar-view.ts";
 
-const FOV = {
+export const FOV = {
   angled: 42,
   door: 50,
   follow: 54,
-  garage: 38,
+  garage: 32,
   room: 44,
 } as const;
 const FOLLOW = {
@@ -32,11 +32,11 @@ const EASE = {
   garage: 3.6,
   room: 3.2,
 } as const;
-const GARAGE_SHOT = {
-  aimRight: 1.7,
-  aimY: 0.75,
+export const GARAGE_SHOT = {
+  aimRight: 1.38,
+  aimY: 1.1,
   eyeX: -3.5,
-  eyeY: 2.5,
+  eyeY: 2.15,
   eyeZ: 4.1,
 } as const;
 const MOVING_PACE = 0.5;

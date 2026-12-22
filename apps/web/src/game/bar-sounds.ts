@@ -4,14 +4,15 @@ import type { Cue } from "../sound/cues.ts";
 import type { Sound } from "../sound/sound.ts";
 
 const FEET_PER_CYCLE = 2;
-const RUN_PACE = 5.6;
+const RUN_PACE = 3;
 const OTHERS_HEARD = 2;
 const OTHER_GAIN = 0.5;
 const HEARING_RANGE = 10;
 const WIDEST_PAN = 0.8;
 
 export const footfalls = (from: number, to: number): number =>
-  Math.floor(to * FEET_PER_CYCLE) - Math.floor(from * FEET_PER_CYCLE);
+  Math.floor((to < from ? to + 1 : to) * FEET_PER_CYCLE) -
+  Math.floor(from * FEET_PER_CYCLE);
 
 const stepCue = (steps: number, pace: number): Cue | null => {
   if (steps <= 0) {

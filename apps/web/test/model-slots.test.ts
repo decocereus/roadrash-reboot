@@ -1,4 +1,4 @@
-import { riderBlocks } from "@racer/sim/palette";
+import { riderBlocks } from "@racer/content/palette";
 import { defaultSetup } from "@racer/sim/race";
 import { createRaceRun } from "@racer/sim/race-run";
 import { trackFor } from "@racer/track/roads";

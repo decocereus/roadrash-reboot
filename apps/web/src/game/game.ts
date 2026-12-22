@@ -20,7 +20,7 @@ import { presetIds } from "@racer/telemetry/limits";
 import { roadIds } from "@racer/track/road";
 import { trackFor } from "@racer/track/roads";
 import type { Track } from "@racer/track/track";
-import * as THREE from "three";
+import type * as THREE from "three";
 
 import { benchOf } from "../career/bench.ts";
 import { diagnostics } from "../diagnostics/hub.ts";
@@ -28,6 +28,7 @@ import type { PrepareOutcome } from "../prepare-outcome.ts";
 import { sound as soundOf } from "../sound/sound.ts";
 import type { AcquiredAssets } from "./assets.ts";
 import { createBenchProfile } from "./bench-profile.ts";
+import { createWebGLRenderer, mountCanvasHost } from "./canvas-host.ts";
 import { createChaseCamera } from "./chase-camera.ts";
 import { devRideFrom } from "./dev-ride.ts";
 import { releaseAll } from "./dispose.ts";
@@ -66,6 +67,7 @@ import {
   unprepared,
 } from "./game-session.ts";
 import type { Attract, Countdown, InRace, Session } from "./game-session.ts";
+import { createTowerPass } from "./hud-tower-pass.ts";
 import type { GameEvents, GameHandle, RacePlan } from "./hud.ts";
 import { createControls } from "./input.ts";
 import { createPipeline } from "./post.ts";
@@ -119,22 +121,7 @@ const notPrepared: PrepareOutcome = { kind: "cancelled" };
 const errorOf = (cause: unknown): Error =>
   cause instanceof Error ? cause : new Error(String(cause));
 
-export const createRenderer = (
-  canvas: HTMLCanvasElement
-): THREE.WebGLRenderer => {
-  const renderer = new THREE.WebGLRenderer({
-    antialias: false,
-    canvas,
-    powerPreference: "high-performance",
-  });
-  renderer.outputColorSpace = THREE.SRGBColorSpace;
-  renderer.toneMapping = THREE.NoToneMapping;
-  renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = THREE.PCFShadowMap;
-  renderer.shadowMap.autoUpdate = false;
-  renderer.info.autoReset = false;
-  return renderer;
-};
+export const createRenderer = createWebGLRenderer;
 
 const startGame = (
   canvas: HTMLCanvasElement,
@@ -172,7 +159,11 @@ const startGame = (
     bench?.dispose();
   });
   const lap = lapOf(frame);
-  const pipeline = createPipeline(renderer, lap, quality.preset);
+  const towerPass = createTowerPass(renderer);
+  owners.push(() => {
+    towerPass.dispose();
+  });
+  const pipeline = createPipeline(renderer, lap, quality.preset, towerPass);
   owners.push(() => {
     pipeline.dispose();
   });
@@ -186,7 +177,7 @@ const startGame = (
   owners.push(() => {
     stage.world.dispose();
   });
-  pipeline.setLook(stage.world.shading.look);
+  pipeline.setLook(stage.world.clock.hour);
   stage.world.scene.add(stage.fleet.group);
   const chase = createChaseCamera();
   const sound = soundOf();
@@ -214,6 +205,7 @@ const startGame = (
   const {
     build,
     cancelPreparation,
+    light,
     loseContext,
     player,
     restoreContext,
@@ -234,18 +226,21 @@ const startGame = (
     stage,
   });
   owners.push(cancelPreparation);
-  const { quiet, react, report, say, settled, toggleMute } = bindFeedback({
-    chase,
-    drawnSpeed: () => player().speed + (cast.views[stage.me]?.drift.along ?? 0),
-    events,
-    feedback,
-    owners,
-    player,
-    recorder,
-    session: () => session,
-    sound,
-    stage,
-  });
+  const { bakeTower, quiet, react, report, say, settled, toggleMute } =
+    bindFeedback({
+      chase,
+      drawnSpeed: () =>
+        player().speed + (cast.views[stage.me]?.drift.along ?? 0),
+      events,
+      feedback,
+      owners,
+      player,
+      recorder,
+      session: () => session,
+      sound,
+      stage,
+      towerPass,
+    });
 
   const clearNoticeAndClock = () => {
     feedback.notice = "";
@@ -333,7 +328,12 @@ const startGame = (
       ) {
         say("marked");
       }
-      if (code === "KeyR" && race?.plan.mode === "quick" && !race.plan.room) {
+      if (
+        code === "KeyR" &&
+        race &&
+        race.plan.mode !== "career" &&
+        !race.plan.room
+      ) {
         restart(race);
       }
     },
@@ -456,6 +456,7 @@ const startGame = (
     checkPresented,
     noteDisplay,
     present,
+    presentHalted,
     resize,
     skipsVsync,
     stateOf,
@@ -496,24 +497,25 @@ const startGame = (
       }
     }
     roomOf(session)?.frameDrawn(ownOff, rivalOff);
-    const lead = cast.views[stage.me];
-    if (cast.bikes && lead) {
-      cast.bikes.commit(lead.bike.position);
-    }
     cast.puffs?.update(seconds);
     frame.profiler?.lap("riders");
-
-    placeFleet(blend);
-    frame.profiler?.lap("fleet");
 
     chase.update(stage.track, cast.subject, seconds);
     if (quality.preset.farRiders) {
       pickFarRiders(cast.views, stage.me, chase.camera, canvas.clientHeight);
     }
     frame.profiler?.lap("camera");
+    stage.world.follow(chase.camera, cast.subject.s, cast.subject.seated);
     stage.world.showRoadLife(stage.race.view, cast.subject.s);
-    stage.world.follow(chase.camera, cast.subject.s);
+    light();
     frame.profiler?.lap("world");
+    const lead = cast.views[stage.me];
+    if (cast.bikes && lead) {
+      cast.bikes.commit(lead.bike.position, stage.world.shadows);
+    }
+    frame.profiler?.lap("riders");
+    placeFleet(blend);
+    frame.profiler?.lap("fleet");
     present();
   };
 
@@ -546,17 +548,14 @@ const startGame = (
       };
     },
   });
-  owners.push(detachProbe);
-  const observer = new ResizeObserver(resize);
-  observer.observe(canvas);
-  canvas.addEventListener("webglcontextlost", loseContext);
-  canvas.addEventListener("webglcontextrestored", restoreContext);
-  owners.push(() => {
-    observer.disconnect();
-    canvas.removeEventListener("webglcontextlost", loseContext);
-    canvas.removeEventListener("webglcontextrestored", restoreContext);
-  });
-  resize();
+  owners.push(
+    detachProbe,
+    mountCanvasHost(canvas, {
+      onContextLost: loseContext,
+      onContextRestored: restoreContext,
+      onResize: resize,
+    })
+  );
   showCast(castFor(stage, undressed));
   warmUp();
 
@@ -579,6 +578,7 @@ const startGame = (
       return room && !autopilot ? room.pace() : 1;
     },
     player,
+    presentHalted,
     quality,
     recorder,
     renderer,
@@ -620,13 +620,14 @@ const startGame = (
     }
     let release: () => void;
     try {
-      release = build(setup, dressing, true, room);
+      release = build(setup, dressing, true, room, (race) => {
+        bakeTower(next, race);
+      });
     } catch (error) {
       session = unprepared;
       return { cause: errorOf(error), kind: "failed", stage: "build" };
     }
     session = builtFrom(preparation, dressing);
-    sound.prepare(player().bike.bikeClass);
     clearNoticeAndClock();
     const warming = showStartWhenWarm();
     release();

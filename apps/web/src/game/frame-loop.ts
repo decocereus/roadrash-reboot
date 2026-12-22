@@ -6,8 +6,6 @@ import type * as THREE from "three";
 import type { Diagnostics } from "../diagnostics/hub.ts";
 import type { Recorder } from "../diagnostics/recorder.ts";
 import type { Part } from "../profile-parts.ts";
-import { rideFrom, stillRide } from "../sound/race-mix.ts";
-import type { Ride } from "../sound/race-mix.ts";
 import type { Sound } from "../sound/sound.ts";
 import { createFixedTick } from "./fixed-tick.ts";
 import { createFrameMeter, emptySample, wantsFrameMeter } from "./fps-meter.ts";
@@ -35,9 +33,7 @@ export interface FrameLoop {
   clockReset: boolean;
   hudClock: number;
   hudStalled: boolean;
-  lastGear: number;
   last: number;
-  readonly ride: Ride;
 }
 
 export const frameLoopOf = (
@@ -61,14 +57,12 @@ export const frameLoopOf = (
   hudClock: 0,
   hudStalled: false,
   last: 0,
-  lastGear: 1,
   meter: null,
   meterFlag,
   overlayNoted: null,
   profileMode,
   profiler,
   rendererLabel: "",
-  ride: stillRide(),
   sample: emptySample(),
 });
 
@@ -140,22 +134,6 @@ export interface FrameRenderer {
   readonly setAnimationLoop: (callback: ((now: number) => void) | null) => void;
 }
 
-const hearRide = (
-  frame: FrameLoop,
-  sound: Pick<Sound, "ride" | "shift">,
-  me: RiderView,
-  live: boolean,
-  throttleHeard: boolean
-): void => {
-  const riding = live && me.mode === "riding";
-  if (riding && me.gear > frame.lastGear) {
-    sound.shift();
-  }
-  frame.lastGear = me.gear;
-  rideFrom(frame.ride, me, riding, throttleHeard);
-  sound.ride(frame.ride);
-};
-
 interface LoopParts {
   readonly attracting: () => boolean;
   readonly checkPresented: () => void;
@@ -166,6 +144,7 @@ interface LoopParts {
   readonly noteDisplay: (now: number) => void;
   readonly pace: () => number;
   readonly player: () => RiderView;
+  readonly presentHalted: () => void;
   readonly quality: Quality;
   readonly recorder: Pick<
     Recorder,
@@ -174,7 +153,7 @@ interface LoopParts {
   readonly renderer: FrameRenderer;
   readonly report: () => void;
   readonly skipsVsync: (now: number) => boolean;
-  readonly sound: Pick<Sound, "hear" | "ride" | "shift">;
+  readonly sound: Pick<Sound, "hear" | "ride">;
   readonly stage: Pick<Stage, "me" | "race">;
   readonly stalled: () => boolean;
   readonly throttleHeard: () => boolean;
@@ -191,6 +170,7 @@ export const installFrameLoop = ({
   noteDisplay,
   pace,
   player,
+  presentHalted,
   quality,
   recorder,
   renderer,
@@ -216,14 +196,22 @@ export const installFrameLoop = ({
     const seconds = clamp(interval / 1000, 0, MAX_FRAME_SECONDS);
     frame.last = now;
     if (halted()) {
+      presentHalted();
       return;
     }
     recorder.beginFrame(frame.frameId);
     frame.profiler?.start(frame.frameId);
     const ticks = advance(seconds);
     frame.profiler?.lap("sim");
-    hearRide(frame, sound, player(), !attracting(), throttleHeard());
-    if (!attracting()) {
+    const me = player();
+    const live = !attracting();
+    const riding = live && me.mode === "riding";
+    sound.ride(
+      riding ? me : null,
+      stage.race.view.riders,
+      riding && throttleHeard()
+    );
+    if (live) {
       sound.hear(stage.race.view, stage.me);
     }
     renderer.info.reset();

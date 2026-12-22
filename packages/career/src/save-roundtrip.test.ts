@@ -6,12 +6,12 @@ import { describe, expect, it } from "vitest";
 
 import { recordedCast } from "./bench.ts";
 import {
-  decent,
+  decentSeasons,
   enter,
   play,
   playAll,
   seasonAt,
-  weak,
+  weakSeasons,
 } from "./career-fixtures.ts";
 import { parseCareer, serialiseCareer } from "./save.ts";
 import { newCareer, racerIds } from "./state.ts";
@@ -161,6 +161,9 @@ const recordedBytes = (text: string): string => {
       })
     : text;
 };
+
+const decent = decentSeasons();
+const weak = weakSeasons();
 
 const careers = [
   newCareer(1),
@@ -539,6 +542,14 @@ describe("the save", () => {
       verdictOn(corrupted(settled, "lastResult.summary.raceId", starts + 1)),
       verdictOn(corrupted(settled, "memory.juno-kade.sharedRace", starts + 1)),
       verdictOn(corrupted(settled, "bikeId", "ostra-nera-1000")),
+      verdictOn(corrupted(settled, "cash", -50_000)),
+      verdictOn(
+        corrupted(newCareer(1), "qualified.1", {
+          "breakwater-run": 1,
+          "ridge-road": 2,
+          "slag-row": 3,
+        })
+      ),
     ]).toStrictEqual([
       "inconsistent:activeRace.bikeId",
       "inconsistent:gameOver",
@@ -548,6 +559,8 @@ describe("the save", () => {
       "inconsistent:lastResult.summary.raceId",
       "inconsistent:memory.juno-kade",
       "inconsistent:garage",
+      "inconsistent:cash",
+      "inconsistent:qualified",
     ]);
   });
 });

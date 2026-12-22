@@ -51,27 +51,34 @@ export const hottest = Effect.fn("profiles.hottest")(function* hottest(
   limit: number
 ) {
   const byNode = new Map(profile.profile.nodes.map((node) => [node.id, node]));
+  const microsByNode = new Map<number, number>();
+  const { samples, timeDeltas } = profile.profile;
+  for (let index = 0; index < samples.length; index += 1) {
+    const sample = samples[index];
+    if (sample !== undefined) {
+      microsByNode.set(
+        sample,
+        (microsByNode.get(sample) ?? 0) + (timeDeltas[index] ?? 0)
+      );
+    }
+  }
   const selfByKey = new Map<string, number>();
   const frameByKey = new Map<string, typeof CallFrame.Type>();
   const special = new Map<string, number>();
-  for (const [index, sample] of profile.profile.samples.entries()) {
-    const node = byNode.get(sample);
+  for (const [nodeId, micros] of microsByNode) {
+    const node = byNode.get(nodeId);
     if (!node) {
       continue;
     }
+    const ms = micros / 1000;
     if (IDLE.has(node.callFrame.functionName)) {
       const { functionName } = node.callFrame;
-      const micros = profile.profile.timeDeltas[index] ?? 0;
-      special.set(
-        functionName,
-        (special.get(functionName) ?? 0) + micros / 1000
-      );
+      special.set(functionName, (special.get(functionName) ?? 0) + ms);
       continue;
     }
     const { functionName, url, lineNumber, columnNumber } = node.callFrame;
     const key = `${functionName}|${url}|${lineNumber}|${columnNumber}`;
-    const micros = profile.profile.timeDeltas[index] ?? 0;
-    selfByKey.set(key, (selfByKey.get(key) ?? 0) + micros / 1000);
+    selfByKey.set(key, (selfByKey.get(key) ?? 0) + ms);
     frameByKey.set(key, node.callFrame);
   }
   const busyMs = [...selfByKey.values()].reduce((sum, each) => sum + each, 0);

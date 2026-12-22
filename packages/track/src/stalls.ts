@@ -30,8 +30,15 @@ export const stallSizes = {
   parts: { deep: 3, wide: 4.6 },
 } as const satisfies Record<StallVariant, StallSize>;
 
-export const LONGEST_STALL_HALF =
-  Math.max(...stallVariants.map((variant) => stallSizes[variant].wide)) / 2;
+const widestStall = (): number => {
+  let widest = 0;
+  for (const variant of stallVariants) {
+    widest = Math.max(widest, stallSizes[variant].wide);
+  }
+  return widest;
+};
+
+export const LONGEST_STALL_HALF = widestStall() / 2;
 
 export const STALL_FRONT_FROM_ROAD = 2.6;
 
@@ -125,13 +132,18 @@ const footprintOn = (
   };
 };
 
+const BAZAAR_SEED_STEP = 131;
+
 const placeAlong = (
   road: RoadAlong,
   runs: readonly Bazaar[],
   side: -1 | 1,
-  seed: number
+  seed: number,
+  bazaarIndex: number
 ): Omit<StallFootprint, "id">[] => {
-  const random = createRandom(nextSeed(seed + STALL_SEED_SALT + side));
+  const random = createRandom(
+    nextSeed(seed + STALL_SEED_SALT + side + bazaarIndex * BAZAAR_SEED_STEP)
+  );
   const placed: Omit<StallFootprint, "id">[] = [];
   let previous: StallVariant | null = null;
   for (const run of runs) {
@@ -180,9 +192,11 @@ export const placeStalls = (
 ): StallFootprint[] => {
   checkBazaars(laid, road);
   return laid.bazaars
-    .flatMap((bazaar) => {
+    .flatMap((bazaar, index) => {
       const runs = freeRuns(bazaar, crossings, walkSites);
-      return SIDES.flatMap((side) => placeAlong(road, runs, side, laid.seed));
+      return SIDES.flatMap((side) =>
+        placeAlong(road, runs, side, laid.seed, index)
+      );
     })
     .toSorted((left, right) => left.s - right.s)
     .map((stall, index) => ({ ...stall, id: `stall-${index}` }));

@@ -9,11 +9,15 @@ import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Schema from "effect/Schema";
+import { TaggedError as TaggedErrorClass } from "effect/Schema";
 import * as esbuild from "esbuild";
 import { chromium, firefox, webkit } from "playwright";
 import type { Browser, BrowserType, Page } from "playwright";
 
-import { ReplayFailed } from "./replay-failed.ts";
+class ReplayFailed extends TaggedErrorClass<ReplayFailed>()("ReplayFailed", {
+  cause: Schema.optionalKey(Schema.Defect()),
+  message: Schema.String,
+}) {}
 
 const REPO_ROOT = path.resolve(import.meta.dirname, "../../..");
 const ENTRY = path.join(REPO_ROOT, "apps/web/test/replay-bundle.ts");

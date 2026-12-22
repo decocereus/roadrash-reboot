@@ -1,6 +1,5 @@
 import { evaluate } from "@racer/devtools/cdp";
-import type { Session } from "@racer/devtools/cdp";
-import type { CommandParams } from "@racer/devtools/cdp-protocol";
+import type { CommandParams, Session } from "@racer/devtools/cdp";
 import { released } from "@racer/devtools/cleanup";
 import { UsageError } from "@racer/devtools/usage-error";
 import * as Effect from "effect/Effect";

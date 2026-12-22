@@ -24,7 +24,7 @@ const decodeEntities = (text: string): string =>
       if (decimal !== undefined) {
         return characterOf(Number(decimal), whole);
       }
-      return entities.get(name ?? "") ?? whole;
+      return entities.get((name ?? "").toLowerCase()) ?? whole;
     }
   );
 

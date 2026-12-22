@@ -16,12 +16,12 @@ tools/perf/results/
 tools/replay/results/
 tools/sound/results/
 tools/blender/out/
+tools/blender/work/
 .claude/*
 !.claude/skills/
 !.claude/settings.json
 apps/web/.impeccable/
 apps/web/assets/
-tools/madrid/.cache/
 
 __pycache__/
 *.pyc

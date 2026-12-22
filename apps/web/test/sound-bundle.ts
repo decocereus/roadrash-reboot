@@ -1,8 +1,9 @@
-import { engineCharacters } from "../src/sound/characters.ts";
-import type { EngineCharacter } from "../src/sound/characters.ts";
+import type { BikeId } from "@racer/sim/bikes";
+
 import { cues } from "../src/sound/cues.ts";
 import type { Cue } from "../src/sound/cues.ts";
-import { engineVoice } from "../src/sound/engine.ts";
+import { createMotorMix } from "../src/sound/motor.ts";
+import type { MotorInput } from "../src/sound/motor.ts";
 import { recipes } from "../src/sound/recipes.ts";
 import { cueJob, seeded, whiteNoise } from "../src/sound/render.ts";
 import { scenes } from "./sound-scenes.ts";
@@ -10,7 +11,7 @@ import { scenes } from "./sound-scenes.ts";
 const SAMPLE_RATE = 48_000;
 const STEADY_SECONDS = 1.2;
 const SWEEP_SECONDS = 4;
-const FRAME_SECONDS = 1 / 60;
+const BLOCK = 128;
 const BYTES_PER_CHUNK = 0x80_00;
 
 export interface Clip {
@@ -66,43 +67,61 @@ const offline = (seconds: number): OfflineAudioContext =>
     sampleRate: SAMPLE_RATE,
   });
 
-const steadyClip = async (
-  name: string,
-  character: EngineCharacter,
-  { label, revs, throttle }: (typeof steady)[number]
-): Promise<Clip> => {
-  const context = offline(STEADY_SECONDS);
-  engineVoice(context, character, context.destination).drive(
-    true,
-    revs,
-    throttle,
-    0
-  );
-  const rendered = await context.startRendering();
-  return clipOf("engine", `${name}-${label}`, rendered.getChannelData(0));
-};
+const engines = [
+  ["twin", "halden-wren-400"],
+  ["four", "ostra-sesta-600"],
+  ["big", "brack-anvil-1100"],
+] as const satisfies readonly (readonly [string, BikeId])[];
 
-const sweepClip = async (
-  name: string,
-  character: EngineCharacter
-): Promise<Clip> => {
-  const context = offline(SWEEP_SECONDS);
-  const voice = engineVoice(context, character, context.destination);
-  for (let at = 0; at < SWEEP_SECONDS; at += FRAME_SECONDS) {
-    const revs = sweepAt(at);
-    voice.drive(true, revs, revs > 0.05 ? 1 : 0, at);
+const engineSamples = (
+  bike: BikeId,
+  seconds: number,
+  ride: (voice: MotorInput, at: number) => void
+): Float32Array => {
+  const voice = (level: number): MotorInput => ({
+    bike,
+    gear: 3,
+    level,
+    pan: 0,
+    revs: 0,
+    throttle: 0,
+  });
+  const mix = { left: voice(0), player: voice(1), right: voice(0) };
+  const render = createMotorMix(SAMPLE_RATE);
+  const left = new Float32Array(Math.ceil(seconds * SAMPLE_RATE));
+  const right = new Float32Array(left.length);
+  for (let start = 0; start < left.length; start += BLOCK) {
+    ride(mix.player, start / SAMPLE_RATE);
+    render(
+      mix,
+      left.subarray(start, start + BLOCK),
+      right.subarray(start, start + BLOCK)
+    );
   }
-  const rendered = await context.startRendering();
-  return clipOf("engine", `${name}-sweep`, rendered.getChannelData(0));
+  return left;
 };
 
-const engineClips = async (): Promise<Clip[]> =>
-  await Promise.all(
-    Object.entries(engineCharacters).flatMap(([name, character]) => [
-      ...steady.map(async (state) => await steadyClip(name, character, state)),
-      sweepClip(name, character),
-    ])
-  );
+const engineClips = (): Clip[] =>
+  engines.flatMap(([name, bike]) => [
+    ...steady.map(({ label, revs, throttle }) =>
+      clipOf(
+        "engine",
+        `${name}-${label}`,
+        engineSamples(bike, STEADY_SECONDS, (voice) => {
+          voice.revs = revs;
+          voice.throttle = throttle;
+        })
+      )
+    ),
+    clipOf(
+      "engine",
+      `${name}-sweep`,
+      engineSamples(bike, SWEEP_SECONDS, (voice, at) => {
+        voice.revs = sweepAt(at);
+        voice.throttle = voice.revs > 0.05 ? 1 : 0;
+      })
+    ),
+  ]);
 
 const cueClip = async (
   cue: Cue,
@@ -132,9 +151,5 @@ export const renderClips = async (): Promise<string> => {
   const clips = await Promise.all(
     cues.map(async (cue, index) => await cueClip(cue, index, noise))
   );
-  return JSON.stringify([
-    ...clips,
-    ...(await engineClips()),
-    ...(await sceneClips()),
-  ]);
+  return JSON.stringify([...clips, ...engineClips(), ...(await sceneClips())]);
 };

@@ -3,14 +3,57 @@ import * as Effect from "effect/Effect";
 import { flow } from "effect/Function";
 import * as Predicate from "effect/Predicate";
 import * as Schema from "effect/Schema";
+import { TaggedError as TaggedErrorClass } from "effect/Schema";
 import type * as Scope from "effect/Scope";
 import * as Socket from "effect/socket/Socket";
 
-import { CdpError } from "./cdp-error.ts";
-import { decodeMessage, evaluated } from "./cdp-protocol.ts";
-import type { CommandParams, Envelope } from "./cdp-protocol.ts";
+export class CdpError extends TaggedErrorClass<CdpError>()("CdpError", {
+  cause: Schema.optionalKey(Schema.Defect()),
+  message: Schema.String,
+  method: Schema.optionalKey(Schema.String),
+  operation: Schema.String,
+  requestId: Schema.optionalKey(Schema.Number),
+}) {}
+
+const envelope = Schema.Struct({
+  error: Schema.optionalKey(Schema.Struct({ message: Schema.String })),
+  id: Schema.optionalKey(Schema.Number),
+  method: Schema.optionalKey(Schema.String),
+  params: Schema.optionalKey(Schema.Unknown),
+  result: Schema.optionalKey(Schema.Unknown),
+});
+
+const decodeMessage = Schema.decodeUnknownEffect(
+  Schema.fromJsonString(envelope)
+);
+
+type Envelope = typeof envelope.Type;
+
+type ParamValue =
+  | string
+  | number
+  | boolean
+  | readonly ParamValue[]
+  | CommandParams;
+
+export interface CommandParams {
+  readonly [name: string]: ParamValue;
+}
+
+const evaluated = Schema.Struct({
+  exceptionDetails: Schema.optionalKey(
+    Schema.Struct({
+      exception: Schema.optionalKey(
+        Schema.Struct({ description: Schema.optionalKey(Schema.String) })
+      ),
+      text: Schema.String,
+    })
+  ),
+  result: Schema.Struct({ value: Schema.optionalKey(Schema.Unknown) }),
+});
 
 const CLOSED = "The DevTools connection closed.";
+const utf8 = new TextDecoder();
 
 type Listener = (message: Envelope) => Effect.Effect<void, CdpError>;
 
@@ -37,7 +80,7 @@ export interface Session {
 }
 
 const textOf = (chunk: Uint8Array | string): string =>
-  Predicate.isString(chunk) ? chunk : new TextDecoder().decode(chunk);
+  Predicate.isString(chunk) ? chunk : utf8.decode(chunk);
 
 const decoderFor = <T>(
   schema: Schema.ConstraintDecoder<T>,
@@ -85,8 +128,12 @@ export const connect = Effect.fn("cdp.connect")(function* connect(url: string) {
       }
       return;
     }
-    for (const listener of listeners.get(message.method ?? "") ?? []) {
-      yield* listener(message);
+    const entries = listeners.get(message.method ?? "");
+    if (!entries || entries.size === 0) {
+      return;
+    }
+    for (const listener of entries) {
+      yield* listener(message).pipe(Effect.catchCause(() => Effect.void));
     }
   });
 
@@ -160,6 +207,19 @@ export const connect = Effect.fn("cdp.connect")(function* connect(url: string) {
       );
     });
 
+  const subscribe = (method: string, entry: Listener) =>
+    Effect.acquireRelease(
+      Effect.sync(() => {
+        const list = listeners.get(method) ?? new Set<Listener>();
+        list.add(entry);
+        listeners.set(method, list);
+      }),
+      () =>
+        Effect.sync(() => {
+          listeners.get(method)?.delete(entry);
+        })
+    );
+
   const on = <T>(
     method: string,
     schema: Schema.ConstraintDecoder<T>,
@@ -174,25 +234,23 @@ export const connect = Effect.fn("cdp.connect")(function* connect(url: string) {
           })
         )
       );
-    return Effect.acquireRelease(
-      Effect.sync(() => {
-        const list = listeners.get(method) ?? new Set<Listener>();
-        list.add(entry);
-        listeners.set(method, list);
-      }),
-      () =>
-        Effect.sync(() => {
-          listeners.get(method)?.delete(entry);
-        })
-    );
+    return subscribe(method, entry);
   };
 
   const once = <T>(method: string, schema: Schema.ConstraintDecoder<T>) =>
     Effect.gen(function* subscribeOnce() {
       const arrived = yield* Deferred.make<T>();
-      yield* on(method, schema, (value) => {
-        Deferred.doneUnsafe(arrived, Effect.succeed(value));
-      });
+      const decode = decoderFor(schema, method, "event");
+      const entry: Listener = (message) =>
+        decode(message.params).pipe(
+          Effect.flatMap((value) =>
+            Effect.sync(() => {
+              listeners.get(method)?.delete(entry);
+              Deferred.doneUnsafe(arrived, Effect.succeed(value));
+            })
+          )
+        );
+      yield* subscribe(method, entry);
       return Deferred.await(arrived).pipe(Effect.raceFirst(closed));
     });
 

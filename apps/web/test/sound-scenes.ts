@@ -1,10 +1,10 @@
-import { PLAYER_RIDER, riderOf } from "@racer/sim/state";
-import type { BikeClass } from "@racer/sim/state";
+import { bikes } from "@racer/sim/bikes";
+import type { BikeId } from "@racer/sim/bikes";
+import { PLAYER_RIDER, riderIdAt, riderOf } from "@racer/sim/state";
 
 import { openDesk } from "../src/sound/desk.ts";
 import type { Desk, Level } from "../src/sound/desk.ts";
-import type { Ride } from "../src/sound/race-mix.ts";
-import { passingField, placeAhead } from "./passing-field.ts";
+import { passingField, placeCar } from "./passing-field.ts";
 
 const SAMPLE_RATE = 48_000;
 const READY_POLL_MS = 20;
@@ -44,6 +44,14 @@ const peakOf = (samples: Float32Array, from = 0, to = samples.length) => {
     peak = Math.max(peak, Math.abs(samples[index] ?? 0));
   }
   return peak;
+};
+
+const rmsOf = (samples: Float32Array, from: number, to: number) => {
+  let squares = 0;
+  for (let index = Math.floor(from); index < Math.floor(to); index += 1) {
+    squares += (samples[index] ?? 0) ** 2;
+  }
+  return Math.sqrt(squares / Math.max(1, to - from));
 };
 
 const decibels = (peak: number): string =>
@@ -153,26 +161,30 @@ const earlyThump = async (): Promise<Scene> => {
   };
 };
 
+const ENGINE_HEARD = 10 ** (-30 / 20);
 const HUSH_AT = 0.5;
 const HUSH_SETTLED = 2.2;
 const TOP_SPEED = 61.3;
 
-const flatOut: Ride = {
-  brake: 1,
-  lean: 1,
-  offRoad: false,
-  on: true,
-  revs: 1,
-  speed: TOP_SPEED,
-  throttle: 1,
+const ridingField = (bikeId: BikeId, revs: number, speed: number) => {
+  const race = passingField(bikes[bikeId]);
+  const me = riderOf(race.riders, PLAYER_RIDER);
+  if (!me) {
+    throw new Error("The race has no player.");
+  }
+  me.gear = 3;
+  me.input.throttle = 1;
+  me.revs = revs;
+  me.speed = speed;
+  return { me, race };
 };
 
-const hushedRide = async (bikeClass: BikeClass): Promise<Scene> => {
+const hushedRide = async (engine: string, bikeId: BikeId): Promise<Scene> => {
+  const { me, race } = ridingField(bikeId, 0.8, 40);
   const [left, right] = await staged({
     level: FULL,
     ready: (desk) => {
-      desk.prepare(bikeClass);
-      desk.ride({ ...flatOut, brake: 0, lean: 0, revs: 0.8, speed: 40 });
+      desk.ride(me, race.riders, true);
     },
     seconds: 2.5,
     timeline: [
@@ -184,22 +196,22 @@ const hushedRide = async (bikeClass: BikeClass): Promise<Scene> => {
       ],
     ],
   });
-  const riding = peakOf(left, 0, HUSH_AT * SAMPLE_RATE);
+  const riding = rmsOf(left, 0, HUSH_AT * SAMPLE_RATE);
   const after = Math.max(
     peakOf(left, HUSH_SETTLED * SAMPLE_RATE),
     peakOf(right, HUSH_SETTLED * SAMPLE_RATE)
   );
   return {
     left,
-    name: `${bikeClass}-hush`,
+    name: `${engine}-hush`,
     problems: [
-      ...(riding > HEARD
+      ...(riding > ENGINE_HEARD
         ? []
-        : [`The ${bikeClass} was silent before the hush.`]),
+        : [`The ${engine} rides at only ${decibels(riding)} before the hush.`]),
       ...(after === 0
         ? []
         : [
-            `The ${bikeClass} engine and wind still play at ${decibels(after)} ${(HUSH_SETTLED - HUSH_AT).toFixed(1)} s after the hush.`,
+            `The ${engine} engine and wind still play at ${decibels(after)} ${(HUSH_SETTLED - HUSH_AT).toFixed(1)} s after the hush.`,
           ]),
     ],
     right,
@@ -212,28 +224,30 @@ const CRASH_GAIN = 0.7;
 const PASSING_GAPS = [1.5, 3, 4.5, 6] as const;
 
 const packAround = () => {
-  const race = passingField();
-  for (const [at, gap] of PASSING_GAPS.entries()) {
-    const rider = riderOf(race.riders, placeAhead(race, at + 1, gap));
-    if (rider) {
-      rider.revs = 1;
-      rider.speed = TOP_SPEED;
+  const field = ridingField("ostra-sesta-600", 1, TOP_SPEED);
+  const { me, race } = field;
+  me.slip = 1;
+  for (const [index, gap] of PASSING_GAPS.entries()) {
+    placeCar(race, index, gap, TOP_SPEED);
+  }
+  for (const [index, side] of [-1, 1].entries()) {
+    const rival = riderOf(race.riders, riderIdAt(index + 1));
+    if (rival) {
+      rival.input.throttle = 1;
+      rival.revs = 1;
+      rival.s = me.s + 1;
+      rival.x = me.x + side;
     }
   }
-  const me = riderOf(race.riders, PLAYER_RIDER);
-  if (me) {
-    me.speed = TOP_SPEED;
-  }
-  return race;
+  return field;
 };
 
 const pileUp = async (): Promise<Scene> => {
-  const race = packAround();
+  const { me, race } = packAround();
   const [left, right] = await staged({
     level: FULL,
     ready: (desk) => {
-      desk.prepare("featherweight");
-      desk.ride(flatOut);
+      desk.ride(me, race.riders, true);
       desk.hear(race, PLAYER_RIDER);
     },
     seconds: 3,
@@ -256,7 +270,7 @@ const pileUp = async (): Promise<Scene> => {
       peak < 1
         ? []
         : [
-            `Eight crashes over a flat-out engine and four close riders reach ${decibels(peak)}.`,
+            `Eight crashes over a flat-out engine and the pack around it reach ${decibels(peak)}.`,
           ],
     right,
   };
@@ -314,9 +328,9 @@ const countdown = async (): Promise<Scene> => {
 export const scenes = async (): Promise<readonly Scene[]> => [
   await mutedFirstPress(),
   await earlyThump(),
-  await hushedRide("featherweight"),
-  await hushedRide("middleweight"),
-  await hushedRide("heavyweight"),
+  await hushedRide("twin", "halden-wren-400"),
+  await hushedRide("four", "ostra-sesta-600"),
+  await hushedRide("big", "brack-anvil-1100"),
   await pileUp(),
   await countdown(),
 ];

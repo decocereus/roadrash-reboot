@@ -8,6 +8,7 @@ import { breakwaterRun } from "@racer/track/tracks/breakwater-run";
 import { describe, expect, it } from "vitest";
 
 import { difficulties, tiers } from "./difficulty.ts";
+import { carSlant } from "./lane-seats.ts";
 import { frameOf, player } from "./race-fixtures.ts";
 import { createRace, defaultSetup, emptyFrame, stepRace } from "./race.ts";
 import { setupDigest } from "./snapshot-setup.ts";
@@ -23,7 +24,7 @@ import type {
   RiderState,
   TrafficCar,
 } from "./state.ts";
-import { carSlant } from "./traffic.ts";
+import { CONVOY_CRUISE } from "./traffic.ts";
 
 const NARROW_FROM = 2000;
 const WIDE_AGAIN_FROM = 2600;
@@ -220,6 +221,7 @@ describe("a car's x on a road of districts", () => {
     const track = compileTrack({
       ...breakwaterRun,
       carriers: [],
+      crossings: [],
       districts: [
         { ...threeOneThree, from: 0, lanesEachWay: 3 },
         { ...threeOneThree, from: 3000, lanesEachWay: 1 },
@@ -360,7 +362,6 @@ describe("a pilot field on Breakwater Run's districts", () => {
 });
 
 describe("a convoy on Breakwater Run in a full race", () => {
-  const CONVOY_CRUISE = 15;
   const CONVOY_CARS = 6;
   const CLEAR_METRES = 30;
   const track = compileTrack(roads["breakwater-run"]);
@@ -408,7 +409,7 @@ describe("a convoy on Breakwater Run in a full race", () => {
     let offTheRoad = 0;
     let singleFile = true;
     let sawOneLane = false;
-    for (let tick = 0; tick < 150 * TICK_RATE; tick += 1) {
+    for (let tick = 0; tick < 180 * TICK_RATE; tick += 1) {
       stepRace(state, track, emptyFrame);
       overlaps += overlapping(state.cars) ? 1 : 0;
       for (const car of convoy) {

@@ -194,7 +194,6 @@ export const browserHosts = {
         "--use-angle=gl",
         "--enable-gpu",
         "--ignore-gpu-blocklist",
-        "--force-device-scale-factor=2",
         "--disable-features=BackForwardCache",
       ],
       launcher: { binary: CHROMIUM, kind: "direct" },

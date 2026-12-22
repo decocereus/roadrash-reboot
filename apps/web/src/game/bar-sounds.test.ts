@@ -18,8 +18,8 @@ describe(footfalls, () => {
   it("lands a foot at every half cycle of the stride", () => {
     expect(footfalls(0.1, 0.4)).toBe(0);
     expect(footfalls(0.4, 0.6)).toBe(1);
-    expect(footfalls(0.9, 1.1)).toBe(1);
-    expect(footfalls(0.4, 1.6)).toBe(3);
+    expect(footfalls(0.9, 0.1)).toBe(1);
+    expect(footfalls(0.4, 0.2)).toBe(2);
   });
 });
 

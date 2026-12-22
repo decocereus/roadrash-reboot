@@ -1,13 +1,12 @@
+import { riderBlocks } from "@racer/content/palette";
 import type { RoomSeat } from "@racer/rooms/seat-client";
 import { createLobbyRider } from "@racer/sim/lobby";
 import { doorSpot, PLINTH, ROOM } from "@racer/sim/lobby-floor";
-import { riderBlocks } from "@racer/sim/palette";
 import * as THREE from "three";
 
 import { SOLO_SLOT } from "../bar-view.ts";
 import type { BarCamera, BarSpot } from "../bar-view.ts";
 import { diagnostics } from "../diagnostics/hub.ts";
-import { graphicsCard } from "../diagnostics/player-events.ts";
 import { sound } from "../sound/sound.ts";
 import { createBikes } from "./actors.ts";
 import type { Assets, Decoded } from "./assets.ts";
@@ -16,10 +15,11 @@ import { createCast } from "./bar-cast.ts";
 import { buildGarage } from "./bar-garage.ts";
 import { createBarInput } from "./bar-input.ts";
 import { createKit } from "./bar-kit.ts";
-import { duskLook, nightLook, toneAt } from "./bar-light.ts";
+import { barLook, duskLook, nightLook } from "./bar-light.ts";
 import { createMembers } from "./bar-members.ts";
 import type { BarMembers } from "./bar-members.ts";
 import { createOutside } from "./bar-outside.ts";
+import { pinsFrom } from "./bar-pins.ts";
 import { createBarPlayer } from "./bar-player.ts";
 import type { BarCompany, PlayerSlot } from "./bar-player.ts";
 import { createPools } from "./bar-pools.ts";
@@ -42,13 +42,16 @@ import {
 import type { StandView } from "./bar-stand.ts";
 import { createTagLayer } from "./bar-tags.ts";
 import { createWalkers } from "./bar-walker.ts";
+import { createWebGLRenderer, mountCanvasHost } from "./canvas-host.ts";
 import { createShading } from "./cel.ts";
 import { releaseAll } from "./dispose.ts";
 import { createPipeline } from "./post.ts";
-import { pixelRatioFor, presetFor, presets } from "./presets.ts";
+import { pixelRatioFor } from "./presets.ts";
 import { createProfiler, profileModeOf } from "./profile.ts";
 import type { FrameEnd } from "./profile.ts";
 import { createPuffs } from "./puffs.ts";
+import { shadowReachOf } from "./shadow-reach.ts";
+import { skyClock } from "./sky-clock.ts";
 
 export { assetParsers } from "./assets.ts";
 
@@ -69,37 +72,6 @@ const DOOR_RISE = 4.5;
 const TURN_SECONDS = 14;
 const MS_PER_SECOND = 1000;
 const NO_RACE_YET = "--";
-const MIN_BLOOM_SCALE = 1;
-
-interface Pins {
-  readonly ratio: number | null;
-  readonly riders: number;
-  readonly samples: number;
-  readonly bloom: number;
-  readonly maxPixels: number | null;
-  readonly shadow: number;
-  readonly time: number | null;
-}
-
-const pinsFrom = (search: string): Pins => {
-  const flags = new URLSearchParams(search);
-  const number = (name: string): number | null => {
-    const value = flags.get(name);
-    return value === null ? null : Number(value);
-  };
-  const preset = flags.has("lean") ? presets.lean : presetFor(graphicsCard());
-  const named = flags.get("time");
-  const fixed = named === "night" ? 1 : number("time");
-  return {
-    bloom: number("bloom") ?? Math.max(preset.bloomScale, MIN_BLOOM_SCALE),
-    maxPixels: preset.maxPixels,
-    ratio: number("ratio"),
-    riders: number("riders") ?? riderBlocks.length,
-    samples: number("samples") ?? preset.samples,
-    shadow: number("shadow") ?? preset.shadowMap,
-    time: named === "dusk" ? 0 : fixed,
-  };
-};
 
 export interface BarScene {
   readonly setCamera: (mode: BarCamera) => void;
@@ -118,7 +90,7 @@ const openRoom = (
   owners: (() => void)[]
 ): BarScene => {
   const pins = pinsFrom(globalThis.location.search);
-  const renderer = new THREE.WebGLRenderer({ antialias: false, canvas });
+  const renderer = createWebGLRenderer(canvas);
   owners.push(
     () => {
       renderer.dispose();
@@ -126,12 +98,6 @@ const openRoom = (
     },
     diagnostics().watchCanvas(canvas, "bar")
   );
-  renderer.outputColorSpace = THREE.SRGBColorSpace;
-  renderer.toneMapping = THREE.NoToneMapping;
-  renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = THREE.PCFShadowMap;
-  renderer.shadowMap.autoUpdate = false;
-  renderer.info.autoReset = false;
 
   const profileMode = profileModeOf(globalThis.location.search);
   const profiler =
@@ -173,6 +139,10 @@ const openRoom = (
   key.shadow.normalBias = 0.04;
   key.position.copy(shading.key).multiplyScalar(SHADOW_DISTANCE);
   scene.add(ambient, key, key.target);
+  key.updateMatrixWorld();
+  key.target.updateMatrixWorld();
+  key.shadow.updateMatrices(key);
+  const shadows = shadowReachOf(key);
   owners.push(() => {
     key.dispose();
   });
@@ -270,7 +240,7 @@ const openRoom = (
   const bikes = createBikes(assets, shading, [
     {
       livery: riderBlocks[0]?.livery,
-      model: "classic",
+      model: "seraph",
       paint: 0,
       police: false,
     },
@@ -287,7 +257,8 @@ const openRoom = (
     bikes.dispose();
   });
   const [heroBike] = bikes.roots;
-  if (!heroBike) {
+  const [heroFit] = bikes.fits;
+  if (!(heroBike && heroFit)) {
     throw new Error("The bar lost a bike.");
   }
   heroBike.position.set(PLINTH.x, PLINTH.height, PLINTH.z);
@@ -315,8 +286,8 @@ const openRoom = (
     shading,
     tags,
     speech,
-    heroBike,
-    garage.mount,
+    { bike: heroBike, fit: () => heroFit },
+    { bike: garage.mount, fit: garage.fit },
     pins.riders,
     true,
     sounds
@@ -348,10 +319,11 @@ const openRoom = (
     const slot = members?.mine() ?? SOLO_SLOT;
     const bikeIndex = FIRST_WALKER_BIKE + slot;
     const bike = bikes.roots[bikeIndex];
-    if (!bike) {
+    const fit = bikes.fits[bikeIndex];
+    if (!(bike && fit)) {
       throw new Error(`The bar has no bike for slot ${String(slot)}.`);
     }
-    return { bike, bikeIndex, walker: walkers.at(slot) };
+    return { bike, bikeIndex, fit, walker: walkers.at(slot) };
   };
   yourSlot().walker.rename("YOU");
   const player = createBarPlayer({
@@ -381,7 +353,6 @@ const openRoom = (
   let held = false;
   const viewSize = { height: 1, width: 1 };
   let clock = 0;
-  let neonNow = 1;
   let spinAt = 0;
 
   const resize = (): void => {
@@ -399,12 +370,21 @@ const openRoom = (
     camera.aspect = width / height;
     camera.updateProjectionMatrix();
   };
-  const observer = new ResizeObserver(resize);
-  observer.observe(canvas);
-  owners.push(() => {
-    observer.disconnect();
-  });
-  resize();
+  let contextLost = false;
+  owners.push(
+    mountCanvasHost(canvas, {
+      onContextLost(event) {
+        event.preventDefault();
+        contextLost = true;
+      },
+      onContextRestored() {
+        contextLost = false;
+        resize();
+        pipeline.compile(scene, camera);
+      },
+      onResize: resize,
+    })
+  );
 
   const input = createBarInput(canvas, {
     action(action) {
@@ -442,7 +422,7 @@ const openRoom = (
   let last = 0;
   let handle = 0;
   let frameId = 0;
-  let timeStep = -1;
+  const sky = skyClock(barLook);
   const frameEnd: FrameEnd = {
     discarded: 0,
     drawnEpoch: 0,
@@ -455,19 +435,16 @@ const openRoom = (
   };
 
   const setTime = (time: number): void => {
-    const tone = toneAt(time);
-    shading.relight(tone);
+    if (!sky.at(time)) {
+      return;
+    }
+    const { hour } = sky;
+    shading.relight(hour);
     ambient.color.copy(shading.ambient);
     key.color.copy(shading.sun);
-    pipeline.setLook({
-      ...duskLook,
-      bloom: tone.bloom,
-      grade: tone.grade,
-      ink: tone.ink,
-    });
-    neonNow = tone.neon;
+    pipeline.setLook(hour);
     outside.setTime(time);
-    pools.setTime(time, tone.neon);
+    pools.setTime(time, hour.glow);
   };
 
   const openDoor = (): void => {
@@ -530,20 +507,19 @@ const openRoom = (
 
   const frame = (now: number): void => {
     handle = requestAnimationFrame(frame);
+    if (contextLost) {
+      return;
+    }
     profiler?.start(frameId);
     renderer.info.reset();
-    const interval = last === 0 ? 0 : now - last;
+    const interval = last === 0 ? 0 : Math.max(0, now - last);
     const seconds = Math.min(interval / 1000, LONGEST_STEP);
     last = now;
     clock += seconds;
 
     const cycle =
       pins.time ?? 0.5 - 0.5 * Math.cos((clock / CYCLE_SECONDS) * Math.PI * 2);
-    const step = Math.round(cycle * 240);
-    if (step !== timeStep) {
-      timeStep = step;
-      setTime(cycle);
-    }
+    setTime(cycle);
 
     runDoor();
     const left = msToDoor();
@@ -559,7 +535,6 @@ const openRoom = (
     revving = Math.max(0, revving - seconds * 0.8);
     spinAt += seconds * ((Math.PI * 2) / TURN_SECONDS);
     bikes.spin(0, revving * seconds * 60);
-    glowMaterial.color.setScalar(neonNow);
     if (doorOpenedAt === null) {
       heroBike.rotation.y = spinAt;
     } else {
@@ -595,7 +570,7 @@ const openRoom = (
       eye.viewYaw(),
       clock
     );
-    bikes.commit(anchor);
+    bikes.commit(anchor, shadows);
 
     puffs.update(seconds);
     outside.tick(seconds);
@@ -625,6 +600,7 @@ const openRoom = (
       player.stance(),
       player.view,
       you.bike,
+      you.fit,
       clock,
       seconds,
       camera,

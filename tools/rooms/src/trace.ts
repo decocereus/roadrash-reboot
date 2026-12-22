@@ -103,15 +103,20 @@ interface PlacedRow {
 const connectionsOf = (trace: RiderTraceFile): readonly PlacedRow[][] =>
   trace.connections.map((connection) => {
     const own = chunks(connection, TRACE_ROW_FIELDS);
-    const raceStartMs = Math.max(
-      ...own.map(
-        (row) =>
-          (row[TraceField.tick] ?? 0) * TICK_MS - (row[TraceField.atMs] ?? 0)
-      )
-    );
+    if (own.length === 0) {
+      return [];
+    }
+    let raceStartMs = Number.NEGATIVE_INFINITY;
+    for (const row of own) {
+      const start =
+        (row[TraceField.tick] ?? 0) * TICK_MS - (row[TraceField.atMs] ?? 0);
+      if (start > raceStartMs) {
+        raceStartMs = start;
+      }
+    }
     return own.map((row, at) => ({
       before: own[at - 1],
-      raceMs: (row[TraceField.atMs] ?? 0) + raceStartMs,
+      raceMs: Math.max(0, (row[TraceField.atMs] ?? 0) + raceStartMs),
       row,
     }));
   });

@@ -30,8 +30,8 @@ const fakeRider = (): RiderAsset => ({
   poses: new Map(),
   primitives: [],
   scene: new THREE.Object3D(),
-  seat: new THREE.Vector3(),
   standHeight: 0,
+  url: kylie,
 });
 
 const readyFonts: Fonts = { load: async () => await Promise.resolve([]) };
@@ -78,6 +78,8 @@ const wardrobeOf = (answer: (url: string) => Promise<Response>) => {
       runtime.mountCelebrity,
       Promise.resolve({
         assetParsers: {
+          bike: () => onlyRiders,
+          moves: onlyRiders,
           parts: onlyRiders,
           rider,
           walkers: onlyRiders,

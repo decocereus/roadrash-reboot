@@ -18,11 +18,6 @@ const FIVE = 5;
 const HEX_PER_WORD = 8;
 const HEX_RADIX = 16;
 
-const lanes = { h1: 0, h2: 0, h3: 0, h4: 0 };
-const tail = { k1: 0, k2: 0, k3: 0, k4: 0 };
-
-const wrap = (word: number): number => Math.imul(word, 1);
-
 const turn = (word: number, by: number): number =>
   (word << by) | (word >>> (WORD_BITS - by));
 
@@ -36,95 +31,85 @@ const spread = (word: number): number => {
   return mixed;
 };
 
-const eatBlock = (bytes: DataView, at: number): void => {
-  const k1 = bytes.getUint32(at, true);
-  const k2 = bytes.getUint32(at + WORD_BYTES, true);
-  const k3 = bytes.getUint32(at + 2 * WORD_BYTES, true);
-  const k4 = bytes.getUint32(at + 3 * WORD_BYTES, true);
-  lanes.h1 ^= Math.imul(turn(Math.imul(k1, C1), 15), C2);
-  lanes.h1 = Math.imul(turn(lanes.h1, 19) + lanes.h2, FIVE) + R1;
-  lanes.h2 ^= Math.imul(turn(Math.imul(k2, C2), 16), C3);
-  lanes.h2 = Math.imul(turn(lanes.h2, 17) + lanes.h3, FIVE) + R2;
-  lanes.h3 ^= Math.imul(turn(Math.imul(k3, C3), 17), C4);
-  lanes.h3 = Math.imul(turn(lanes.h3, 15) + lanes.h4, FIVE) + R3;
-  lanes.h4 ^= Math.imul(turn(Math.imul(k4, C4), 18), C1);
-  lanes.h4 = Math.imul(turn(lanes.h4, 13) + lanes.h1, FIVE) + R4;
-};
-
-const eatTail = (bytes: DataView, at: number, left: number): void => {
-  tail.k1 = 0;
-  tail.k2 = 0;
-  tail.k3 = 0;
-  tail.k4 = 0;
-  for (let index = 0; index < left; index += 1) {
-    const byte = bytes.getUint8(at + index);
-    const shift = BYTE_BITS * (index % WORD_BYTES);
-    switch (Math.trunc(index / WORD_BYTES)) {
-      case 0: {
-        tail.k1 |= byte << shift;
-        break;
-      }
-      case 1: {
-        tail.k2 |= byte << shift;
-        break;
-      }
-      case 2: {
-        tail.k3 |= byte << shift;
-        break;
-      }
-      default: {
-        tail.k4 |= byte << shift;
-        break;
-      }
-    }
-  }
-  lanes.h4 ^= Math.imul(turn(Math.imul(tail.k4, C4), 18), C1);
-  lanes.h3 ^= Math.imul(turn(Math.imul(tail.k3, C3), 17), C4);
-  lanes.h2 ^= Math.imul(turn(Math.imul(tail.k2, C2), 16), C3);
-  lanes.h1 ^= Math.imul(turn(Math.imul(tail.k1, C1), 15), C2);
-};
-
-const finish = (count: number): void => {
-  lanes.h1 ^= count;
-  lanes.h2 ^= count;
-  lanes.h3 ^= count;
-  lanes.h4 ^= count;
-  lanes.h1 = wrap(lanes.h1 + lanes.h2 + lanes.h3 + lanes.h4);
-  lanes.h2 = wrap(lanes.h2 + lanes.h1);
-  lanes.h3 = wrap(lanes.h3 + lanes.h1);
-  lanes.h4 = wrap(lanes.h4 + lanes.h1);
-  lanes.h1 = spread(lanes.h1);
-  lanes.h2 = spread(lanes.h2);
-  lanes.h3 = spread(lanes.h3);
-  lanes.h4 = spread(lanes.h4);
-  lanes.h1 = wrap(lanes.h1 + lanes.h2 + lanes.h3 + lanes.h4);
-  lanes.h2 = wrap(lanes.h2 + lanes.h1);
-  lanes.h3 = wrap(lanes.h3 + lanes.h1);
-  lanes.h4 = wrap(lanes.h4 + lanes.h1);
-};
-
 export const hashBytes = (
   bytes: DataView,
   from: number,
   count: number,
   into: Uint32Array
 ): void => {
-  lanes.h1 = 0;
-  lanes.h2 = 0;
-  lanes.h3 = 0;
-  lanes.h4 = 0;
+  let h1 = 0;
+  let h2 = 0;
+  let h3 = 0;
+  let h4 = 0;
   const blocks = count - (count % BLOCK_BYTES);
-  for (let at = from; at < from + blocks; at += BLOCK_BYTES) {
-    eatBlock(bytes, at);
+  const end = from + blocks;
+  for (let at = from; at < end; at += BLOCK_BYTES) {
+    const k1 = bytes.getUint32(at, true);
+    const k2 = bytes.getUint32(at + WORD_BYTES, true);
+    const k3 = bytes.getUint32(at + 2 * WORD_BYTES, true);
+    const k4 = bytes.getUint32(at + 3 * WORD_BYTES, true);
+    h1 ^= Math.imul(turn(Math.imul(k1, C1), 15), C2);
+    h1 = Math.imul(turn(h1, 19) + h2, FIVE) + R1;
+    h2 ^= Math.imul(turn(Math.imul(k2, C2), 16), C3);
+    h2 = Math.imul(turn(h2, 17) + h3, FIVE) + R2;
+    h3 ^= Math.imul(turn(Math.imul(k3, C3), 17), C4);
+    h3 = Math.imul(turn(h3, 15) + h4, FIVE) + R3;
+    h4 ^= Math.imul(turn(Math.imul(k4, C4), 18), C1);
+    h4 = Math.imul(turn(h4, 13) + h1, FIVE) + R4;
   }
-  if (blocks < count) {
-    eatTail(bytes, from + blocks, count - blocks);
+  const left = count - blocks;
+  if (left > 0) {
+    let k1 = 0;
+    let k2 = 0;
+    let k3 = 0;
+    let k4 = 0;
+    for (let index = 0; index < left; index += 1) {
+      const byte = bytes.getUint8(end + index);
+      const shift = BYTE_BITS * (index % WORD_BYTES);
+      switch (Math.trunc(index / WORD_BYTES)) {
+        case 0: {
+          k1 |= byte << shift;
+          break;
+        }
+        case 1: {
+          k2 |= byte << shift;
+          break;
+        }
+        case 2: {
+          k3 |= byte << shift;
+          break;
+        }
+        default: {
+          k4 |= byte << shift;
+          break;
+        }
+      }
+    }
+    h4 ^= Math.imul(turn(Math.imul(k4, C4), 18), C1);
+    h3 ^= Math.imul(turn(Math.imul(k3, C3), 17), C4);
+    h2 ^= Math.imul(turn(Math.imul(k2, C2), 16), C3);
+    h1 ^= Math.imul(turn(Math.imul(k1, C1), 15), C2);
   }
-  finish(count);
-  into[0] = lanes.h1;
-  into[1] = lanes.h2;
-  into[2] = lanes.h3;
-  into[3] = lanes.h4;
+  h1 ^= count;
+  h2 ^= count;
+  h3 ^= count;
+  h4 ^= count;
+  h1 = Math.imul(h1 + h2 + h3 + h4, 1);
+  h2 = Math.imul(h2 + h1, 1);
+  h3 = Math.imul(h3 + h1, 1);
+  h4 = Math.imul(h4 + h1, 1);
+  h1 = spread(h1);
+  h2 = spread(h2);
+  h3 = spread(h3);
+  h4 = spread(h4);
+  h1 = Math.imul(h1 + h2 + h3 + h4, 1);
+  h2 = Math.imul(h2 + h1, 1);
+  h3 = Math.imul(h3 + h1, 1);
+  h4 = Math.imul(h4 + h1, 1);
+  into[0] = h1;
+  into[1] = h2;
+  into[2] = h3;
+  into[3] = h4;
 };
 
 export const hashText = (hash: Uint32Array): string => {

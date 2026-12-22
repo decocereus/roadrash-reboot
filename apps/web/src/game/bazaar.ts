@@ -229,10 +229,16 @@ export const buildBazaar = (
     mergeGeometries(cel.geometries),
     shading.cel("#ffffff", { vertexColors: true })
   );
+  for (const part of cel.geometries) {
+    part.dispose();
+  }
   celMesh.receiveShadow = true;
   const glowMesh = brightened(
     new THREE.Mesh(mergeGeometries(glow.geometries), shading.glowPaint())
   );
+  for (const part of glow.geometries) {
+    part.dispose();
+  }
   const indexOf = (batch: Batch): THREE.BufferAttribute => {
     const index = (batch === glow ? glowMesh : celMesh).geometry.getIndex();
     if (!index) {

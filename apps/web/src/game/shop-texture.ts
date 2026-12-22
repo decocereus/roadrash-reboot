@@ -188,7 +188,7 @@ const glazedBay = (
     }
   } else {
     paint.fillStyle = look.glassTop;
-    paint.globalAlpha = 0.3;
+    paint.globalAlpha = 0.46;
     paint.beginPath();
     paint.moveTo(pane, SHOP_TOP);
     paint.lineTo(pane + width, SHOP_TOP);
@@ -216,6 +216,53 @@ const glazedBay = (
   paint.fillRect(pane, SHOP_TOP + height, width, 24);
 };
 
+const fascia = (
+  both: Both,
+  paint: CanvasRenderingContext2D,
+  left: number,
+  trim: string,
+  canopy: boolean
+): void => {
+  paint.fillStyle = "#49304e";
+  paint.fillRect(left, 0, 10, 288);
+  paint.fillRect(left + 246, 0, 10, 288);
+  paint.fillStyle = "rgba(255,178,135,.42)";
+  paint.fillRect(left + 246, 8, 3, SHOP_BOTTOM);
+  paint.fillRect(left + 10, 5, 236, 3);
+  paint.fillRect(left + 10, SHOP_BOTTOM, 236, 3);
+  paint.fillStyle = "rgba(21,9,36,.6)";
+  paint.fillRect(left + 6, 8, 4, SHOP_BOTTOM);
+  paint.fillRect(left, 281, 256, 7);
+  for (let top = 41; top < SHOP_BOTTOM; top += 42) {
+    paint.fillRect(left, top, 10, 2);
+    paint.fillRect(left + 246, top, 10, 2);
+  }
+  const lip = canopy ? SHOP_TOP + 15 : SHOP_TOP;
+  both((context, glowing) => {
+    const shadow = context.createLinearGradient(0, lip, 0, lip + 35);
+    shadow.addColorStop(0, "rgba(13,5,28,.67)");
+    shadow.addColorStop(1, "rgba(13,5,28,0)");
+    context.fillStyle = shadow;
+    context.fillRect(left + 10, lip, 236, 35);
+    context.fillStyle = glowing ? "#000" : SHOP_FRAME;
+    context.fillRect(left + 10, 62, 236, lip - 62);
+  });
+  if (canopy) {
+    paint.fillStyle = trim;
+    paint.fillRect(left + 12, 64, 232, 19);
+    paint.fillStyle = "rgba(41,8,40,.32)";
+    for (let fold = 0; fold < 8; fold += 1) {
+      paint.fillRect(left + 12 + 29 * fold, 64, 13, 19);
+    }
+    paint.fillRect(left + 12, 78, 232, 5);
+    paint.fillStyle = "rgba(255,200,145,.62)";
+    paint.fillRect(left + 12, 76, 232, 2);
+  } else {
+    paint.fillStyle = "rgba(255,181,143,.42)";
+    paint.fillRect(left + 10, 64, 236, 2);
+  }
+};
+
 export const shopTexture = (random: Random, look: Look): Lit => {
   const colourSheet = sheet(1024, 288);
   const light = sheet(1024, 288);
@@ -231,13 +278,11 @@ export const shopTexture = (random: Random, look: Look): Lit => {
   };
   for (let bay = 0; bay < 4; bay += 1) {
     const left = bay * 256;
-    const lit = random() < 0.5;
+    const occupancy = random();
+    const lit = occupancy < 0.5;
     const colour = pick(random, [MAGENTA, CYAN, YELLOW, ORANGE, "#ffe6b0"]);
     const warm = pick(random, ["#ffc45a", "#ffd88a", "#ffb44a", colour]);
     const name = pick(random, SHOP_NAMES);
-    paint.fillStyle = "rgba(0,0,0,.35)";
-    paint.fillRect(left, 0, 10, 288);
-    paint.fillRect(left + 246, 0, 10, 288);
     paint.fillStyle = SHOP_FRAME;
     paint.fillRect(left + 10, 8, 236, 54);
     both((context, glowing) => {
@@ -251,7 +296,7 @@ export const shopTexture = (random: Random, look: Look): Lit => {
         context.fillText(name, left + 128, 37);
         context.strokeRect(left + 15, 13, 226, 44);
       } else if (!glowing) {
-        context.fillStyle = "rgba(255,255,255,.22)";
+        context.fillStyle = "rgba(255,226,193,.49)";
         context.fillText(name, left + 128, 37);
       }
     });
@@ -260,6 +305,7 @@ export const shopTexture = (random: Random, look: Look): Lit => {
     } else {
       glazedBay(both, paint, glow, random, look, [left, lit, warm]);
     }
+    fascia(both, paint, left, colour, occupancy > 0.66);
   }
   paint.fillStyle = "rgba(0,0,0,.38)";
   paint.fillRect(0, SHOP_BOTTOM, 1024, 288 - SHOP_BOTTOM);

@@ -1,6 +1,10 @@
 import type { RiderCorrection } from "@racer/sim/room-client";
-import { PACE_SLEW_PER_SECOND } from "@racer/sim/room-pace";
-import { BIKE_HALF_WIDTH, riderOf, TICK_SECONDS } from "@racer/sim/state";
+import {
+  BIKE_HALF_WIDTH,
+  PACE_SLEW_PER_SECOND,
+  riderOf,
+  TICK_SECONDS,
+} from "@racer/sim/state";
 import { kick, punch } from "@racer/sim/weapons";
 
 const SETTLE_SECONDS = 0.1;
@@ -140,6 +144,9 @@ export const driftSettle = (
     seconds
   );
   const acrossMove = drift.across * seconds;
+  if (seconds <= 0) {
+    return;
+  }
   drift.s = caughtUp(
     drift.s + drift.along * seconds,
     punch.reachS,
@@ -249,7 +256,7 @@ export const drawnOff = (
   seconds: number,
   last: DrawnRates
 ): number => {
-  if (!measured) {
+  if (!measured || seconds <= 0 || ridingSeconds <= 0) {
     last.drawnAcrossRate = Number.NaN;
     last.drawnAlongRate = Number.NaN;
     last.ridingAcrossRate = Number.NaN;

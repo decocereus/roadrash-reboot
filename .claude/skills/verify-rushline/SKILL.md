@@ -111,7 +111,7 @@ These work in the development build `rv up` serves and in `pnpm dev`; the produc
 
 | Flag | Effect |
 | --- | --- |
-| `?ride=<roadId>&tier=<n>` (DEV) | Skip the menus and start a quick race at once: seed 31, Ostra Sesta 600, at tier 1 to 3; any other `tier` rides tier 1. `tier` sets the field, the traffic, the hazards and the police, not the road. Roads: `breakwater-run`, `slag-row`, `ridge-road`, `madrid-hook`, the Casa de Campo greybox in `features/madrid-hook.md`, and `madrid-gran-via`, the central Madrid greybox in `features/madrid-gran-via.md`. |
+| `?ride=<roadId>&tier=<n>` (DEV) | Skip the menus and start a quick race at once: seed 31, Ostra Sesta 600, at tier 1 to 3; any other `tier` rides tier 1. `tier` sets the field, the traffic, the hazards and the police, not the road. Roads: `breakwater-run`, `slag-row` and `ridge-road`. |
 | `?bike=<bikeId>&with=alone\|field\|traffic` (DEV) | With `?ride`: the player's bike (ids in `packages/sim/src/bikes.ts`), and who rides along. `alone` drops rivals, police and traffic, `field` drops traffic, `traffic` is the full race and the default. |
 | `?at=<metres>` (DEV) | Put the player this far along the road at the start of every race the page starts, including career races. |
 | `?autopilot` (DEV) | The AI pilot rides the player's bike, including truck jumps. The player's rider is built pilot-controlled, so the keys, `?straight` and `?swerve` do nothing. |
@@ -125,6 +125,7 @@ These work in the development build `rv up` serves and in `pnpm dev`; the produc
 | `?fps` | An overlay with fps, frame time, worst frame, pixel ratio, preset, pace, refresh, draw calls, triangles. Settings → Frame meter turns on the same overlay. |
 | `?ratio=<n>`, `?hz=<n>` | Pin the pixel ratio or the detected refresh rate. |
 | `?preset=full\|balanced\|lean` | Pin a quality preset instead of the one the device check picks. |
+| `?hour=<0..1>` (DEV) | Pin the race clock: 0 is the green light's hour, 1 is full night. [features/time-of-day.md](features/time-of-day.md) has the recipe. |
 | `?time=dusk\|night\|<0..1>`, `?lean`, `?ratio`, `?samples`, `?bloom`, `?shadow`, `?riders=<n>` | In the bar: hold the clock, take the lean preset, pin one render setting, or draw fewer riders. `pnpm perf:gpu` uses `/bar?prof&time=dusk`. |
 | `?tester` | Settings gains the recorder rows: Recording, Automatic upload, Test device and Send report. |
 | `?room=<id>`, `&via=` | A race room's invite and how the rider arrived; [features/race-room.md](features/race-room.md) has them. |

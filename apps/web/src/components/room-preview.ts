@@ -17,9 +17,9 @@ export const readRoomPreview = (
   holdMs: number,
   onPreview: (preview: RoomPreview) => void
 ): (() => void) => {
-  const askEveryMs = Math.min(
-    ASK_EVERY_MS,
-    (holdMs - REOPEN_SEAT_MS) / TRIES_INSIDE_HOLD
+  const askEveryMs = Math.max(
+    250,
+    Math.min(ASK_EVERY_MS, (holdMs - REOPEN_SEAT_MS) / TRIES_INSIDE_HOLD)
   );
   const fiber = Effect.runFork(
     Effect.tryPromise(async (signal) => {

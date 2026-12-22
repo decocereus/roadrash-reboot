@@ -7,20 +7,20 @@ import {
   calibrationFailures,
   nodeEnvironment,
   nodeSample,
-  p95Of,
   runChild,
   scalesAcross,
 } from "./node-lane.ts";
 import type { NodeSample } from "./node-lane.ts";
 import type { ChildRecord } from "./node.ts";
+import { measurementProtocol } from "./protocol.ts";
 import { RACE_SOUND_BENCH } from "./race-sound-bench.ts";
-import { median } from "./result.ts";
+import { median, p95Of } from "./result.ts";
 import { ROAD_LIFE } from "./road-life.ts";
 import { WINDOW_TICKS } from "./scenarios.ts";
 import type { Scenario } from "./scenarios.ts";
 import type { Side } from "./sides.ts";
 
-const SIDE_B_RUNS = 5;
+const SIDE_B_RUNS = measurementProtocol.sideBRuns.lobbyAndRoadLife;
 
 export const sideBRecord = Schema.Struct({
   calibrations: Schema.Array(nodeSample),
@@ -75,9 +75,10 @@ export const raceSoundWindow: SideBWindow = {
       return "wrote no race sound window";
     }
     return raceSound.mostHeard >= RACE_SOUND_BENCH.leastHeard &&
+      raceSound.posted >= WINDOW_TICKS &&
       raceSound.scheduled > 0
       ? null
-      : `mostHeard=${raceSound.mostHeard} scheduled=${raceSound.scheduled} expected at least ${RACE_SOUND_BENCH.leastHeard} voices and some scheduling`;
+      : `mostHeard=${raceSound.mostHeard} posted=${raceSound.posted} scheduled=${raceSound.scheduled} expected at least ${RACE_SOUND_BENCH.leastHeard} voices, an engine message a tick and some scheduling`;
   },
   task: "raceSound",
 };

@@ -96,6 +96,8 @@ export type RoomMemory = typeof RoomMemorySchema.Type;
 
 export const decodeRoomMemory = Schema.decodeUnknownOption(RoomMemorySchema);
 
+let seatScratch = new Uint8Array(0);
+
 export const checkpointOf = (
   room: Room,
   tape: TapeWriter,
@@ -103,11 +105,14 @@ export const checkpointOf = (
 ): Checkpoint => {
   const snapshot = new Uint8Array(snapshotCapacity(room.state));
   writeSnapshot(room.state, room.digest, new DataView(snapshot.buffer));
-  const record = new Uint8Array(seatsCapacity(seats.length));
-  const controls = record.slice(
-    0,
-    room.writeSeats(new DataView(record.buffer))
+  const needed = seatsCapacity(seats.length);
+  if (seatScratch.byteLength < needed) {
+    seatScratch = new Uint8Array(needed);
+  }
+  const written = room.writeSeats(
+    new DataView(seatScratch.buffer, seatScratch.byteOffset, needed)
   );
+  const controls = seatScratch.slice(0, written);
   return {
     controls,
     seats,
