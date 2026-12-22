@@ -65,13 +65,47 @@ interface Staging {
   readonly timeline?: readonly (readonly [number, (desk: Desk) => void])[];
 }
 
+const ECHO = `registerProcessor("echo", class extends AudioWorkletProcessor {
+  constructor() {
+    super();
+    this.port.onmessage = () => this.port.postMessage(null);
+  }
+  process() {
+    return true;
+  }
+});`;
+
+const audioThreadOf = async (
+  context: OfflineAudioContext
+): Promise<() => Promise<void>> => {
+  await context.audioWorklet.addModule(
+    `data:text/javascript,${encodeURIComponent(ECHO)}`
+  );
+  const { port } = new AudioWorkletNode(context, "echo", { numberOfInputs: 0 });
+  port.start();
+  return async () => {
+    const { promise, resolve } = Promise.withResolvers<null>();
+    port.addEventListener(
+      "message",
+      () => {
+        resolve(null);
+      },
+      { once: true }
+    );
+    port.postMessage(null, []);
+    await promise;
+  };
+};
+
 const later = async (
   context: OfflineAudioContext,
   seconds: number,
-  work: () => void
+  work: () => void,
+  caughtUp: () => Promise<void>
 ): Promise<void> => {
   await context.suspend(seconds);
   work();
+  await caughtUp();
   await context.resume();
 };
 
@@ -97,12 +131,19 @@ const staged = async ({
   );
   early?.(desk);
   await readyFrom(desk, 0);
+  const caughtUp = await audioThreadOf(context);
   ready?.(desk);
+  await caughtUp();
   const pending = Promise.all(
     timeline.map(async ([at, work]) => {
-      await later(context, at, () => {
-        work(desk);
-      });
+      await later(
+        context,
+        at,
+        () => {
+          work(desk);
+        },
+        caughtUp
+      );
     })
   );
   const rendered = await context.startRendering();
